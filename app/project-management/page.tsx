@@ -787,11 +787,11 @@ const exportExcel = () => {
     shrink-0
   ">
 
-    {/* Sort Container */}
+    
 
     <div className="relative shrink-0">
 
-      {/* Sort Button */}
+  
 
       <button
         type="button"
@@ -836,7 +836,7 @@ const exportExcel = () => {
       </button>
 
 
-      {/* Sort Dropdown */}
+    
 
       {showSort && (
 
@@ -904,7 +904,7 @@ const exportExcel = () => {
     </div>
 
 
-    {/* Export Excel Button */}
+   
 
     <button
       type="button"
@@ -962,7 +962,7 @@ const exportExcel = () => {
   flex items-center gap-1
   bg-gray-100
   dark:bg-slate-800
-  rounded-lg p-1
+  rounded-lg 
   overflow-x-auto
 ">
 
@@ -1016,7 +1016,6 @@ const exportExcel = () => {
 
 
 
-</div>
 {view === "list" ? (
 
   <ProjectListView
@@ -1032,6 +1031,7 @@ const exportExcel = () => {
   />
 
 )}
+</div>
       </div>
 
     </div>
