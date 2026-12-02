@@ -85,12 +85,12 @@ const employees = [
 
 
 const tabs = [
-  "Overview",
-  "All Assets",
-  "Assignments",
-  "Maintenance",
-  "Returns",
-  "Reports",
+ { name:"Overview"},
+  {name:"All Assets"},
+  {name:"Assignments"},
+  {name:"Maintenance"},
+  {name:"Returns"},
+  {name:"Reports"},
 ];
 
 
@@ -554,6 +554,7 @@ const isDark = resolvedTheme === "dark";
         tabs={tabs}
         value={value}
         onChange={setValue}
+        
       />
 
       
@@ -751,7 +752,7 @@ const isDark = resolvedTheme === "dark";
             justify-between gap-3">
 
             <h2 className="text-lg font-semibold">
-              {value === 0 ? "Asset Inventory" : tabs[value]}
+             {value === 0 ? "Asset Inventory" : tabs[value]?.name}
             </h2>
 
             <div className="flex  gap-3">
@@ -761,7 +762,7 @@ const isDark = resolvedTheme === "dark";
                 onChange={setSearch}
                 placeholder="Search assets..."
               />
-<div className="relative w-fit">
+         <div className="relative w-fit">
               <select
                 aria-label="Asset category"
                 value={category}
@@ -1212,7 +1213,7 @@ const isDark = resolvedTheme === "dark";
 
       </ManagementModal>
 
-      {/* Assign Asset Modal */}
+      
 
       <ManagementModal
         open={assignOpen}

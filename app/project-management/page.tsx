@@ -1,277 +1,1041 @@
 "use client"
 
-import React from 'react'
+import React, { useState } from "react";
+// import { Plus, Search,LayoutGrid, List, ArrowUpDown, ArrowDownToLine } from "lucide-react";
+import { useRouter } from "next/navigation";
 import {
+   Plus,
+  Search,
+  LayoutGrid,
+  List,
+  FolderKanban,
   UsersRound,
+  Clock,
   CircleCheck,
-  Plane,
-  ClipboardCheck,
-  TrendingUp,
-  TrendingDown,
-  Plus,
-  Edit,
-  Pencil,
+  ArrowUpDown,
+  ArrowDownToLine,
+  CalendarDays,
+  TriangleAlert,
   Check,
-  FileSearch,
+  ChevronDown 
 } from "lucide-react";
+import DashboardKpiCards, {
+  type KpiCard,
+} from "@/app/components/DashboardKpiCards";
+import type { Project } from
+  "@/app/components/projectManagement/projectTypes";
+
+import ProjectListView from
+  "@/app/components/projectManagement/ProjectListView";
+
+import ProjectGridView from
+  "@/app/components/projectManagement/ProjectGridView";
+  import * as XLSX from "xlsx";
 
 
-const kpiData = [
+type SortType =
+  | "date-asc"
+  | "date-desc"
+  | "name-asc"
+  | "name-desc"
+  | "hours-asc"
+  | "hours-desc";
+
+
+  const sortOptions: {
+  label: string;
+  value: SortType;
+}[] = [
+  {
+    label: "Due Date: Earliest First",
+    value: "date-asc",
+  },
+  {
+    label: "Due Date: Latest First",
+    value: "date-desc",
+  },
+  {
+    label: "Project Name: A to Z",
+    value: "name-asc",
+  },
+  {
+    label: "Project Name: Z to A",
+    value: "name-desc",
+  },
+  {
+    label: "Logged Hours: Highest First",
+    value: "hours-desc",
+  },
+  {
+    label: "Logged Hours: Lowest First",
+    value: "hours-asc",
+  },
+];
+
+const projectKpiData: KpiCard[] = [
   {
     id: 1,
-    title: "Total Employees",
-    value: 8,
-    percentage: 5,
-    status:"Active Projects",
-    icon: UsersRound,
-    trend: "up",
-    graph: [10, 25, 17, 22, 20, 26, 24, 30],
+    title: "Active Projects",
+    value: 6,
+    unit: "",
+    subtitle: "6 total in workspace",
+    icon: FolderKanban,
+    footerLabel: "Portfolio Staffing",
+    footerValue: "7 assigned leads",
+    type: "summary",
   },
   {
     id: 2,
-    title: "Present Today",
-    value: 3,
-    percentage: 2,
-    status:"Completed",
-    icon: Check,
-    trend: "up",
-    graph: [12, 28, 17, 24, 19, 23, 26, 34],
+    title: "Team Utilization",
+    value: 69.6,
+    unit: "%",
+    subtitle: "Target: 85%",
+    icon: UsersRound,
+    footerLabel: "Capacity Load",
+    footerValue: "Available Bandwidth",
+    progress: 69.6,
+    target: 85,
+    type: "progress",
   },
   {
     id: 3,
-    title: "On Leave",
-    value: 1,
-    percentage: 1,
-    status:"Overdue",
-    icon: Plane,
-    trend: "up",
-    graph: [15, 30, 19, 27, 16, 24, 18, 32],
+    title: "Logged Hours",
+    value: 3930,
+    unit: "hrs",
+    subtitle: "",
+    icon: Clock,
+    footerLabel: "Budget: 5,810 hrs",
+    footerValue: "67.6% burned",
+    budget: 5810,
+    progress: 67.6,
+    chartData: [15, 24, 32, 34, 45, 56, 67.6],
+    type: "chart",
   },
   {
     id: 4,
-    title: "Pending Approvals",
-    value: "75%",
-    percentage: 1,
-    status:"On Track",
-    icon: ClipboardCheck,
-    trend: "down",
-    graph: [12, 24, 17, 27, 16, 22, 15, 29],
+    title: "On-Schedule Rate",
+    value: 83.3,
+    unit: "%",
+    subtitle: "1 Needs Attention",
+    icon: CircleCheck,
+    type: "status",
+    statusData: [
+      {
+        id: 1,
+        label: "On Track",
+        value: 4,
+        color: "text-green-600",
+      },
+      {
+        id: 2,
+        label: "At Risk",
+        value: 1,
+        color: "text-red-600",
+      },
+      {
+        id: 3,
+        label: "Planning",
+        value: 1,
+        color: "text-gray-500",
+      },
+    ],
   },
 ];
 
-const payrollData = [
+// const statusConfig = {
+//   "On Track": {
+//     icon: CircleCheck,
+//     className: "bg-green-100 text-green-700",
+//   },
+//   "In Progress": {
+//     icon: Clock,
+//     className: "bg-emerald-100 text-emerald-700",
+//   },
+//   "At Risk": {
+//     icon: TriangleAlert,
+//     className: "bg-red-100 text-red-700",
+//   },
+//   Planning: {
+//     icon: FolderKanban,
+//     className: "bg-gray-100 text-gray-600",
+//   },
+// };
+
+// const projects: Project[] = [
+//   {
+//     id: "OPS-1000",
+//     name: "Internal Operations & Mentoring",
+//     client: "Core HR & Operations",
+//     domain: "Internal Enablement",
+//     lead: "Divya M",
+//     staff: 2,
+//     weeklyHours: 10,
+//     loggedHours: 412,
+//     budgetHours: 640,
+//     status: "On Track",
+//     dueDate: "2026-12-31",
+//   },
+//   {
+//     id: "PRJ-2026-14",
+//     name: "Nordic Bank Portal",
+//     client: "Nordic Financial Group",
+//     domain: "Digital Banking",
+//     lead: "Soren Lindqvist",
+//     staff: 2,
+//     weeklyHours: 40,
+//     loggedHours: 1122,
+//     budgetHours: 1200,
+//     status: "On Track",
+//     dueDate: "2027-01-29",
+//   },
+//   {
+//     id: "PRJ-2026-08",
+//     name: "Apex Cloud Migration",
+//     client: "Apex Financial Group",
+//     domain: "Cloud & DevOps",
+//     lead: "Maya Patel",
+//     staff: 3,
+//     weeklyHours: 70,
+//     loggedHours: 1424,
+//     budgetHours: 1800,
+//     status: "In Progress",
+//     dueDate: "2027-02-15",
+//   },
+//   {
+//     id: "PRJ-2026-22",
+//     name: "Biosphere IoT Fleet",
+//     client: "EcoSphere Systems",
+//     domain: "CleanEnergy Infra",
+//     lead: "Arjun Mehta",
+//     staff: 2,
+//     weeklyHours: 30,
+//     loggedHours: 320,
+//     budgetHours: 750,
+//     status: "At Risk",
+//     dueDate: "2027-03-10",
+//   },
+//   {
+//     id: "PRJ-2026-31",
+//     name: "Veritas Talent Suite",
+//     client: "Veritas Health",
+//     domain: "HealthTech Core",
+//     lead: "Clara Evans",
+//     staff: 2,
+//     weeklyHours: 30,
+//     loggedHours: 540,
+//     budgetHours: 920,
+//     status: "In Progress",
+//     dueDate: "2027-04-04",
+//   },
+//   {
+//     id: "PRJ-2026-40",
+//     name: "GreenLeaf Analytics",
+//     client: "BioTerra Labs",
+//     domain: "Sustainability Intelligence",
+//     lead: "David Song",
+//     staff: 1,
+//     weeklyHours: 15,
+//     loggedHours: 112,
+//     budgetHours: 500,
+//     status: "Planning",
+//     dueDate: "2027-05-20",
+//   },
+// ];
+
+
+const projects: Project[] = [
   {
-    id: 1,
-    projectname: "Dforce",
-    startdate: "July 2026",
-    enddate: "July 2026",
-    status:"On Track",
-    progress:80,
+    id: "OPS-1000",
+    name: "Internal Operations & Mentoring",
+    client: "Core HR & Operations",
+    description:
+      "Staff mentoring, weekly architecture guild syncs, interview loops, and internal operational reviews.",
+    domain: "Internal Enablement",
+    lead: "Divya M",
+    staff: 2,
+    weeklyHours: 10,
+    loggedHours: 412,
+    budgetHours: 640,
+    status: "On Track",
+    dueDate: "2026-12-31",
   },
   {
-   id: 2,
-    projectname: "AI Interview",
-    startdate: "July 2026",
-    enddate: "July 2026",
-    status:"In Progress",
-    progress:70,
+    id: "PRJ-2026-14",
+    name: "Nordic Bank Portal",
+    client: "Nordic Financial Group",
+    description:
+      "Multi-currency corporate treasury portal overhaul with real-time settlement approvals, audit trails, and PSD2 open banking.",
+    domain: "Digital Banking",
+    lead: "Soren Lindqvist",
+    staff: 2,
+    weeklyHours: 40,
+    loggedHours: 1122,
+    budgetHours: 1200,
+    status: "On Track",
+    dueDate: "2027-01-29",
+  },
+ {
+    id: "PRJ-2026-08",
+    name: "Apex Cloud Migration",
+    client: "Apex Financial Group",
+      description:
+      "Full cloud migration from on-premise hypervisors to enterprise AWS cluster with SOC2 compliance controls, data pipeline modernization, and zero-downtime ledger failover.",
+    domain: "Cloud & DevOps",
+    lead: "Maya Patel",
+    staff: 3,
+    weeklyHours: 70,
+    loggedHours: 1424,
+    budgetHours: 1800,
+    status: "In Progress",
+    dueDate: "2027-02-15",
   },
   {
-      id: 3,
-    projectname: "DHire",
-    startdate: "July 2026",
-    enddate: "July 2026",
-    status:"On Track",
-    progress:90,
+    id: "PRJ-2026-22",
+    name: "Biosphere IoT Fleet",
+    client: "EcoSphere Systems",
+      description:
+      "Edge telemetry firmware and cloud ingestion gateway for distributed solar micro-grid controllers across 14 regional stations.",
+    domain: "CleanEnergy Infra",
+    lead: "Arjun Mehta",
+    staff: 2,
+    weeklyHours: 30,
+    loggedHours: 320,
+    budgetHours: 750,
+    status: "At Risk",
+    dueDate: "2027-03-10",
   },
   {
-      id: 4,
-    projectname: "Eagel Vue",
-    startdate: "July 2026",
-    enddate: "July 2026",
-    status:"In Progress",
-    progress:92,
+    id: "PRJ-2026-31",
+    name: "Veritas Talent Suite",
+    client: "Veritas Health",
+      description:
+      "Clinical credentialing workflow and shift-rostering module built for multi-hospital staffing teams.",
+    domain: "HealthTech Core",
+    lead: "Clara Evans",
+    staff: 2,
+    weeklyHours: 30,
+    loggedHours: 540,
+    budgetHours: 920,
+    status: "In Progress",
+    dueDate: "2027-04-04",
   },
   {
-     id: 5,
-    projectname: "Collector Studio",
-    startdate: "July 2026",
-    enddate: "July 2026",
-    status:"At Risk",
-    progress:40,
+    id: "PRJ-2026-40",
+    name: "GreenLeaf Analytics",
+    client: "BioTerra Labs",
+      description:
+      "Carbon accounting warehouse and Scope 3 supplier emissions reporting suite for enterprise procurement teams.",
+    domain: "Sustainability Intelligence",
+    lead: "David Song",
+    staff: 1,
+    weeklyHours: 15,
+    loggedHours: 112,
+    budgetHours: 500,
+    status: "Planning",
+    dueDate: "2027-05-20",
   },
-];
-
-export default function ProjectManagement() {
-  return (
-    <div className='flex flex-col'>
-        <div className='flex justify-end p-4'>
-        <button className='px-2 py-1.5 bg-secondary text-sm pointer-coarse:pointer flex gap-1 rounded-md text-white'><Plus className='w-5 h-5'/> New Project</button>
-        </div>
-     <div className='flex flex-col'>
-
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4 p-4 ">
-      {kpiData.map((card) => {
-          const Icon = card.icon;
-          
-          
-          return (
-              <div
-              key={card.id}
-              className="flex items-start min-h-25 min-w-0 w-full max-w-full p-4 gap-2 dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] dark:!text-white flex-col justify-center  rounded-md bg-white dark:!bg-slate-500  hover:shadow-md"
-              >
-         
-            
-            <div className="rounded-md bg-light p-2  dark:!bg-gray-800 dark:!text-white ">
-              <Icon size={18} className="text-primary dark:!text-white" />
-            </div>
-            {/* <p className="text-md font-medium text-gray-700 dark:text-gray-300">
-      {card.title}
-      </p> */}
-            
-
- <h1 className='text-xl font-semibold'>
-             {card.status}
-           </h1>
-
-    <h2 className="mt-3 text-3xl font-bold text-gray-900 dark:!text-white pl-4">
-      {card.value}
-    </h2>
-
-          
  
+];
+
+function ProjectManagement() {
+    const router = useRouter()
+
+    const [view, setView] = useState<"grid" | "list">("grid");
+
+      const [sortBy, setSortBy] =
+    useState<SortType>("date-asc");
+
+  const [showSort, setShowSort] =
+    useState(false);
+
+  const [activeStatus, setActiveStatus] =
+    useState("All Projects");
+
+  const [search, setSearch] =
+    useState("");
+
+  const [domain, setDomain] =
+    useState("");
+
+
+    const filteredProjects = projects.filter((project) => {
+
+  const searchValue = search.trim().toLowerCase();
+
+  const matchesSearch =
+    project.name.toLowerCase().includes(searchValue) ||
+    project.id.toLowerCase().includes(searchValue) ||
+    project.client.toLowerCase().includes(searchValue) ||
+    project.lead.toLowerCase().includes(searchValue);
+
+  const matchesStatus =
+    activeStatus === "All Projects" ||
+    project.status === activeStatus;
+
+  const matchesDomain =
+    domain === "" ||
+    project.domain === domain;
+
+  return (
+    matchesSearch &&
+    matchesStatus &&
+    matchesDomain
+  );
+});
+
+
+const sortedProjects = [...filteredProjects].sort((a, b) => {
+
+  switch (sortBy) {
+
+    case "date-asc":
+      return a.dueDate.localeCompare(b.dueDate);
+
+    case "date-desc":
+      return b.dueDate.localeCompare(a.dueDate);
+
+    case "name-asc":
+      return a.name.localeCompare(b.name);
+
+    case "name-desc":
+      return b.name.localeCompare(a.name);
+
+    case "hours-asc":
+      return a.loggedHours - b.loggedHours;
+
+    case "hours-desc":
+      return b.loggedHours - a.loggedHours;
+
+    default:
+      return 0;
+  }
+});
+
+const domains = [
+  ...new Set(projects.map((project) => project.domain))
+];
+
+
+//     const actionButtonClass = `
+//   flex items-center justify-center
+//   gap-2 px-3 py-2
+//   border border-gray-200
+//   dark:border-white/15
+//   rounded-lg
+//   text-sm font-medium
+//   whitespace-nowrap
+//   bg-white dark:bg-slate-900
+//   text-gray-800 dark:text-gray-200
+//   hover:bg-gray-50 dark:hover:bg-white/10
+//   transition-colors
+//   cursor-pointer
+// `;
+
+const filterClass = `
+  w-full min-w-0
+  px-3 py-1.5
+  border border-gray-300
+  dark:border-white/15
+  rounded-lg
+  bg-transparent
+  dark:bg-slate-900
+  text-sm
+  outline-none
+  focus:border-primary
+  cursor-pointer
+`;
+
+
+// const getBudgetPercentage = (
+//   loggedHours: number,
+//   budgetHours: number
+// ) => {
+//   return budgetHours > 0
+//     ? Math.round((loggedHours / budgetHours) * 100)
+//     : 0;
+// };
+
+
+// const getInitials = (name: string) => {
+//   return name
+//     .trim()
+//     .split(/\s+/)
+//     .slice(0, 2)
+//     .map((word) => word.charAt(0))
+//     .join("")
+//     .toUpperCase();
+// };
+
+// const formatDate = (date: string) => {
+//   return new Date(date).toLocaleDateString("en-US", {
+//     month: "short",
+//     day: "2-digit",
+//     year: "numeric",
+//     timeZone: "UTC",
+//   });
+// };
+
+
+
+const exportExcel = () => {
+
+  const data = sortedProjects.map((project) => ({
+    "Project ID": project.id,
+    "Project Name": project.name,
+    "Client": project.client,
+    "Domain": project.domain,
+    "Project Lead": project.lead,
+    "Team Members": project.staff,
+    "Weekly Capacity": project.weeklyHours,
+    "Logged Hours": project.loggedHours,
+    "Budget Hours": project.budgetHours,
+    "Budget Utilization (%)": project.budgetHours > 0
+      ? Math.round(
+          (project.loggedHours / project.budgetHours) * 100
+        )
+      : 0,
+    "Status": project.status,
+    "Due Date": project.dueDate,
+  }));
+
+  // Create worksheet
+  const worksheet = XLSX.utils.json_to_sheet(data);
+
+  // Set column widths
+  worksheet["!cols"] = [
+    { wch: 18 },
+    { wch: 35 },
+    { wch: 30 },
+    { wch: 25 },
+    { wch: 25 },
+    { wch: 16 },
+    { wch: 18 },
+    { wch: 16 },
+    { wch: 16 },
+    { wch: 24 },
+    { wch: 18 },
+    { wch: 16 },
+  ];
+
+  // Create workbook
+  const workbook = XLSX.utils.book_new();
+
+  // Add worksheet to workbook
+  XLSX.utils.book_append_sheet(
+    workbook,
+    worksheet,
+    "iprotecs_Projects"
+  );
+
+  // Download Excel file
+  XLSX.writeFile(workbook, "iprotecs_Projects.xlsx");
+};
+   
+  return (
+    <div className="w-full min-w-0">
+
+      
+      <div className="
+        flex flex-col sm:flex-row
+        items-start sm:items-center
+        justify-between
+        gap-4
+        p-4
+      ">
+
+        
+        <div className="flex flex-col flex-1 min-w-0 gap-1">
+
+          <h1 className="
+            text-2xl sm:text-3xl
+            font-semibold
+          ">
+            Projects
+          </h1>
+
+          <p className="
+            text-sm sm:text-base
+            text-gray-500
+            dark:text-gray-400
+          ">
+            Manage ongoing engagements, deliverables,
+            team allocations, and budget burn.
+          </p>
+
+        </div>
+
+      
+        <button
+          type="button"
+          className="
+            flex items-center justify-center
+            gap-2 shrink-0
+            w-full sm:w-auto
+            px-4 py-2.5
+            rounded-md
+            bg-secondary text-white
+            text-sm font-medium
+            whitespace-nowrap
+            hover:bg-secondary/90
+            transition-colors duration-200
+            cursor-pointer
+          "
+           onClick={() =>
+    router.push("/project-management/create-project/")
+  }
+        >
+          <Plus size={18} className="shrink-0" />
+
+          New Project
+
+        </button>
+
+      </div>
+
+      <div className="flex bg-white w-full min-w-0 p-2 rounded-xl justify-start items-center px-5 py-3 gap-3">
+        <div className="relative w-full min-w-0 lg:max-w-xl">
+      
+        <input className=" w-full min-w-0
+    pl-10 pr-3 py-1.5
+    border border-gray-300
+    rounded-lg
+    outline-none
+    focus:border-primary" placeholder="search"/>
+        <Search size={18} className="   absolute left-1
+    top-1/2 -translate-y-1/2
+    text-gray-400
+    pointer-events-none"/>
+         </div>
+         {/* <div className="  grid grid-cols-1
+  sm:grid-cols-[1fr_1.5fr]
+  lg:grid-cols-[140px_200px]
+  gap-2">
+         <select className={filterClass}>
+            <option>All Status</option>
+            <option>In Progress</option>
+            <option>On Track</option>
+            <option>At Risk</option>
+            <option>Planning</option>
+            <option>Draft</option>
+         </select>
+         
+         <select className={filterClass}>
+            <option>All Domains</option>
+              <option>In Progress</option>
+            <option>On Track</option>
+            <option>At Risk</option>
+            <option>Planning</option>
+            <option>Draft</option>
+         </select>
+         
+         </div> */}
+
+         <div className="
+  flex items-center ml-auto
+  border border-gray-300
+  bg-background
+  dark:border-white/15
+  rounded-lg
+  px-1 py-1 gap-1
+  shrink-0
+">
+
+  <button
+    type="button"
+    aria-label="Grid view"
+    aria-pressed={view === "grid"}
+    onClick={() => setView("grid")}
+    className={`
+     flex gap-2 pl-3 pr-3 pt-1 pb-1 justify-center text-sm items-center rounded-xs cursor-pointer
+      transition-colors
+      ${view === "grid"
+        ? "bg-white text-primary"
+        : "text-gray-500 hover:bg-gray-100 dark:hover:bg-white/10"
+      }
+    `}
+  >
+    <LayoutGrid size={16} />Grid
+  </button>
+
+  <button
+    type="button"
+    aria-label="List view"
+    aria-pressed={view === "list"}
+    onClick={() => setView("list")}
+    className={`
+      flex gap-2 justify-center pl-3 pr-3  pt-1 pb-1 text-sm items-center p-1 px-2 rounded-xs cursor-pointer
+      transition-colors
+      ${view === "list"
+        ? "bg-white text-primary"
+        : "text-gray-500 hover:bg-gray-100 dark:hover:bg-white/10"
+      }
+    `}
+  >
+    <List size={16} />List
+  </button>
+
+</div>
+      </div>
+<div className="mt-5 mb-5">
+      <DashboardKpiCards cards={projectKpiData} />
+      </div>
+
+      <div>
+        <div className="
+  flex flex-col xl:flex-row
+  items-stretch xl:items-center
+  justify-between
+  w-full min-w-0
+  px-5 py-4 gap-3
+  rounded-xl
+  bg-white dark:bg-slate-900
+  border border-gray-200
+  dark:border-white/15
+">
+
+  
+
+  <div className="
+    flex flex-col sm:flex-row
+    items-stretch sm:items-center
+    gap-3 min-w-0
+  ">
+
     
 
+    <div className="w-full sm:w-[200px] min-w-0">
 
+      <select
+        value={activeStatus}
+        onChange={(e) => setActiveStatus(e.target.value)}
+        className="
+          w-full min-w-0
+          px-3 py-2
+          rounded-lg
+          border border-gray-200
+          dark:border-white/15
+          bg-white dark:bg-slate-900
+          text-sm font-medium
+          outline-none
+          focus:border-primary
+          cursor-pointer
+        "
+      >
 
+        {[
+          "All Projects",
+          "In Progress",
+          "On Track",
+          "At Risk",
+          "Planning",
+        ].map((status) => {
 
-          </div>
-        );
-    })}
+          const count =
+            status === "All Projects"
+              ? projects.length
+              : projects.filter(
+                  (project) => project.status === status
+                ).length;
+
+          return (
+            <option key={status} value={status}>
+              {status} ({count})
+            </option>
+          );
+
+        })}
+
+      </select>
+
     </div>
-      <div className=" p-1 sm:p-2 lg:p-4 ">
-        <div className="bg-white w-full rounded-md dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] dark:!text-white">
-        <h1 className="text-xl font-bold p-6">Recent Payslips</h1>
-        <div className="w-full overflow-x-auto border border-gray-200 dark:border-gray-700 ">
-        <table className="w-full border-collapse text-left ">
-            
-            <thead className="bg-gray-300 dark:bg-gray-800">
+
+
+    
+
+    <div className="w-full sm:w-[220px] min-w-0">
+
+      <select
+        className={filterClass}
+        value={domain}
+        onChange={(e) => setDomain(e.target.value)}
+      >
+
+        <option value="">All Domains</option>
+
+        {domains.map((item) => (
+
+          <option key={item} value={item}>
+            {item}
+          </option>
+
+        ))}
+
+      </select>
+
+    </div>
+
+  </div>
+
+
+
+
+  <div className="
+    flex flex-col sm:flex-row
+    items-stretch sm:items-center
+    gap-3
+    xl:ml-auto
+    shrink-0
+  ">
+
+    {/* Sort Container */}
+
+    <div className="relative shrink-0">
+
+      {/* Sort Button */}
+
+      <button
+        type="button"
+        aria-expanded={showSort}
+        onClick={() => setShowSort((prev) => !prev)}
+        className="
+          flex items-center justify-center
+          gap-2 px-3 py-2
+          w-full sm:w-auto
+          border border-gray-200
+          dark:border-white/15
+          rounded-lg
+          bg-white dark:bg-slate-900
+          text-sm font-medium
+          whitespace-nowrap
+          hover:bg-gray-50
+          dark:hover:bg-white/10
+          cursor-pointer
+          transition-colors
+        "
+      >
+
+        <ArrowUpDown size={16} className="shrink-0" />
+
+        Sort:{" "}
+
+        {sortBy.startsWith("date")
+          ? "Due Date"
+          : sortBy.startsWith("name")
+            ? "Project Name"
+            : "Logged Hours"}
+
+        <ChevronDown
+          size={16}
+          className={`
+            shrink-0
+            transition-transform duration-200
+            ${showSort ? "rotate-180" : ""}
+          `}
+        />
+
+      </button>
+
+
+      {/* Sort Dropdown */}
+
+      {showSort && (
+
+        <div className="
+          absolute left-0 sm:left-auto sm:right-0
+          top-full mt-2
+          z-30
+          w-full sm:w-64
+          p-1.5
+          rounded-xl
+          border border-gray-200
+          dark:border-white/15
+          bg-white dark:bg-slate-900
+          shadow-lg
+        ">
+
+          <p className="
+            px-3 py-2
+            text-xs font-semibold
+            text-gray-500 dark:text-gray-400
+            uppercase
+          ">
+            Sort Projects By
+          </p>
+
+          {sortOptions.map((option) => (
+
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => {
+                setSortBy(option.value);
+                setShowSort(false);
+              }}
+              className={`
+                flex items-center justify-between
+                gap-2 w-full
+                px-3 py-2.5
+                rounded-md
+                text-left text-sm
+                cursor-pointer
+                transition-colors
+
+                ${sortBy === option.value
+                  ? "bg-primary/10 text-primary"
+                  : "hover:bg-gray-100 dark:hover:bg-white/10"
+                }
+              `}
+            >
+
+              {option.label}
+
+              {sortBy === option.value && (
+                <Check size={16} className="shrink-0" />
+              )}
+
+            </button>
+
+          ))}
+
+        </div>
+
+      )}
+
+    </div>
+
+
+    {/* Export Excel Button */}
+
+    <button
+      type="button"
+      onClick={exportExcel}
+      disabled={sortedProjects.length === 0}
+      className="
+        flex items-center justify-center
+        gap-2 px-4 py-2
+        w-full sm:w-auto
+        shrink-0
+        border border-gray-200
+        dark:border-white/15
+        rounded-lg
+        bg-white dark:bg-slate-900
+        text-sm font-medium
+        whitespace-nowrap
+        cursor-pointer
+        hover:bg-primary/10
+        transition-colors duration-200
+        disabled:opacity-50
+        disabled:cursor-not-allowed
+      "
+    >
+
+      <ArrowDownToLine size={16} className="shrink-0" />
+
+      Export Excel
+
+    </button>
+
+  </div>
+
+</div>
+        {/* <table className="w-full border-collapse ">
+           
+            <thead className="bg-transparent    text-left">
                 <tr>
-                    <th className="px-8 py-3 text-sm font-semibold">Project Name</th>
-                    <th className="px-8 py-3 text-sm font-semibold">Start Date</th>
-                    <th className="px-8 py-3 text-sm font-semibold">End Date</th>
-                    <th className="px-8 py-3 text-sm font-semibold">Progress</th>
-                    <th className="px-8 py-3 text-sm font-semibold">Status</th>
-                    <th className="px-8 py-3 text-sm font-semibold">Action</th>
+                    <td>Project & Client</td>
+                    <td>Lead & Team</td>
+                    <td>Hours & Budget</td>
+                    <td>Status</td>
+                    <td>Due Date</td>
+                    <td>Actions</td>
                 </tr>
             </thead>
-            <tbody>
-                
-                   {payrollData && payrollData.map( (pay) => {
-return(
-    <tr key={pay.id} className="border-t text-left border-gray-200  dark:border-gray-700 hover:bg-gray-300/30">
-    <td  className="px-8 py-3">
-        {pay.projectname}
+            <tbody className="bg-white">
+                <tr>
+                    <td>
 
                     </td>
-    <td  className="px-8 py-3 ">
-        {pay.startdate}
-
-                    </td>
-    <td  className="px-8 py-3 ">
-        {pay.enddate}
-
-                    </td>
-       <td className="px-4 py-3 text-sm text-gray-700 dark:!text-gray-300">
-                  {/* <progress value={request.progress} /> <span>{request.progress}%</span> */}
-                   <div  className="flex gap-5">
-      
-      {/* <progress id="file-progress" value={request.progress} max={100} className="rounded-md"/> */}
-      <progress
-  id="file-progress"
-  value={pay.progress}
-  max={100}
-
-  className={`
-    w-full h-3 appearance-none
-    rounded-md overflow-hidden
-
-    [&::-webkit-progress-bar]:bg-gray-200
-    dark:[&::-webkit-progress-bar]:bg-gray-400
-
-    [&::-webkit-progress-bar]:rounded-md
-    [&::-webkit-progress-value]:rounded-md
-    [&::-moz-progress-bar]:rounded-md
-
-    ${
-      pay.status === "At Risk"
-        ? `
-          [&::-webkit-progress-value]:bg-destructive
-          dark:[&::-webkit-progress-value]:bg-destructive/90
-          [&::-moz-progress-bar]:bg-destructive
-          dark:[&::-moz-progress-bar]:bg-destructive/90
-        `
-        : pay.status === "In Progress"
-          ? `
-            [&::-webkit-progress-value]:bg-warning
-            dark:[&::-webkit-progress-value]:bg-warning/70
-            [&::-moz-progress-bar]:bg-warning
-            dark:[&::-moz-progress-bar]:bg-warning/70
-          `
-          : `
-            [&::-webkit-progress-value]:bg-secondary
-            dark:[&::-webkit-progress-value]:bg-secondary/70
-            [&::-moz-progress-bar]:bg-secondary
-            dark:[&::-moz-progress-bar]:bg-secondary/70
-          `
-    }
-  `}
-/>
-      <span>{pay.progress}%</span>
-    </div>
-                </td>
-         <td className="px-0.5 py-1 w-30 text-center">
-  <span
-   className={`
-  inline-flex items-center justify-center
-  rounded-full px-3 py-1
-  text-xs font-medium whitespace-nowrap
-
-  ${
-    pay.status === "At Risk"
-      ? "bg-red-100 text-red-700 dark:bg-red-100/95 dark:text-red-800"
-      : pay.status === "In Progress"
-        ? "bg-warning-100 text-warning-700 dark:bg-warning/35 dark:text-warning"
-        : "bg-green-100 text-green-700 dark:bg-green-200/85 dark:text-secondary"
-  }
-`}
-  >
-    {pay.status}
-  </span>
-</td>
-                     <td className="px-8 py-3 ">
-                        <div className='flex gap-1'>
-        <button className="rounded-md bg-secondary px-1.5 py-1.5 text-white hover:bg-green-700 cursor-pointer">
-          
-          <Pencil className='w-4 h-4'/>
-        </button>
-        <button className="rounded-md bg-secondary px-2 py-1  text-white hover:bg-green-700 cursor-pointer">
-          <FileSearch className='w-4 h-4'/>
-        </button>
-        </div>
-      </td>
-            </tr>        
-   
-) 
-                   }) 
-}
-               
+                </tr>
             </tbody>
-        </table>
-        </div>
+        </table> */}
+<div className="
+  flex items-center gap-1
+  bg-gray-100
+  dark:bg-slate-800
+  rounded-lg p-1
+  overflow-x-auto
+">
+
+  {/* {[
+    "All Projects",
+    "In Progress",
+    "On Track",
+    "At Risk",
+    "Planning",
+  ].map((status) => {
+
+    const count =
+      status === "All Projects"
+        ? projects.length
+        : projects.filter(
+            (project) => project.status === status
+          ).length;
+
+    return (
+
+      <button
+        key={status}
+        type="button"
+        onClick={() => setActiveStatus(status)}
+        className={`
+          flex items-center gap-2
+          px-3 py-2
+          rounded-md
+          text-sm font-medium
+          whitespace-nowrap
+          cursor-pointer
+          transition-colors
+
+          ${activeStatus === status
+            ? "bg-white dark:bg-slate-700 text-primary shadow-sm"
+            : "text-gray-500 dark:text-gray-400"
+          }
+        `}
+      >
+
+        {status}
+
+        <span className="text-xs opacity-70">
+          {count}
+        </span>
+
+      </button>
+
+    );
+  })} */}
+
+
+
+</div>
+{view === "list" ? (
+
+  <ProjectListView
+    projects={sortedProjects}
+    totalProjects={projects.length}
+  />
+
+) : (
+
+  <ProjectGridView
+    projects={sortedProjects}
+    totalProjects={projects.length}
+  />
+
+)}
+      </div>
+
     </div>
-    </div>
-        </div>
-        </div>
-  )
+  );
 }
+
+export default ProjectManagement;

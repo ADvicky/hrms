@@ -135,13 +135,7 @@ export default function DashboardShell({
     >
 
   
-      <header className="shrink-0">
-        <NavBar
-          role={role}
-          name={name}
-          email={email}
-        />
-      </header>
+  
 
       
       <div className="relative flex flex-1 min-h-0 min-w-0">
@@ -209,11 +203,11 @@ export default function DashboardShell({
             sidebarHide ? "Expand sidebar" : "Collapse sidebar"
           }
           className={`
-            absolute top-10  z-50
+            absolute top-14  z-50
             rounded
             bg-slate-200
             dark:bg-slate-700
-            px-3 py-2
+            px-1 py-1
             text-black dark:text-white
             cursor-pointer
             transition-[left]
@@ -244,11 +238,22 @@ export default function DashboardShell({
             min-h-0 min-w-0
             overflow-y-auto
             overflow-x-hidden
+            py-4
+            bg-background
+            dark:bg-black
+            sidebar-scroll
           "
         >
-          {/* <div className="w-full min-w-0"> */}
+          <div className="w-full flex flex-col min-w-0">
+              <header className="shrink-0">
+        <NavBar
+          role={role}
+          name={name}
+          email={email}
+        />
+      </header>
             {children}
-          {/* </div> */}
+          </div>
         </main>
 
       </div>

@@ -81,19 +81,17 @@
 }
 
 
-/* ========================================
-   DARK THEME VARIABLES
-======================================== */
+
 
 .dark {
 
-  /* Application colors */
+
 
   --background: #0f172a;
   --foreground: #e2e8f0;
 
 
-  /* Status colors */
+ 
 
   --destructive: 0 75% 72%;
   --destructive-foreground: 0 0% 10%;
@@ -105,7 +103,7 @@
   --warning-foreground: 0 0% 10%;
 
 
-  /* Payroll chart */
+
 
   --payroll-chart-color: #65a879;
   --payroll-tooltip-bg: #1f2937;
@@ -115,13 +113,11 @@
   --payroll-axis: #e2e8f0;
 
 
-  /* Attendance chart */
+ 
 
   --attendance-grid: #475569;
   --attendance-axis: #e2e8f0;
 
-
-  /* Attendance bar colors */
 
   --bar-1: #65a879;
   --bar-2: #60a5fa;
@@ -132,7 +128,7 @@
   --bar-7: #f472b6;
 
 
-  /* MUI table colors */
+
 
   --mui-table-bg: #1e293b;
   --mui-table-header: #334155;
@@ -143,9 +139,7 @@
 }
 
 
-/* ========================================
-   REGISTER TAILWIND UTILITIES
-======================================== */
+
 
 @theme inline {
 
@@ -246,4 +240,53 @@
     scrollbar-color: #65A879 transparent;
   }
 
+}
+
+/* DataGrid scrollbar */
+
+.datagrid-scroll .MuiDataGrid-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 transparent;
+}
+
+/* Horizontal scrollbar */
+.datagrid-scroll .MuiDataGrid-scrollbar--horizontal {
+  height: 6px !important;
+}
+
+/* Vertical scrollbar */
+.datagrid-scroll .MuiDataGrid-scrollbar--vertical {
+  width: 6px !important;
+}
+
+/* Chrome, Edge and Safari */
+.datagrid-scroll .MuiDataGrid-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.datagrid-scroll .MuiDataGrid-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.datagrid-scroll .MuiDataGrid-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #94a3b8;
+  border-radius: 10px;
+}
+
+.datagrid-scroll .MuiDataGrid-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: #64748b;
+}
+
+/* Dark mode */
+.dark .datagrid-scroll .MuiDataGrid-scrollbar {
+  scrollbar-color: #475569 transparent;
+}
+
+.dark .datagrid-scroll .MuiDataGrid-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #475569;
+}
+
+.dark .datagrid-scroll .MuiDataGrid-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: #64748b;
 }

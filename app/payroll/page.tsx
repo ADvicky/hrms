@@ -67,8 +67,8 @@ export default function Payroll() {
  
 
   return (
-    <div>
-    <div className="w-full  p-4 sm:p-6 lg:p-8 gap-2 flex flex-col gap-6 lg:flex-row">
+    <div className="w-full flex-col flex ">
+    <div className="w-full  p-4 sm:p-6 lg:p-8  flex flex-col gap-2 lg:flex-row">
         
       <div
         className="
@@ -244,7 +244,7 @@ return(
         </div>
     </div>
     </div> */}
-    <div className="p-4 sm:p-6 lg:p-8">
+    <div className="px-8 -mt-5">
   <div
     className="
       w-full rounded-md

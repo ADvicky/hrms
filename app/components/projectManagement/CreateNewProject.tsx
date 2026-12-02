@@ -1,0 +1,4325 @@
+// // "use client"
+
+// // import {
+// //   UsersRound,
+// //   CircleCheck,
+// //   Plane,
+// //   ClipboardCheck,
+// //   TrendingUp,
+// //   TrendingDown,
+// //   Plus,
+// //   Edit,
+// //   Check,
+// //   FileSearch,
+// // } from "lucide-react";
+
+// // import React, { useState } from "react";
+
+// // import {
+// //   EllipsisVertical,
+// //   Pencil,
+// //   Trash2,
+// //   Eye,
+// // } from "lucide-react";
+
+// // import {
+// //   Menu,
+// //   MenuItem,
+// //   IconButton,
+// //   ListItemIcon,
+// //   ListItemText,
+// //   Dialog,
+// //   DialogTitle,
+// //   DialogContent,
+// //   DialogActions,
+// //   TextField,
+// //   Button,
+// // } from "@mui/material";
+
+
+
+// // const payrollData = [
+// //  {
+// //   id: 1,
+// //   projectname: "Dforce",
+// //   startdate: "2026-07-01",
+// //   enddate: "2026-07-31",
+// //   status: "On Track",
+// //   progress: 80,
+// // },
+// //   {
+// //    id: 2,
+// //     projectname: "AI Interview",
+// //     startdate: "July 2026",
+// //     enddate: "July 2026",
+// //     status:"In Progress",
+// //     progress:70,
+// //   },
+// //   {
+// //       id: 3,
+// //     projectname: "DHire",
+// //     startdate: "July 2026",
+// //     enddate: "July 2026",
+// //     status:"On Track",
+// //     progress:90,
+// //   },
+// //   {
+// //       id: 4,
+// //     projectname: "Eagel Vue",
+// //     startdate: "July 2026",
+// //     enddate: "July 2026",
+// //     status:"In Progress",
+// //     progress:92,
+// //   },
+// //   {
+// //      id: 5,
+// //     projectname: "Collector Studio",
+// //     startdate: "July 2026",
+// //     enddate: "July 2026",
+// //     status:"At Risk",
+// //     progress:40,
+// //   },
+// // ];
+// // const kpiData = [
+// //   {
+// //     id: 1,
+// //     title: "Total Employees",
+// //     value: 8,
+// //     percentage: 5,
+// //     status:"Active Projects",
+// //     icon: UsersRound,
+// //     trend: "up",
+// //     graph: [10, 25, 17, 22, 20, 26, 24, 30],
+// //   },
+// //   {
+// //     id: 2,
+// //     title: "Present Today",
+// //     value: 3,
+// //     percentage: 2,
+// //     status:"Completed",
+// //     icon: Check,
+// //     trend: "up",
+// //     graph: [12, 28, 17, 24, 19, 23, 26, 34],
+// //   },
+// //   {
+// //     id: 3,
+// //     title: "On Leave",
+// //     value: 1,
+// //     percentage: 1,
+// //     status:"Overdue",
+// //     icon: Plane,
+// //     trend: "up",
+// //     graph: [15, 30, 19, 27, 16, 24, 18, 32],
+// //   },
+// //   {
+// //     id: 4,
+// //     title: "Pending Approvals",
+// //     value: "75%",
+// //     percentage: 1,
+// //     status:"On Track",
+// //     icon: ClipboardCheck,
+// //     trend: "down",
+// //     graph: [12, 24, 17, 27, 16, 22, 15, 29],
+// //   },
+// // ];
+
+// // type Project = (typeof payrollData)[number];
+
+// // const emptyProject: Project = {
+// //   id: 0,
+// //   projectname: "",
+// //   startdate: "",
+// //   enddate: "",
+// //   progress: 0,
+// //   status: "On Track",
+// // };
+
+// // // const emptyProject: ProjectDraft = {
+// // //   id: 0,
+// // //   projectname: "",
+// // //   startdate: "",
+// // //   enddate: "",
+// // //   progress: "",
+// // //   status: "On Track",
+// // // };
+
+
+
+// // export default function ProjectManagement() {
+
+  
+// //   type Project = (typeof payrollData)[number];
+
+// // const [projects, setProjects] =
+// //   useState<Project[]>(payrollData);
+
+// // const [anchorEl, setAnchorEl] =
+// //   useState<HTMLElement | null>(null);
+
+// // const [selectedProject, setSelectedProject] =
+// //   useState<Project | null>(null);
+
+// // const [action, setAction] =
+// //   useState<"add" |"edit" | "delete" | "view" | null>(null);
+
+// // // const [draft, setDraft] =
+// // //   useState<Project | null>(null);
+
+// // const [draft, setDraft] =
+// //   useState<Project | null>(null);
+
+
+  
+
+// // // const emptyProject: Project = {
+// // //   id: 0,
+// // //   projectname: "",
+// // //   startdate: "",
+// // //   enddate: "",
+// // //   progress: 0,
+// // //   status: "On Track",
+// // // };
+
+// // const kpiData = [
+// //   {
+// //     id: 1,
+// //     status: "Total Projects",
+// //     value: projects.length,
+// //     icon: UsersRound,
+// //   },
+// //   {
+// //     id: 2,
+// //     status: "Completed",
+// //     value: projects.filter(
+// //       (project) => project.progress === 100
+// //     ).length,
+// //     icon: Check,
+// //   },
+// //   {
+// //     id: 3,
+// //     status: "At Risk",
+// //     value: projects.filter(
+// //       (project) => project.status === "At Risk"
+// //     ).length,
+// //     icon: Plane,
+// //   },
+// //   {
+// //     id: 4,
+// //     status: "On Track",
+// //     value: projects.length
+// //       ? `${Math.round(
+// //           (projects.filter(
+// //             (project) => project.status === "On Track"
+// //           ).length /
+// //             projects.length) *
+// //             100
+// //         )}%`
+// //       : "0%",
+// //     icon: ClipboardCheck,
+// //   },
+// // ];
+
+// // const handleNewProject = () => {
+// //   setSelectedProject(null);
+
+// //   setDraft({ ...emptyProject });
+
+// //   setAction("add");
+// // };
+
+// // const handleDeleteProject = () => {
+// //   if (!selectedProject) return;
+
+// //   setProjects((prev) =>
+// //     prev.filter(
+// //       (project) => project.id !== selectedProject.id
+// //     )
+// //   );
+
+// //   handleDialogClose();
+// // };
+
+// // const handleMenuOpen = (
+// //   event: React.MouseEvent<HTMLButtonElement>,
+// //   project: Project
+// // ) => {
+// //   event.stopPropagation();
+
+// //   setAnchorEl(event.currentTarget);
+
+// //   setSelectedProject(project);
+// // };
+
+// // const handleMenuClose = () => {
+// //   setAnchorEl(null);
+// // };
+
+// // const handleAction = (
+// //   type: "edit" | "delete" | "view"
+// // ) => {
+// //   if (!selectedProject) return;
+
+// //   if (type === "edit") {
+// //     setDraft({ ...selectedProject });
+// //   }
+
+// //   setAction(type);
+
+// //   handleMenuClose();
+// // };
+
+
+// // const handleDialogClose = () => {
+// //   setAction(null);
+// //   setDraft(null);
+// //   setSelectedProject(null);
+// // };
+
+ 
+// // const handleSaveProject = () => {
+// //   if (!draft) return;
+
+// //   // Step 1: Validate all fields
+
+// //   if (
+// //     !draft.projectname.trim() ||
+// //     !draft.startdate.trim() ||
+// //     !draft.enddate.trim() ||
+// //     draft.enddate < draft.startdate ||
+// //     draft.progress === "" ||
+// //     !Number.isFinite(draft.progress) ||
+// //     draft.progress < 0 ||
+// //     draft.progress > 100
+// //   ) {
+// //     return;
+// //   }
+
+// //   // Step 2: Convert draft into valid Project data
+
+// //   const projectToSave: Project = {
+// //     ...draft,
+// //     projectname: draft.projectname.trim(),
+// //     progress: draft.progress,
+// //   };
+
+// //   // Step 3: Add new project
+
+// //   if (action === "add") {
+// //     setProjects((prev) => {
+// //       const newId =
+// //         prev.length > 0
+// //           ? Math.max(...prev.map((project) => project.id)) + 1
+// //           : 1;
+
+// //       const newProject: Project = {
+// //         ...projectToSave,
+// //         id: newId,
+// //       };
+
+// //       return [...prev, newProject];
+// //     });
+// //   }
+
+// //   // Step 4: Update existing project
+
+// //   else if (action === "edit") {
+// //     setProjects((prev) =>
+// //       prev.map((project) =>
+// //         project.id === projectToSave.id
+// //           ? projectToSave
+// //           : project
+// //       )
+// //     );
+// //   }
+
+// //   // Step 5: Close dialog
+
+// //   handleDialogClose();
+// // };
+
+// //   return (
+// //     <div className='flex flex-col'>
+// //         {/* <div className='flex justify-end p-4'>
+// //         <button className='px-2 py-1.5 bg-secondary text-sm pointer-coarse:pointer flex gap-1 rounded-md text-white'><Plus className='w-5 h-5'/> New Project</button>
+// //         </div> */}
+// //         <div className="flex justify-end p-4">
+// //   <button
+// //     type="button"
+// //     onClick={handleNewProject}
+// //     className="
+// //       px-2 py-1.5
+// //       bg-secondary
+// //       text-sm
+// //       cursor-pointer
+// //       flex items-center gap-1
+// //       rounded-md
+// //       text-white
+// //     "
+// //   >
+// //     <Plus className="w-5 h-5" />
+// //     New Project
+// //   </button>
+// // </div>
+// //      <div className='flex flex-col'>
+
+// //     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4 p-4 ">
+// //       {kpiData.map((card) => {
+// //           const Icon = card.icon;
+          
+          
+// //           return (
+// //               <div
+// //               key={card.id}
+// //               className="flex items-start min-h-25 min-w-0 w-full max-w-full p-4 gap-2 dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] dark:!text-white flex-col justify-center  rounded-md bg-white dark:!bg-slate-500  hover:shadow-md"
+// //               >
+         
+            
+// //             <div className="rounded-md bg-light p-2  dark:!bg-gray-800 dark:!text-white ">
+// //               <Icon size={18} className="text-primary dark:!text-white" />
+// //             </div>
+// //             {/* <p className="text-md font-medium text-gray-700 dark:text-gray-300">
+// //       {card.title}
+// //       </p> */}
+            
+
+// //  <h1 className='text-xl font-semibold'>
+// //              {card.status}
+// //            </h1>
+
+// //     <h2 className="mt-3 text-3xl font-bold text-gray-900 dark:!text-white pl-4">
+// //       {card.value}
+// //     </h2>
+
+          
+ 
+    
+
+
+
+
+// //           </div>
+// //         );
+// //     })}
+// //     </div>
+// //       <div className=" p-1 sm:p-2 lg:p-4 ">
+// //         <div className="bg-white w-full rounded-md dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] dark:!text-white">
+// //         <h1 className="text-xl font-bold p-6">Recent Payslips</h1>
+// //         <div className="w-full overflow-x-auto border border-gray-200 dark:border-gray-700 ">
+// //         <table className="w-full border-collapse text-left ">
+            
+// //             <thead className="bg-gray-300 dark:bg-gray-800">
+// //                 <tr>
+// //                     <th className="px-8 py-3 text-sm font-semibold">Project Name</th>
+// //                     <th className="px-8 py-3 text-sm font-semibold">Start Date</th>
+// //                     <th className="px-8 py-3 text-sm font-semibold">End Date</th>
+// //                     <th className="px-8 py-3 text-sm font-semibold">Progress</th>
+// //                     <th className="px-8 py-3 text-sm font-semibold">Status</th>
+// //                     <th className="px-8 py-3 text-sm font-semibold">Action</th>
+// //                 </tr>
+// //             </thead>
+// //             <tbody>
+                
+// //                    {projects.map( (pay) => {
+// // return(
+// //     <tr key={pay.id} className="border-t text-left border-gray-200  dark:border-gray-700 hover:bg-gray-300/30">
+// //     <td  className="px-8 py-3">
+// //         {pay.projectname}
+
+// //                     </td>
+// //     <td  className="px-8 py-3 ">
+// //         {pay.startdate}
+
+// //                     </td>
+// //     <td  className="px-8 py-3 ">
+// //         {pay.enddate}
+
+// //                     </td>
+// //        <td className="px-4 py-3 text-sm text-gray-700 dark:!text-gray-300">
+// //                   {/* <progress value={request.progress} /> <span>{request.progress}%</span> */}
+// //                    <div  className="flex gap-5">
+      
+// //       {/* <progress id="file-progress" value={request.progress} max={100} className="rounded-md"/> */}
+// //       <progress
+// //   id="file-progress"
+// //   value={pay.progress}
+// //   max={100}
+
+// //   className={`
+// //     w-full h-3 appearance-none
+// //     rounded-md overflow-hidden
+
+// //     [&::-webkit-progress-bar]:bg-gray-200
+// //     dark:[&::-webkit-progress-bar]:bg-gray-400
+
+// //     [&::-webkit-progress-bar]:rounded-md
+// //     [&::-webkit-progress-value]:rounded-md
+// //     [&::-moz-progress-bar]:rounded-md
+
+// //     ${
+// //       pay.status === "At Risk"
+// //         ? `
+// //           [&::-webkit-progress-value]:bg-destructive
+// //           dark:[&::-webkit-progress-value]:bg-destructive/90
+// //           [&::-moz-progress-bar]:bg-destructive
+// //           dark:[&::-moz-progress-bar]:bg-destructive/90
+// //         `
+// //         : pay.status === "In Progress"
+// //           ? `
+// //             [&::-webkit-progress-value]:bg-warning
+// //             dark:[&::-webkit-progress-value]:bg-warning/70
+// //             [&::-moz-progress-bar]:bg-warning
+// //             dark:[&::-moz-progress-bar]:bg-warning/70
+// //           `
+// //           : `
+// //             [&::-webkit-progress-value]:bg-secondary
+// //             dark:[&::-webkit-progress-value]:bg-secondary/70
+// //             [&::-moz-progress-bar]:bg-secondary
+// //             dark:[&::-moz-progress-bar]:bg-secondary/70
+// //           `
+// //     }
+// //   `}
+// // />
+// //       <span>{pay.progress}%</span>
+// //     </div>
+// //                 </td>
+// //          <td className="px-0.5 py-1 w-30 text-center">
+// //   <span
+// //    className={`
+// //   inline-flex items-center justify-center
+// //   rounded-full px-3 py-1
+// //   text-xs font-medium whitespace-nowrap
+
+// //   ${
+// //     pay.status === "At Risk"
+// //       ? "bg-red-100 text-red-700 dark:bg-red-100/95 dark:text-red-800"
+// //       : pay.status === "In Progress"
+// //         ? "bg-warning-100 text-warning-700 dark:bg-warning/35 dark:text-warning"
+// //         : "bg-green-100 text-green-700 dark:bg-green-200/85 dark:text-secondary"
+// //   }
+// // `}
+// //   >
+// //     {pay.status}
+// //   </span>
+// // </td>
+// //                      {/* <td className="px-8 py-3 ">
+// //                         <div className='flex gap-1'>
+// //         <button className="rounded-md bg-secondary px-1.5 py-1.5 text-white hover:bg-green-700 cursor-pointer">
+          
+// //           <Pencil className='w-4 h-4'/>
+// //         </button>
+// //         <button className="rounded-md bg-secondary px-2 py-1  text-white hover:bg-green-700 cursor-pointer">
+// //           <FileSearch className='w-4 h-4'/>
+// //         </button>
+// //         </div>
+// //       </td> */}
+// //       <td className="px-8 py-3 text-center">
+
+// //   <IconButton
+// //     aria-label={`Actions for ${pay.projectname}`}
+// //     onClick={(event) => handleMenuOpen(event, pay)}
+// //     className="!text-gray-700 dark:!text-white"
+// //     size="small"
+// //   >
+// //     <EllipsisVertical size={20} />
+// //   </IconButton>
+
+// // </td>
+// //             </tr>        
+   
+// // ) 
+// //                    }) 
+// // }
+               
+// //             </tbody>
+// //         </table>
+// //         </div>
+// //     </div>
+// //     </div>
+// //         </div>
+
+// //         <Menu
+// //   anchorEl={anchorEl}
+// //   open={Boolean(anchorEl)}
+// //   onClose={handleMenuClose}
+
+// //   anchorOrigin={{
+// //     vertical: "bottom",
+// //     horizontal: "right",
+// //   }}
+
+// //   transformOrigin={{
+// //     vertical: "top",
+// //     horizontal: "right",
+// //   }}
+
+// //   slotProps={{
+// //     paper: {
+// //       sx: {
+// //         minWidth: 150,
+// //         borderRadius: 2,
+// //         backgroundColor: "background.paper",
+// //         color: "text.primary",
+// //       },
+// //     },
+// //   }}
+// // >
+
+// //   {/* Edit */}
+
+// //   <MenuItem onClick={() => handleAction("edit")}>
+
+// //     <ListItemIcon>
+// //       <Pencil size={17} />
+// //     </ListItemIcon>
+
+// //     <ListItemText primary="Edit" />
+
+// //   </MenuItem>
+
+
+
+// //   <MenuItem
+// //     onClick={() => handleAction("delete")}
+// //     sx={{ color: "error.main" }}
+// //   >
+
+// //     <ListItemIcon sx={{ color: "error.main" }}>
+// //       <Trash2 size={17} />
+// //     </ListItemIcon>
+
+// //     <ListItemText primary="Delete" />
+
+// //   </MenuItem>
+
+// //   {/* View */}
+
+// //   <MenuItem onClick={() => handleAction("view")}>
+
+// //     <ListItemIcon>
+// //       <Eye size={17} />
+// //     </ListItemIcon>
+
+// //     <ListItemText primary="View" />
+
+// //   </MenuItem>
+
+// // </Menu>
+
+
+// // <Dialog
+// //   open={action === "add" || action === "edit"}
+// //   onClose={handleDialogClose}
+// //   fullWidth
+// //   maxWidth="sm"
+// // >
+// //   <DialogTitle>
+// //     {action === "add" ? "New Project" : "Edit Project"}
+// //   </DialogTitle>
+
+// //   <DialogContent dividers>
+
+// //     {draft && (
+// //       <div className="flex flex-col gap-5 py-3">
+
+       
+
+// //         <TextField
+// //           label="Project Name"
+// //           fullWidth
+// //           required
+// //           size="small"
+// //           value={draft.projectname}
+// //           onChange={(e) =>
+// //             setDraft({
+// //               ...draft,
+// //               projectname: e.target.value,
+// //             })
+// //           }
+// //         />
+
+       
+
+// //         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+// //         <TextField
+// //   label="Start Date"
+// //   type="date"
+// //   fullWidth
+// //   required
+// //   size="small"
+// //   value={draft.startdate}
+// //   slotProps={{
+// //     inputLabel: {
+// //       shrink: true,
+// //     },
+// //   }}
+// //   onChange={(e) =>
+// //     setDraft({
+// //       ...draft,
+// //       startdate: e.target.value,
+// //     })
+// //   }
+// // />
+
+// //          <TextField
+// //   label="End Date"
+// //   type="date"
+// //   fullWidth
+// //   required
+// //   size="small"
+// //   value={draft.enddate}
+// //   slotProps={{
+// //     inputLabel: {
+// //       shrink: true,
+// //     },
+// //     htmlInput: {
+// //       min: draft.startdate || undefined,
+// //     },
+// //   }}
+// //   onChange={(e) =>
+// //     setDraft({
+// //       ...draft,
+// //       enddate: e.target.value,
+// //     })
+// //   }
+// // />
+
+// //         </div>
+
+       
+
+// //         {/* <TextField
+// //           label="Progress (%)"
+// //           type="number"
+// //           fullWidth
+// //           size="small"
+// //           value={draft.progress}
+// //           slotProps={{
+// //             htmlInput: {
+// //               min: 0,
+// //               max: 100,
+// //             },
+// //           }}
+// //           onChange={(e) =>
+// //             setDraft({
+// //               ...draft,
+// //               progress: Number(e.target.value),
+// //             })
+// //           }
+// //         /> */}
+// //   <TextField
+// //   label="Progress (%)"
+// //   type="number"
+// //   fullWidth
+// //   size="small"
+// //   value={draft.progress}
+// //   slotProps={{
+// //     htmlInput: {
+// //       min: 0,
+// //       max: 100,
+// //     },
+// //   }}
+// //   onChange={(e) =>
+// //     setDraft({
+// //       ...draft,
+// //       progress:
+// //         e.target.value === ""
+// //           ? ""
+// //           : Number(e.target.value),
+// //     })
+// //   }
+// // />
+
+        
+
+// //         <div className="flex items-center gap-3">
+
+// //   <div className="w-full h-2 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
+
+// //     <div
+// //       className="h-full bg-secondary rounded-full transition-all duration-300"
+// //       style={{
+// //         width: `${Math.min(
+// //           100,
+// //           Math.max(0, Number(draft.progress))
+// //         )}%`,
+// //       }}
+// //     />
+
+// //   </div>
+
+// //   <span className="text-sm">
+// //     {Number(draft.progress)}%
+// //   </span>
+
+// // </div>
+
+       
+
+// //         <TextField
+// //           select
+// //           label="Status"
+// //           fullWidth
+// //           size="small"
+// //           value={draft.status}
+// //           onChange={(e) =>
+// //             setDraft({
+// //               ...draft,
+// //               status: e.target.value,
+// //             })
+// //           }
+// //         >
+
+// //           <MenuItem value="On Track">
+// //             On Track
+// //           </MenuItem>
+
+// //           <MenuItem value="In Progress">
+// //             In Progress
+// //           </MenuItem>
+
+// //           <MenuItem value="At Risk">
+// //             At Risk
+// //           </MenuItem>
+
+// //         </TextField>
+
+// //       </div>
+// //     )}
+
+// //   </DialogContent>
+
+// //   <DialogActions sx={{ padding: 2 }}>
+
+// //     <Button
+// //       onClick={handleDialogClose}
+// //       color="inherit"
+// //     >
+// //       Cancel
+// //     </Button>
+
+// //     <button
+// //       type="button"
+// //       onClick={handleSaveProject}
+// //    disabled={
+// //   !draft ||
+// //   !draft.projectname.trim() ||
+// //   !draft.startdate.trim() ||
+// //   !draft.enddate.trim() ||
+// //   draft.enddate < draft.startdate ||
+// //   draft.progress === "" ||
+// //   !Number.isFinite(draft.progress) ||
+// //   draft.progress < 0 ||
+// //   draft.progress > 100
+// // }
+// //       className="
+// //         bg-secondary
+// //         text-white
+// //         rounded-md
+// //         px-4 py-2
+// //         text-sm
+// //         cursor-pointer
+// //         disabled:opacity-50
+// //         disabled:cursor-not-allowed
+// //       "
+// //     >
+// //       {action === "add"
+// //         ? "Create Project"
+// //         : "Save Changes"}
+// //     </button>
+
+// //   </DialogActions>
+
+// // </Dialog>
+
+
+// // <Dialog
+// //   open={action === "delete"}
+// //   onClose={handleDialogClose}
+// //   fullWidth
+// //   maxWidth="xs"
+// // >
+
+// //   <DialogTitle>Delete Project</DialogTitle>
+
+// //   <DialogContent>
+
+// //     Are you sure you want to delete{" "}
+
+// //     <strong>
+// //       {selectedProject?.projectname}
+// //     </strong>
+
+// //     ?
+
+// //   </DialogContent>
+
+// //   <DialogActions>
+
+// //     <Button onClick={handleDialogClose}>
+// //       Cancel
+// //     </Button>
+
+// //     <Button
+// //       color="error"
+// //       variant="contained"
+// //       onClick={handleDeleteProject}
+// //     >
+// //       Delete
+// //     </Button>
+
+// //   </DialogActions>
+
+// // </Dialog>
+
+
+// // <Dialog
+// //   open={action === "view"}
+// //   onClose={handleDialogClose}
+// //   fullWidth
+// //   maxWidth="sm"
+// // >
+
+// //   <DialogTitle>Project Details</DialogTitle>
+
+// //   <DialogContent dividers>
+
+// //     {selectedProject && (
+// //       <div className="flex flex-col gap-4 py-3">
+
+// //         <div className="grid grid-cols-[120px_1fr] gap-2">
+// //           <span className="text-gray-500">
+// //             Project Name
+// //           </span>
+// //           <span>{selectedProject.projectname}</span>
+// //         </div>
+
+// //         <div className="grid grid-cols-[120px_1fr] gap-2">
+// //           <span className="text-gray-500">
+// //             Start Date
+// //           </span>
+// //           <span>{selectedProject.startdate}</span>
+// //         </div>
+
+// //         <div className="grid grid-cols-[120px_1fr] gap-2">
+// //           <span className="text-gray-500">
+// //             End Date
+// //           </span>
+// //           <span>{selectedProject.enddate}</span>
+// //         </div>
+
+       
+
+// //         <div className="grid grid-cols-[120px_1fr] gap-2">
+// //           <span className="text-gray-500">
+// //             Status
+// //           </span>
+// //           <span>{selectedProject.status}</span>
+// //         </div>
+
+// //  <div className="grid grid-cols-[120px_1fr] gap-2">
+// //           <span className="text-gray-500">
+// //             Progress
+// //           </span>
+// //           <span>{selectedProject.progress}%</span>
+// //         </div>
+// //         <div className="w-full h-3 bg-gray-200 rounded-full overflow-hidden">
+          
+
+// //           <div
+// //             className="h-full bg-secondary rounded-full"
+// //             style={{
+// //               width: `${selectedProject.progress}%`,
+// //             }}
+// //           />
+
+// //         </div>
+
+// //       </div>
+// //     )}
+
+// //   </DialogContent>
+
+// //   <DialogActions>
+
+// //     <Button onClick={handleDialogClose}>
+// //       Close
+// //     </Button>
+
+// //   </DialogActions>
+
+// // </Dialog>
+// //         </div>
+// //   )
+// // }
+
+
+
+
+// "use client";
+
+// import React, { useState } from "react";
+
+// import {
+//   UsersRound,
+//   Check,
+//   Plane,
+//   ClipboardCheck,
+//   Plus,
+//   EllipsisVertical,
+//   Pencil,
+//   Trash2,
+//   Eye,
+// } from "lucide-react";
+
+// import {
+//   Menu,
+//   MenuItem,
+//   IconButton,
+//   ListItemIcon,
+//   ListItemText,
+//   Dialog,
+//   DialogTitle,
+//   DialogContent,
+//   DialogActions,
+//   TextField,
+//   Button,
+// } from "@mui/material";
+
+
+
+// type Project = {
+//   id: number;
+//   projectname: string;
+//   startdate: string;
+//   enddate: string;
+//   status: string;
+//   progress: number;
+// };
+
+// type ProjectDraft = Omit<Project, "progress"> & {
+//   progress: number | "";
+// };
+
+// type ProjectAction =
+//   | "add"
+//   | "edit"
+//   | "delete"
+//   | "view"
+//   | null;
+
+
+
+// const projectData: Project[] = [
+//   {
+//     id: 1,
+//     projectname: "Dforce",
+//     startdate: "2026-07-01",
+//     enddate: "2026-07-31",
+//     status: "On Track",
+//     progress: 80,
+//   },
+//   {
+//     id: 2,
+//     projectname: "AI Interview",
+//     startdate: "2026-07-01",
+//     enddate: "2026-07-31",
+//     status: "In Progress",
+//     progress: 70,
+//   },
+//   {
+//     id: 3,
+//     projectname: "DHire",
+//     startdate: "2026-07-01",
+//     enddate: "2026-07-31",
+//     status: "On Track",
+//     progress: 90,
+//   },
+//   {
+//     id: 4,
+//     projectname: "Eagel Vue",
+//     startdate: "2026-07-01",
+//     enddate: "2026-07-31",
+//     status: "In Progress",
+//     progress: 92,
+//   },
+//   {
+//     id: 5,
+//     projectname: "Collector Studio",
+//     startdate: "2026-07-01",
+//     enddate: "2026-07-31",
+//     status: "At Risk",
+//     progress: 40,
+//   },
+// ];
+
+
+// const emptyProject: ProjectDraft = {
+//   id: 0,
+//   projectname: "",
+//   startdate: "",
+//   enddate: "",
+//   progress: "",
+//   status: "On Track",
+// };
+
+
+
+// export default function ProjectManagement() {
+ 
+
+//   const [projects, setProjects] =
+//     useState<Project[]>(projectData);
+
+  
+
+//   const [anchorEl, setAnchorEl] =
+//     useState<HTMLElement | null>(null);
+
+ 
+
+//   const [selectedProject, setSelectedProject] =
+//     useState<Project | null>(null);
+
+
+
+//   const [action, setAction] =
+//     useState<ProjectAction>(null);
+
+ 
+
+//   const [draft, setDraft] =
+//     useState<ProjectDraft | null>(null);
+
+
+
+//   const kpiData = [
+//     {
+//       id: 1,
+//       status: "Total Projects",
+//       value: projects.length,
+//       icon: UsersRound,
+//     },
+//     {
+//       id: 2,
+//       status: "Completed",
+//       value: projects.filter(
+//         (project) => project.progress === 100
+//       ).length,
+//       icon: Check,
+//     },
+//     {
+//       id: 3,
+//       status: "At Risk",
+//       value: projects.filter(
+//         (project) => project.status === "At Risk"
+//       ).length,
+//       icon: Plane,
+//     },
+//     {
+//       id: 4,
+//       status: "On Track",
+//       value:
+//         projects.length > 0
+//           ? `${Math.round(
+//               (projects.filter(
+//                 (project) =>
+//                   project.status === "On Track"
+//               ).length /
+//                 projects.length) *
+//                 100
+//             )}%`
+//           : "0%",
+//       icon: ClipboardCheck,
+//     },
+//   ];
+
+ 
+
+//   const handleNewProject = () => {
+//     setAnchorEl(null);
+//     setSelectedProject(null);
+//     setDraft({ ...emptyProject });
+//     setAction("add");
+//   };
+
+
+
+//   const handleMenuOpen = (
+//     event: React.MouseEvent<HTMLButtonElement>,
+//     project: Project
+//   ) => {
+//     event.stopPropagation();
+
+//     setAnchorEl(event.currentTarget);
+//     setSelectedProject(project);
+//   };
+
+
+
+//   const handleMenuClose = () => {
+//     setAnchorEl(null);
+//   };
+
+
+//   const handleAction = (
+//     type: "edit" | "delete" | "view"
+//   ) => {
+//     if (!selectedProject) return;
+
+//     if (type === "edit") {
+//       setDraft({ ...selectedProject });
+//     }
+
+//     setAction(type);
+//     handleMenuClose();
+//   };
+
+
+
+//   const handleDialogClose = () => {
+//     setAction(null);
+//     setDraft(null);
+//     setSelectedProject(null);
+//   };
+
+ 
+
+//   const isFormValid =
+//     draft !== null &&
+//     draft.projectname.trim() !== "" &&
+//     draft.startdate !== "" &&
+//     draft.enddate !== "" &&
+//     draft.enddate >= draft.startdate &&
+//     draft.progress !== "" &&
+//     Number.isFinite(draft.progress) &&
+//     draft.progress >= 0 &&
+//     draft.progress <= 100;
+
+
+
+//   const handleSaveProject = () => {
+//     if (!draft || !isFormValid) return;
+
+//     if (action !== "add" && action !== "edit") {
+//       return;
+//     }
+
+   
+
+//     const projectToSave: Project = {
+//       ...draft,
+//       projectname: draft.projectname.trim(),
+//       progress: Number(draft.progress),
+//     };
+
+   
+
+//     if (action === "add") {
+//       setProjects((prev) => {
+//         const newId =
+//           prev.length > 0
+//             ? Math.max(
+//                 ...prev.map((project) => project.id)
+//               ) + 1
+//             : 1;
+
+//         const newProject: Project = {
+//           ...projectToSave,
+//           id: newId,
+//         };
+
+//         return [...prev, newProject];
+//       });
+//     }
+
+    
+
+//     else if (action === "edit") {
+//       setProjects((prev) =>
+//         prev.map((project) =>
+//           project.id === projectToSave.id
+//             ? projectToSave
+//             : project
+//         )
+//       );
+//     }
+
+//     handleDialogClose();
+//   };
+
+
+
+//   const handleDeleteProject = () => {
+//     if (!selectedProject) return;
+
+//     setProjects((prev) =>
+//       prev.filter(
+//         (project) => project.id !== selectedProject.id
+//       )
+//     );
+
+//     handleDialogClose();
+//   };
+
+ 
+
+//   const getProgressColor = (status: string) => {
+//     if (status === "At Risk") {
+//       return "bg-destructive";
+//     }
+
+//     if (status === "In Progress") {
+//       return "bg-warning";
+//     }
+
+//     return "bg-secondary";
+//   };
+
+
+
+//   const getStatusColor = (status: string) => {
+//     if (status === "At Risk") {
+//       return `
+//         bg-red-100 text-red-700
+//         dark:bg-red-900/40 dark:text-red-300
+//       `;
+//     }
+
+//     if (status === "In Progress") {
+//       return `
+//         bg-yellow-100 text-yellow-700
+//         dark:bg-yellow-900/40 dark:text-yellow-300
+//       `;
+//     }
+
+//     return `
+//       bg-green-100 text-green-700
+//       dark:bg-green-900/40 dark:text-green-300
+//     `;
+//   };
+
+
+
+//   const previewProgress = Math.min(
+//     100,
+//     Math.max(0, Number(draft?.progress ?? 0))
+//   );
+
+
+
+//   return (
+//     <div className="flex flex-col w-full min-w-0">
+
+      
+
+//       <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+
+//         <h1 className="text-2xl font-bold dark:text-white">
+//           Project Management
+//         </h1>
+
+//         <button
+//           type="button"
+//           onClick={handleNewProject}
+//           className="
+//             px-3 py-2
+//             bg-secondary
+//             text-sm
+//             cursor-pointer
+//             flex items-center gap-1
+//             rounded-md
+//             text-white
+//           "
+//         >
+//           <Plus size={18} />
+//           New Project
+//         </button>
+
+//       </div>
+
+      
+//       <div
+//         className="
+//           grid grid-cols-1
+//           sm:grid-cols-2 xl:grid-cols-4
+//           gap-2 p-4
+//         "
+//       >
+//         {kpiData.map((card) => {
+//           const Icon = card.icon;
+
+//           return (
+//             <div
+//               key={card.id}
+//               className="
+//                 flex flex-col items-start
+//                 justify-center
+//                 min-h-25 min-w-0 w-full
+//                 p-4 gap-2
+//                 rounded-md
+//                 bg-white
+//                 border border-gray-200
+//                 dark:border-white/15
+//                 dark:bg-slate-700/20
+//                 dark:text-white
+//                 hover:shadow-md
+//                 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)]
+//               "
+//             >
+//               <div
+//                 className="
+//                   rounded-md bg-light p-2
+//                   dark:bg-gray-800
+//                   dark:text-white
+//                 "
+//               >
+//                 <Icon
+//                   size={18}
+//                   className="text-primary dark:text-white"
+//                 />
+//               </div>
+
+//               <h2 className="text-xl font-semibold">
+//                 {card.status}
+//               </h2>
+
+//               <h3
+//                 className="
+//                   mt-3 text-3xl font-bold
+//                   text-gray-900
+//                   dark:text-white
+//                   pl-4
+//                 "
+//               >
+//                 {card.value}
+//               </h3>
+//             </div>
+//           );
+//         })}
+//       </div>
+
+  
+
+//       <div className="p-1 sm:p-2 lg:p-4 min-w-0">
+
+//         <div
+//           className="
+//             bg-white w-full rounded-md
+//             border border-gray-200
+//             dark:border-white/15
+//             dark:bg-slate-700/20
+//             dark:text-white
+//           "
+//         >
+//           <h2 className="text-xl font-bold p-6">
+//             Recent Projects
+//           </h2>
+
+//           <div
+//             className="
+//               w-full overflow-x-auto
+//               border-t border-gray-200
+//               dark:border-gray-700
+//             "
+//           >
+//             <table
+//               className="
+//                 w-full min-w-[850px]
+//                 border-collapse text-left
+//               "
+//             >
+           
+
+//               <thead className="bg-gray-200 dark:bg-gray-800">
+//                 <tr>
+//                   <th className="px-8 py-3 text-sm font-semibold">
+//                     Project Name
+//                   </th>
+
+//                   <th className="px-8 py-3 text-sm font-semibold">
+//                     Start Date
+//                   </th>
+
+//                   <th className="px-8 py-3 text-sm font-semibold">
+//                     End Date
+//                   </th>
+
+//                   <th className="px-8 py-3 text-sm font-semibold">
+//                     Progress
+//                   </th>
+
+//                   <th className="px-8 py-3 text-sm font-semibold text-center">
+//                     Status
+//                   </th>
+
+//                   <th className="px-8 py-3 text-sm font-semibold text-center">
+//                     Action
+//                   </th>
+//                 </tr>
+//               </thead>
+
+             
+
+//               <tbody>
+//                 {projects.map((project) => (
+//                   <tr
+//                     key={project.id}
+//                     className="
+//                       border-t border-gray-200
+//                       dark:border-gray-700
+//                       hover:bg-gray-300/30
+//                       dark:hover:bg-gray-700/30
+//                     "
+//                   >
+               
+
+//                     <td className="px-8 py-4 whitespace-nowrap">
+//                       {project.projectname}
+//                     </td>
+
+                 
+
+//                     <td className="px-8 py-4 whitespace-nowrap">
+//                       {project.startdate}
+//                     </td>
+
+                  
+
+//                     <td className="px-8 py-4 whitespace-nowrap">
+//                       {project.enddate}
+//                     </td>
+
+                   
+
+//                     <td className="px-4 py-4">
+//                       <div className="flex items-center gap-3 min-w-[150px]">
+
+//                         <div
+//                           className="
+//                             w-full h-3
+//                             bg-gray-200
+//                             dark:bg-gray-700
+//                             rounded-full
+//                             overflow-hidden
+//                           "
+//                         >
+//                           <div
+//                             className={`
+//                               h-full rounded-full
+//                               transition-all duration-300
+//                               ${getProgressColor(
+//                                 project.status
+//                               )}
+//                             `}
+//                             style={{
+//                               width: `${project.progress}%`,
+//                             }}
+//                           />
+//                         </div>
+
+//                         <span className="text-sm whitespace-nowrap">
+//                           {project.progress}%
+//                         </span>
+
+//                       </div>
+//                     </td>
+
+             
+//                     <td className="px-4 py-4 text-center">
+//                       <span
+//                         className={`
+//                           inline-flex
+//                           items-center justify-center
+//                           rounded-full px-3 py-1
+//                           text-xs font-medium
+//                           whitespace-nowrap
+//                           ${getStatusColor(project.status)}
+//                         `}
+//                       >
+//                         {project.status}
+//                       </span>
+//                     </td>
+
+                   
+
+//                     <td className="px-8 py-4 text-center">
+
+//                       <IconButton
+//                         aria-label={`Actions for ${project.projectname}`}
+//                         onClick={(event) =>
+//                           handleMenuOpen(event, project)
+//                         }
+//                         className="!text-gray-700 dark:!text-white"
+//                         size="small"
+//                       >
+//                         <EllipsisVertical size={20} />
+//                       </IconButton>
+
+//                     </td>
+//                   </tr>
+//                 ))}
+
+//                 {/* Empty Table */}
+
+//                 {projects.length === 0 && (
+//                   <tr>
+//                     <td
+//                       colSpan={6}
+//                       className="
+//                         text-center p-10
+//                         text-gray-500
+//                         dark:text-gray-400
+//                       "
+//                     >
+//                       No projects available.
+//                     </td>
+//                   </tr>
+//                 )}
+//               </tbody>
+//             </table>
+//           </div>
+//         </div>
+//       </div>
+
+      
+
+//       <Menu
+//         anchorEl={anchorEl}
+//         open={Boolean(anchorEl)}
+//         onClose={handleMenuClose}
+//         anchorOrigin={{
+//           vertical: "bottom",
+//           horizontal: "right",
+//         }}
+//         transformOrigin={{
+//           vertical: "top",
+//           horizontal: "right",
+//         }}
+//         slotProps={{
+//           paper: {
+//             sx: {
+//               minWidth: 150,
+//               borderRadius: 2,
+//               backgroundColor: "background.paper",
+//               color: "text.primary",
+//             },
+//           },
+//         }}
+//       >
+       
+
+//         <MenuItem onClick={() => handleAction("edit")}>
+
+//           <ListItemIcon>
+//             <Pencil size={17} />
+//           </ListItemIcon>
+
+//           <ListItemText primary="Edit" />
+
+//         </MenuItem>
+
+
+//         <MenuItem onClick={() => handleAction("view")}>
+
+//           <ListItemIcon>
+//             <Eye size={17} />
+//           </ListItemIcon>
+
+//           <ListItemText primary="View" />
+
+//         </MenuItem>
+
+        
+
+//         <MenuItem
+//           onClick={() => handleAction("delete")}
+//           sx={{ color: "error.main" }}
+//         >
+//           <ListItemIcon sx={{ color: "error.main" }}>
+//             <Trash2 size={17} />
+//           </ListItemIcon>
+
+//           <ListItemText primary="Delete" />
+
+//         </MenuItem>
+//       </Menu>
+
+ 
+
+//       <Dialog
+//         open={action === "add" || action === "edit"}
+//         onClose={handleDialogClose}
+//         fullWidth
+//         maxWidth="sm"
+//       >
+//         <DialogTitle>
+//           {action === "add"
+//             ? "New Project"
+//             : "Edit Project"}
+//         </DialogTitle>
+
+//         <DialogContent dividers>
+
+//           {draft && (
+//             <div className="flex flex-col gap-5 py-3">
+
+             
+
+//               <TextField
+//                 label="Project Name"
+//                 fullWidth
+//                 required
+//                 size="small"
+//                 value={draft.projectname}
+//                 onChange={(e) =>
+//                   setDraft({
+//                     ...draft,
+//                     projectname: e.target.value,
+//                   })
+//                 }
+//               />
+
+              
+
+//               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+             
+
+//                 <TextField
+//                   label="Start Date"
+//                   type="date"
+//                   fullWidth
+//                   required
+//                   size="small"
+//                   value={draft.startdate}
+//                   slotProps={{
+//                     inputLabel: {
+//                       shrink: true,
+//                     },
+//                   }}
+//                   onChange={(e) =>
+//                     setDraft({
+//                       ...draft,
+//                       startdate: e.target.value,
+//                     })
+//                   }
+//                 />
+
+             
+
+//                 <TextField
+//                   label="End Date"
+//                   type="date"
+//                   fullWidth
+//                   required
+//                   size="small"
+//                   value={draft.enddate}
+//                   slotProps={{
+//                     inputLabel: {
+//                       shrink: true,
+//                     },
+//                     htmlInput: {
+//                       min: draft.startdate || undefined,
+//                     },
+//                   }}
+//                   error={
+//                     draft.startdate !== "" &&
+//                     draft.enddate !== "" &&
+//                     draft.enddate < draft.startdate
+//                   }
+//                   helperText={
+//                     draft.startdate !== "" &&
+//                     draft.enddate !== "" &&
+//                     draft.enddate < draft.startdate
+//                       ? "End date must not be before start date"
+//                       : ""
+//                   }
+//                   onChange={(e) =>
+//                     setDraft({
+//                       ...draft,
+//                       enddate: e.target.value,
+//                     })
+//                   }
+//                 />
+
+//               </div>
+
+             
+
+//               <TextField
+//                 label="Progress (%)"
+//                 type="number"
+//                 fullWidth
+//                 required
+//                 size="small"
+//                 value={draft.progress}
+//                 placeholder="Enter progress"
+//                 slotProps={{
+//                   htmlInput: {
+//                     min: 0,
+//                     max: 100,
+//                     step: "any",
+//                   },
+//                 }}
+//                 error={
+//                   draft.progress !== "" &&
+//                   (
+//                     !Number.isFinite(draft.progress) ||
+//                     draft.progress < 0 ||
+//                     draft.progress > 100
+//                   )
+//                 }
+//                 helperText={
+//                   draft.progress !== "" &&
+//                   (
+//                     !Number.isFinite(draft.progress) ||
+//                     draft.progress < 0 ||
+//                     draft.progress > 100
+//                   )
+//                     ? "Progress must be between 0 and 100"
+//                     : ""
+//                 }
+//                 onChange={(e) =>
+//                   setDraft({
+//                     ...draft,
+//                     progress:
+//                       e.target.value === ""
+//                         ? ""
+//                         : Number(e.target.value),
+//                   })
+//                 }
+//               />
+
+       
+
+//               <div className="flex items-center gap-3">
+
+//                 <div
+//                   className="
+//                     w-full h-2
+//                     rounded-full
+//                     bg-gray-200
+//                     dark:bg-gray-700
+//                     overflow-hidden
+//                   "
+//                 >
+//                   <div
+//                     className={`
+//                       h-full rounded-full
+//                       transition-all duration-300
+//                       ${getProgressColor(draft.status)}
+//                     `}
+//                     style={{
+//                       width: `${previewProgress}%`,
+//                     }}
+//                   />
+//                 </div>
+
+//                 <span className="text-sm">
+//                   {previewProgress}%
+//                 </span>
+
+//               </div>
+
+             
+
+//               <TextField
+//                 select
+//                 label="Status"
+//                 fullWidth
+//                 size="small"
+//                 value={draft.status}
+//                 onChange={(e) =>
+//                   setDraft({
+//                     ...draft,
+//                     status: e.target.value,
+//                   })
+//                 }
+//               >
+//                 <MenuItem value="On Track">
+//                   On Track
+//                 </MenuItem>
+
+//                 <MenuItem value="In Progress">
+//                   In Progress
+//                 </MenuItem>
+
+//                 <MenuItem value="At Risk">
+//                   At Risk
+//                 </MenuItem>
+
+//               </TextField>
+//             </div>
+//           )}
+
+//         </DialogContent>
+
+//         <DialogActions sx={{ padding: 2 }}>
+
+//           <Button
+//             onClick={handleDialogClose}
+//             color="inherit"
+//           >
+//             Cancel
+//           </Button>
+
+//           <button
+//             type="button"
+//             onClick={handleSaveProject}
+//             disabled={!isFormValid}
+//             className="
+//               bg-secondary text-white
+//               rounded-md px-4 py-2
+//               text-sm cursor-pointer
+//               disabled:opacity-50
+//               disabled:cursor-not-allowed
+//             "
+//           >
+//             {action === "add"
+//               ? "Create Project"
+//               : "Save Changes"}
+//           </button>
+
+//         </DialogActions>
+//       </Dialog>
+
+    
+
+//       <Dialog
+//         open={action === "delete"}
+//         onClose={handleDialogClose}
+//         fullWidth
+//         maxWidth="xs"
+//       >
+//         <DialogTitle>
+//           Delete Project
+//         </DialogTitle>
+
+//         <DialogContent>
+//           Are you sure you want to delete{" "}
+
+//           <strong>
+//             {selectedProject?.projectname}
+//           </strong>
+
+//           ?
+
+//           <p className="text-sm text-gray-500 mt-2">
+//             This action cannot be undone.
+//           </p>
+//         </DialogContent>
+
+//         <DialogActions>
+
+//           <Button
+//             onClick={handleDialogClose}
+//             color="inherit"
+//           >
+//             Cancel
+//           </Button>
+
+//           <Button
+//             color="error"
+//             variant="contained"
+//             onClick={handleDeleteProject}
+//           >
+//             Delete
+//           </Button>
+
+//         </DialogActions>
+//       </Dialog>
+
+    
+
+//       <Dialog
+//         open={action === "view"}
+//         onClose={handleDialogClose}
+//         fullWidth
+//         maxWidth="sm"
+//       >
+//         <DialogTitle>
+//           Project Details
+//         </DialogTitle>
+
+//         <DialogContent dividers>
+
+//           {selectedProject && (
+//             <div className="flex flex-col gap-4 py-3">
+
+              
+
+//               <div className="grid grid-cols-[120px_minmax(0,1fr)] gap-2">
+
+//                 <span className="text-gray-500 dark:text-gray-400">
+//                   Project Name
+//                 </span>
+
+//                 <span className="break-words">
+//                   {selectedProject.projectname}
+//                 </span>
+
+//               </div>
+
+             
+
+//               <div className="grid grid-cols-[120px_1fr] gap-2">
+
+//                 <span className="text-gray-500 dark:text-gray-400">
+//                   Start Date
+//                 </span>
+
+//                 <span>
+//                   {selectedProject.startdate}
+//                 </span>
+
+//               </div>
+
+              
+
+//               <div className="grid grid-cols-[120px_1fr] gap-2">
+
+//                 <span className="text-gray-500 dark:text-gray-400">
+//                   End Date
+//                 </span>
+
+//                 <span>
+//                   {selectedProject.enddate}
+//                 </span>
+
+//               </div>
+
+         
+
+//               <div className="grid grid-cols-[120px_1fr] gap-2">
+
+//                 <span className="text-gray-500 dark:text-gray-400">
+//                   Status
+//                 </span>
+
+//                 <div>
+//                   <span
+//                     className={`
+//                       inline-flex rounded-full
+//                       px-3 py-1 text-xs font-medium
+//                       ${getStatusColor(
+//                         selectedProject.status
+//                       )}
+//                     `}
+//                   >
+//                     {selectedProject.status}
+//                   </span>
+//                 </div>
+
+//               </div>
+
+            
+
+//               <div className="grid grid-cols-[120px_1fr] gap-2">
+
+//                 <span className="text-gray-500 dark:text-gray-400">
+//                   Progress
+//                 </span>
+
+//                 <span>
+//                   {selectedProject.progress}%
+//                 </span>
+
+//               </div>
+
+          
+
+//               <div
+//                 className="
+//                   w-full h-3
+//                   bg-gray-200 dark:bg-gray-700
+//                   rounded-full overflow-hidden
+//                 "
+//               >
+//                 <div
+//                   className={`
+//                     h-full rounded-full
+//                     ${getProgressColor(
+//                       selectedProject.status
+//                     )}
+//                   `}
+//                   style={{
+//                     width: `${selectedProject.progress}%`,
+//                   }}
+//                 />
+//               </div>
+
+//             </div>
+//           )}
+
+//         </DialogContent>
+
+//         <DialogActions>
+//           <Button onClick={handleDialogClose}>
+//             Close
+//           </Button>
+//         </DialogActions>
+//       </Dialog>
+
+//     </div>
+//   );
+// }
+
+
+
+
+// import React from 'react'
+// import Header from '../components/projectManagement/Header'
+// import { IdCard } from 'lucide-react'
+
+// function ProjectManagement() {
+//   return (
+//     <div className='w-full '>
+//       <div className='flex flex-col p-4'>
+//           <div className="space-y-2">
+//             <h1 className="
+//               text-2xl
+//               sm:text-3xl
+//               lg:text-4xl
+//               font-black
+//             ">
+//               Create New Project
+//             </h1>
+
+//             <p className="
+//               text-sm
+//               sm:text-base
+//               lg:text-lg
+//               text-gray-500
+//               dark:text-gray-400
+//             ">
+//               Configure the client engagement, budget allocations,
+//               team staffing, and timesheet governance.
+//             </p>
+//           </div>
+//         <div className="
+//             w-full min-w-0
+//             p-4 sm:p-6 lg:p-8
+//             bg-white
+//             dark:bg-slate-900
+//             rounded-xl
+//             pt-10
+//             border border-gray-200
+//             dark:border-white/15
+//           ">
+
+//             <Header
+//               title="Basic Information"
+//               subtitle="Define core identification and billing categorization"
+//               number="01"
+//               icon={IdCard}
+//             />
+
+            
+//            <div className="flex flex-col gap-2">
+
+//               <label
+//                 htmlFor="projectName"
+//                 className="text-sm font-medium"
+//               >
+//                 Project Name
+//                 <span className="text-red-700 ml-1">*</span>
+//               </label>
+
+//               <input
+//                 id="projectName"
+//                 type="text"
+//                 placeholder="Enter project name"
+//                 required
+//                 className="
+//                   w-full min-w-0
+//                   border border-gray-300
+//                   rounded-md
+//                   py-3 px-3
+//                   text-sm sm:text-base
+//                   outline-none
+//                   focus:border-green-600
+//                   dark:border-white/15
+//                   dark:bg-transparent
+//                 "
+//               />
+//               <div className='grid grid-cols-1 md:grid-cols-2 gap-2'>
+//                 <div className='flex flex-col'>
+// <label
+//                 htmlFor="projectName"
+//                 className="text-sm font-medium"
+//               >
+//                 Project Name
+//                 <span className="text-red-700 ml-1">*</span>
+//               </label>
+
+//               <input
+//                 id="projectName"
+//                 type="text"
+//                 placeholder="Enter project name"
+//                 required
+//                 className="
+//                   w-full min-w-0
+//                   border border-gray-300
+//                   rounded-md
+//                   py-3 px-3
+//                   text-sm sm:text-base
+//                   outline-none
+//                   focus:border-green-600
+//                   dark:border-white/15
+//                   dark:bg-transparent
+//                 "
+//               />
+//               </div>
+//               <div className='flex flex-col'>
+//               <label
+//                 htmlFor="projectName"
+//                 className="text-sm font-medium"
+//               >
+//                 Project Name
+//                 <span className="text-red-700 ml-1">*</span>
+//               </label>
+
+//               <input
+//                 id="projectName"
+//                 type="text"
+//                 placeholder="Enter project name"
+//                 required
+//                 className="
+//                   w-full min-w-0
+//                   border border-gray-300
+//                   rounded-md
+//                   py-3 px-3
+//                   text-sm sm:text-base
+//                   outline-none
+//                   focus:border-green-600
+//                   dark:border-white/15
+//                   dark:bg-transparent
+//                 "
+//               />
+//               </div>
+//               </div>
+
+//             </div>
+//       </div>
+      
+//       </div>
+      
+//       <div className=' grid
+//         grid-cols-1
+//         xl:grid-cols-[minmax(0,1fr)_400px]
+//         gap-4 lg:gap-3'>
+//           <div className='flex flex-col'>
+      
+//       <div className='  flex flex-col
+//           min-w-0
+//           bg-white
+//           dark:bg-slate-900
+//           rounded-xl
+//           border border-gray-200
+//           dark:border-white/15
+//           p-4 sm:p-6
+//           h-fit
+          
+//           xl:mt-28'>
+
+//               <h2 className="text-lg font-semibold">
+//             Project Summary
+//           </h2>
+
+//       </div>
+//     </div>
+//     </div>
+//     </div>
+//   )
+// }
+
+// export default ProjectManagement
+
+
+
+
+"use client";
+
+import React, { useState } from "react";
+import Header from "@/app/components/projectManagement/Header";
+
+import {
+  IdCard,
+  LockKeyhole,
+  KeyRound,
+  Check,
+  Wallet,
+  AlertTriangle,
+  UserRoundPlus,
+  X,
+  Trash,
+  ClipboardList,
+  Trash2,
+  Plus,
+  ShieldCheck,
+  Shield,
+} from "lucide-react";
+
+
+type TeamMember = {
+  id: number;
+  name: string;
+  designation: string;
+  role: string;
+  hours: number | "";
+};
+type WorkPackage = {
+  id: number;
+  taskCode: string;
+  name: string;
+  hours: number | "";
+  billable: boolean;
+};
+
+const projectManagers = [
+  {
+    id: 1,
+    name: "Divya M",
+    designation: "HR Manager",
+    email: "divya.m@iprotecs.com",
+    department: "Human Resources",
+  },
+  {
+    id: 2,
+    name: "Clara Evans",
+    designation: "Full-Stack Engineer",
+    email: "clara@iprotecs.com",
+    department: "Engineering",
+  },
+  {
+    id: 3,
+    name: "David Song",
+    designation: "DevOps Specialist",
+    email: "david@iprotecs.com",
+    department: "IT",
+  },
+  {
+    id: 4,
+    name: "Arun Kumar",
+    designation: "Project Manager",
+    email: "arun@iprotecs.com",
+    department: "Operations",
+  },
+  {
+    id: 5,
+    name: "Priya Sharma",
+    designation: "UI/UX Designer",
+    email: "priya@iprotecs.com",
+    department: "Design",
+  },
+  {
+    id: 6,
+    name: "Karthik R",
+    designation: "Backend Developer",
+    email: "karthik@iprotecs.com",
+    department: "Engineering",
+  },
+];
+
+const tasks = [
+  { name: "Frontend Development" },
+
+];
+
+function CreateNewProject() {
+  const [projectType, setProjectType] = useState<
+    "billable" | "internal"
+  >("billable");
+
+  const [managerId, setManagerId] = useState(1);
+  const [enforceTask, setEnforceTask] = useState(false);
+  const [requirePM , setRequirePM ] = useState(false);
+  const [Proactive, setProactive] = useState(false);
+  const [allowWeekend, setAllowWeekend] = useState(false);
+
+const selectedManager = projectManagers.find(
+  (manager) => manager.id === managerId
+);
+
+const [teamMembers, setTeamMembers] = useState<TeamMember[]>([
+  {
+    id: 2,
+    name: "Clara Evans",
+    designation: "Full-Stack Engineer",
+    role: "Frontend Lead",
+    hours: 30,
+  },
+  {
+    id: 3,
+    name: "David Song",
+    designation: "DevOps Specialist",
+    role: "Infrastructure",
+    hours: 15,
+  },
+  {
+    id: 1,
+    name: "Divya M",
+    designation: "HR Manager",
+    role: "HR Manager",
+    hours: 20,
+  },
+]);
+
+const [workPackages, setWorkPackages] = useState<WorkPackage[]>([
+  {
+    id: 101,
+    taskCode: "TSK-101",
+    name: "Architecture Discovery & Security Audit",
+    hours: 120,
+    billable: true,
+  },
+  {
+    id: 102,
+    taskCode: "TSK-102",
+    name: "Core Infrastructure & VPC Provisioning",
+    hours: 240,
+    billable: true,
+  },
+  {
+    id: 103,
+    taskCode: "TSK-103",
+    name: "",
+    hours: 40,
+    billable: true,
+  },
+]);
+
+const [nextTaskId, setNextTaskId] = useState(104);
+
+const [budgetHours, setBudgetHours] = useState<number | "">(800);
+
+
+const allocatedHours = workPackages.reduce(
+  (total, task) => total + Number(task.hours),
+  0
+);
+
+const remainingHours = Number(budgetHours) - allocatedHours;
+
+const allocatedPercentage =
+  Number(budgetHours) > 0
+    ? Math.round(
+        (allocatedHours / Number(budgetHours)) * 100
+      )
+    : 0;
+
+const updateTaskName = (id: number, name: string) => {
+  setWorkPackages((prev) =>
+    prev.map((task) =>
+      task.id === id
+        ? { ...task, name }
+        : task
+    )
+  );
+};
+
+const updateTaskHours = (id: number, value: string) => {
+  setWorkPackages((prev) =>
+    prev.map((task) =>
+      task.id === id
+        ? {
+            ...task,
+            hours:
+              value === ""
+                ? ""
+                : Math.max(0, Number(value)),
+          }
+        : task
+    )
+  );
+};
+
+const toggleBillable = (id: number) => {
+  setWorkPackages((prev) =>
+    prev.map((task) =>
+      task.id === id
+        ? { ...task, billable: !task.billable }
+        : task
+    )
+  );
+};
+const toggleEnforce = () => {
+  setEnforceTask((prev) =>
+    !prev
+  );
+};
+const togglerequirePM = () => {
+  setRequirePM((prev) =>
+    !prev
+  );
+};
+const toggleProactive = () => {
+  setProactive((prev) =>
+    !prev
+  );
+};
+const toggleAllowWeekend = (id: number) => {
+  setAllowWeekend((prev) =>
+    !prev
+  );
+};
+
+const removeTask = (id: number) => {
+  setWorkPackages((prev) =>
+    prev.filter((task) => task.id !== id)
+  );
+};
+
+const addWorkPackage = () => {
+  const newTask: WorkPackage = {
+    id: nextTaskId,
+    taskCode: `TSK-${nextTaskId}`,
+    name: "",
+    hours: "",
+    billable: true,
+  };
+
+  setWorkPackages((prev) => [...prev, newTask]);
+
+  setNextTaskId((prev) => prev + 1);
+};
+
+
+const getInitials = (name: string) => {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word.charAt(0))
+    .join("")
+    .toUpperCase();
+};
+
+
+const getTaskId = (index: number) => {
+  return `Task-${101 + index}`;
+};
+
+const totalHours = teamMembers.reduce(
+  (total, member) => total + Number(member.hours),
+  0
+);
+
+
+const updateRole = (id: number, role: string) => {
+  setTeamMembers((prev) =>
+    prev.map((member) =>
+      member.id === id
+        ? { ...member, role }
+        : member
+    )
+  );
+};
+
+const updateHours = (id: number, value: string) => {
+  const hours =
+    value === ""
+      ? ""
+      : Math.max(0, Math.min(168, Number(value)));
+
+  setTeamMembers((prev) =>
+    prev.map((member) =>
+      member.id === id
+        ? { ...member, hours }
+        : member
+    )
+  );
+};
+
+
+const removeMember = (id: number) => {
+  setTeamMembers((prev) =>
+    prev.filter((member) => member.id !== id)
+  );
+};
+
+
+const [showAddMember, setShowAddMember] = useState(false);
+
+const [newMemberId, setNewMemberId] = useState("");
+
+const availableEmployees = projectManagers.filter(
+  (employee) =>
+    !teamMembers.some((member) => member.id === employee.id)
+);
+
+const addMember = () => {
+  const employee = availableEmployees.find(
+    (item) => item.id === Number(newMemberId)
+  );
+
+  if (!employee) return;
+
+  setTeamMembers((prev) => [
+    ...prev,
+    {
+      id: employee.id,
+      name: employee.name,
+      designation: employee.designation,
+      role: employee.designation,
+      hours: 0,
+    },
+  ]);
+
+  setNewMemberId("");
+  setShowAddMember(false);
+};
+
+  
+  const inputClass = `
+    w-full min-w-0
+    border border-gray-300
+    rounded-md
+    py-2 px-2
+    text-sm sm:text-base
+    outline-none
+    focus:border-green-600
+    dark:border-white/15
+    dark:bg-transparent
+  `;
+  const buttonClass = `
+    w-full min-w-0
+    border border-gray-300
+    flex items-center
+    rounded-md
+    py-1.5 px-2
+    text-sm sm:text-base
+    outline-none
+    focus:border-green-600
+    focus:bg-secondary/10
+    dark:border-white/15
+    dark:bg-transparent
+  `;
+
+  const labelClass = "text-sm font-medium";
+
+  const cardClass = `
+    w-full min-w-0
+    p-4 sm:p-6
+    bg-white dark:bg-slate-900
+    rounded-xl
+    border border-gray-200
+    dark:border-white/15
+  `;
+
+  return (
+    <div className="w-full min-w-0 p-4 sm:p-6 space-y-6">
+
+     
+      <div className="space-y-2">
+        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold">
+          Create New Project
+        </h1>
+
+        <p className="text-sm sm:text-base text-gray-500 dark:text-gray-400">
+          Configure the client engagement, budget allocations,
+          team staffing, and timesheet governance.
+        </p>
+      </div>
+
+      
+
+      <div
+        className="
+          grid grid-cols-1
+          xl:grid-cols-[minmax(0,1fr)_340px]
+          2xl:grid-cols-[minmax(0,1fr)_400px]
+          gap-6 items-start
+        "
+      >
+
+     
+
+        <div className="flex flex-col min-w-0 gap-6">
+
+         
+
+          <section className={cardClass}>
+
+            <Header
+              title="Basic Information"
+              subtitle="Define core identification and billing categorization"
+              number="01"
+              icon={IdCard}
+            />
+
+            <div className="border-b border-gray-200 dark:border-white/15 my-5" />
+
+            <div className="flex flex-col gap-5">
+
+              
+
+              <div className="flex flex-col gap-2">
+                <label
+                  htmlFor="projectName"
+                  className={labelClass}
+                >
+                  Project Name
+                  <span className="text-red-600 ml-1">*</span>
+                </label>
+
+                <input
+                  id="projectName"
+                  name="projectName"
+                  type="text"
+                  placeholder="Enter project name"
+                  required
+                  className={inputClass}
+                />
+              </div>
+
+             
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+             
+
+                <div className="flex flex-col min-w-0 gap-2">
+
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+
+                    <label
+                      htmlFor="projectCode"
+                      className={labelClass}
+                    >
+                      Project Code
+                      <span className="text-red-600 ml-1">*</span>
+                    </label>
+
+                    <span className="flex items-center gap-1 text-xs text-gray-500">
+                      <LockKeyhole size={12} />
+                      Auto-generated
+                    </span>
+
+                  </div>
+
+                  <div className="relative">
+
+                    <input
+                      id="projectCode"
+                      type="text"
+                      value="PRJ-2026-08"
+                      readOnly
+                      className="
+                        w-full min-w-0
+                        border border-green-200
+                        rounded-md
+                        bg-green-50
+                        dark:bg-green-900/20
+                        dark:border-green-800
+                        py-3 pl-3 pr-10
+                        text-sm
+                        outline-none
+                      "
+                    />
+
+                    <KeyRound
+                      size={17}
+                      className="
+                        absolute right-3 top-1/2
+                        -translate-y-1/2
+                        text-gray-500
+                      "
+                    />
+
+                  </div>
+
+                </div>
+
+              
+
+                <div className="flex flex-col min-w-0 gap-2">
+
+                  <span id="projectTypeLabel" className={labelClass}>
+                    Project Type
+                    <span className="text-red-600 ml-1">*</span>
+                  </span>
+
+                  <div
+                    role="group"
+                    aria-labelledby="projectTypeLabel"
+                    className="
+                      grid grid-cols-2
+                      bg-green-50
+                      dark:bg-green-900/20
+                      rounded-md p-1 gap-1
+                    "
+                  >
+
+                    <button
+                      type="button"
+                      aria-pressed={projectType === "billable"}
+                      onClick={() => setProjectType("billable")}
+                      className={`
+                        flex items-center justify-center
+                        gap-1 rounded-md
+                        px-2 py-2.5 text-xs sm:text-sm
+                        transition-colors
+                        ${
+                          projectType === "billable"
+                            ? "bg-green-700 text-white"
+                            : "text-gray-600 dark:text-gray-300"
+                        }
+                      `}
+                    >
+                      {projectType === "billable" && (
+                        <Check size={15} className="shrink-0" />
+                      )}
+
+                      Client Billable
+                    </button>
+
+                    <button
+                      type="button"
+                      aria-pressed={projectType === "internal"}
+                      onClick={() => setProjectType("internal")}
+                      className={`
+                        flex items-center justify-center
+                        gap-1 rounded-md
+                        px-2 py-2.5 text-xs sm:text-sm
+                        transition-colors
+                        ${
+                          projectType === "internal"
+                            ? "bg-green-700 text-white"
+                            : "text-gray-600 dark:text-gray-300"
+                        }
+                      `}
+                    >
+                      {projectType === "internal" && (
+                        <Check size={15} className="shrink-0" />
+                      )}
+
+                      Internal Project
+                    </button>
+
+                  </div>
+
+                </div>
+
+              </div>
+
+        
+
+              {projectType === "billable" && (
+                <div className="flex flex-col gap-2">
+
+                  <label
+                    htmlFor="client"
+                    className={labelClass}
+                  >
+                    Client / Account Entity
+                    <span className="text-red-600 ml-1">*</span>
+                  </label>
+
+                  <select
+                    id="client"
+                    name="client"
+                    defaultValue=""
+                    required
+                    className={inputClass}
+                  >
+                    <option value="" disabled>
+                      Select client
+                    </option>
+
+                    <option value="apex">
+                      Apex Financial Group
+                    </option>
+
+                    <option value="infosys">
+                      Infosys
+                    </option>
+
+                    <option value="tcs">
+                      TCS
+                    </option>
+
+                  </select>
+
+                </div>
+              )}
+
+             
+
+              <div className="flex flex-col gap-2">
+
+                <label
+                  htmlFor="description"
+                  className={labelClass}
+                >
+                  Scope of Work & Contractual Objectives
+                </label>
+
+                <textarea
+                  id="description"
+                  name="description"
+                  rows={4}
+                  placeholder="Enter project description and objectives"
+                  className={`${inputClass} resize-y`}
+                />
+
+              </div>
+
+            </div>
+
+          </section>
+
+        
+          <section className={cardClass}>
+
+            <Header
+              title="Timeline & Budget Constraints"
+              subtitle="Establish milestone schedule and billable capacity"
+              number="02"
+              icon={Wallet}
+            />
+
+            <div className="border-b border-gray-200 dark:border-white/15 my-5" />
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+              <div className="flex flex-col gap-2">
+                <label htmlFor="startDate" className={labelClass}>
+                  Project Start Date
+                </label>
+
+                <input
+                  id="startDate"
+                  type="date"
+                  className={inputClass}
+                />
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <label htmlFor="endDate" className={labelClass}>
+                  Expected Completion Date
+                </label>
+
+                <input
+                  id="endDate"
+                  type="date"
+                  className={inputClass}
+                />
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <label htmlFor="budget" className={labelClass}>
+                  Initial Lifecycle State <span className="gap-1 text-red-700">*</span>
+                </label>
+
+                {/* <input
+                  id="budget"
+                  type="number"
+                  min={0}
+                  placeholder="Enter budget hours"
+                  className={inputClass}
+                /> */}
+                <select id="budget" className={inputClass}>
+                  <option defaultValue={"plan&Scop"}>Planning&Scopping</option>
+                  <option></option>
+                  <option></option>
+                  <option></option>
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <label htmlFor="priority" className={labelClass}>
+                  Operational Priority
+                </label>
+
+                {/* <select id="priority" className={inputClass}>
+                  <option>Low</option>
+                  <option>Medium</option>
+                  <option>High</option>
+                  <option>Critical</option>
+                </select> */}
+                <div className="grid grid-cols-4 gap-2">
+                  <button className={buttonClass}>Low</button>
+                  <button className={buttonClass}>Medium</button>
+                  <button className={buttonClass}>High</button>
+                  <button className={buttonClass}>Urgent</button>
+                </div>
+              </div>
+              <div className="flex flex-col gap-2">
+                <label htmlFor="budget" className={labelClass}>
+                  Commercial Billing Model <span className="gap-1 text-red-700">*</span>
+                </label>
+
+                {/* <input
+                  id="budget"
+                  type="number"
+                  min={0}
+                  placeholder="Enter budget hours"
+                  className={inputClass}
+                /> */}
+                <select id="budget" className={inputClass}>
+                  <option defaultValue={"plan&Scop"}>Planning&Scopping</option>
+                  <option></option>
+                  <option></option>
+                  <option></option>
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <label htmlFor="priority" className={labelClass}>
+                  Operational Priority
+                </label>
+
+                {/* <select id="priority" className={inputClass}>
+                  <option>Low</option>
+                  <option>Medium</option>
+                  <option>High</option>
+                  <option>Critical</option>
+                </select> */}
+                {/* <div className="grid grid-cols-2 gap-2">
+                 <div className="flex"> <button className={buttonClass}>800 <span className="px-1 py-0.5 flex ml-auto rounded-sm text-xs bg-secondary/20">HRS</span></button></div>
+                  <button className={buttonClass }><span className="self-start flex">$</span>Medium</button>
+                  
+                </div> */}
+<div className="grid grid-cols-2 gap-2">
+
+ 
+  <div className={`${inputClass} flex items-center gap-2 w-full`}>
+
+    <input
+      type="number"
+      defaultValue={800}
+      className="w-full min-w-0 bg-transparent outline-none"
+    />
+
+    <span className="shrink-0 px-1 py-0.5 rounded-sm text-xs bg-secondary/20">
+      HRS
+    </span>
+
+  </div>
+
+ 
+  <div className={`${inputClass} flex items-center gap-2 w-full`}>
+
+    <span className="shrink-0">$</span>
+
+    <input
+      type="text"
+      defaultValue="Medium"
+      className="w-full min-w-0 bg-transparent outline-none"
+    />
+
+  </div>
+
+</div>
+              </div>
+
+            </div>
+
+          </section>
+
+
+          
+<section className={cardClass}>
+
+  <Header
+    title="Team Staffing & Allocation"
+    subtitle="Assign project leadership and allocate weekly member capacity"
+    number="03"
+    icon={UserRoundPlus}
+  />
+
+  <div className="flex flex-col gap-6 w-full min-w-0 mt-5">
+
+   
+
+    <div className="flex flex-col gap-2 w-full min-w-0">
+
+      <label
+        htmlFor="projectManager"
+        className={labelClass}
+      >
+        Designated Project Lead / Approver
+        <span className="text-red-500 ml-1">*</span>
+      </label>
+
+      <div className="
+        flex items-center gap-4
+        w-full min-w-0
+        p-4 rounded-xl
+        border border-gray-200
+        bg-gray-50
+        dark:bg-slate-800/40
+        dark:border-white/15
+      ">
+
+        {/* Manager Avatar */}
+
+        <div className="
+          flex items-center justify-center
+          w-12 h-12 shrink-0
+          rounded-full
+          bg-primary text-white
+          font-semibold
+        ">
+          {selectedManager
+            ? getInitials(selectedManager.name)
+            : "?"}
+        </div>
+
+        {/* Manager Details */}
+
+        <div className="flex flex-1 min-w-0 flex-col gap-2">
+
+          <select
+            id="projectManager"
+            className={`${inputClass} w-full min-w-0`}
+            value={managerId}
+            onChange={(e) =>
+              setManagerId(Number(e.target.value))
+            }
+            required
+          >
+            <option value={0}>
+              Select Project Manager
+            </option>
+
+            {projectManagers.map((manager) => (
+              <option
+                key={manager.id}
+                value={manager.id}
+              >
+                {manager.name} — {manager.designation}
+              </option>
+            ))}
+
+          </select>
+
+          <p className="
+            text-sm break-all
+            text-gray-500
+            dark:text-gray-400
+          ">
+            {selectedManager
+              ? `${selectedManager.email} · ${selectedManager.department}`
+              : "Please select a project lead"}
+          </p>
+
+        </div>
+
+      </div>
+
+    </div>
+
+
+  
+
+    <div className="flex flex-col gap-3 w-full min-w-0">
+
+      
+
+      <div className="
+        flex flex-wrap
+        items-center justify-between
+        gap-2
+      ">
+
+        <h3 className="text-sm font-semibold">
+          Allocated Project Staff ({teamMembers.length})
+        </h3>
+
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          Total Dedicated:{" "}
+
+          <span className="
+            font-semibold
+            text-gray-900
+            dark:text-gray-200
+          ">
+            {totalHours} hrs/wk
+          </span>
+
+        </p>
+
+      </div>
+
+
+    
+
+      <div className="
+        w-full min-w-0
+        overflow-x-auto
+        rounded-xl
+        border border-gray-200
+        dark:border-white/15
+      ">
+
+        <table className="
+          w-full min-w-[650px]
+          border-collapse
+          text-left text-sm
+        ">
+
+          
+
+          <thead className="
+            bg-gray-50
+            dark:bg-slate-800/60
+            text-gray-600
+            dark:text-gray-400
+          ">
+
+            <tr className="border-b border-gray-200 dark:border-white/10">
+
+              <th className="px-5 py-4 font-semibold">
+                TEAM MEMBER
+              </th>
+
+              <th className="px-5 py-4 font-semibold">
+                ROLE DESIGNATION
+              </th>
+
+              <th className="px-5 py-4 font-semibold">
+                WEEKLY CAPACITY
+              </th>
+
+              <th className="px-3 py-4">
+                <span className="sr-only">Actions</span>
+              </th>
+
+            </tr>
+
+          </thead>
+
+
+          
+
+          <tbody className="
+            divide-y divide-gray-200
+            dark:divide-white/10
+          ">
+
+            {teamMembers.map((member) => (
+
+              <tr
+                key={member.id}
+                className="
+                  hover:bg-gray-50/50
+                  dark:hover:bg-slate-800/30
+                  transition-colors
+                "
+              >
+
+                <td className="px-5 py-4">
+
+                  <div className="flex items-center gap-3">
+
+                    <div className="
+                      flex items-center justify-center
+                      w-9 h-9 shrink-0
+                      rounded-full
+                      bg-primary text-white
+                      text-xs font-semibold
+                    ">
+                      {getInitials(member.name)}
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+
+                      <p className="font-semibold text-sm">
+                        {member.name}
+                      </p>
+
+                      <p className="
+                        text-xs
+                        text-gray-500
+                        dark:text-gray-400
+                      ">
+                        {member.designation}
+                      </p>
+
+                    </div>
+
+                  </div>
+
+                </td>
+
+
+                
+
+                <td className="px-5 py-4">
+
+                  <input
+                    type="text"
+                    aria-label={`${member.name} project role`}
+                    value={member.role}
+                    onChange={(e) =>
+                      updateRole(member.id, e.target.value)
+                    }
+                    className="
+                      w-full max-w-[220px]
+                      px-3 py-2
+                      rounded-lg
+                      border border-gray-200
+                      dark:border-white/15
+                      bg-gray-50
+                      dark:bg-slate-800/40
+                      text-primary
+                      text-sm
+                      outline-none
+                      focus:border-primary
+                    "
+                  />
+
+                </td>
+
+
+                
+
+                <td className="px-5 py-4">
+
+                  <div className="flex items-center gap-2">
+
+                    <input
+                      type="number"
+                      min={0}
+                      max={168}
+                      aria-label={`${member.name} weekly hours`}
+                      value={member.hours}
+                      onChange={(e) =>
+                        updateHours(member.id, e.target.value)
+                      }
+                      className="
+                        w-20
+                        px-2 py-2
+                        text-center
+                        font-semibold
+                        rounded-lg
+                        border border-gray-200
+                        dark:border-white/15
+                        bg-transparent
+                        outline-none
+                        focus:border-primary
+                        [appearance:textfield]
+                        [&::-webkit-inner-spin-button]:appearance-none
+                        [&::-webkit-outer-spin-button]:appearance-none
+                      "
+                    />
+
+                    <span className="
+                      text-sm whitespace-nowrap
+                      text-gray-500
+                      dark:text-gray-400
+                    ">
+                      hrs/wk
+                    </span>
+
+                  </div>
+
+                </td>
+
+
+               
+
+                <td className="px-3 py-4">
+
+                  <button
+                    type="button"
+                    aria-label={`Remove ${member.name}`}
+                    onClick={() => removeMember(member.id)}
+                    className="
+                      flex items-center justify-center
+                      p-2 rounded-md
+                      text-gray-500
+                      hover:text-red-500
+                      hover:bg-red-500/10
+                      transition-colors
+                      cursor-pointer
+                    "
+                  >
+                    <X size={18} />
+                  </button>
+
+                </td>
+
+              </tr>
+
+            ))}
+
+
+           
+
+            {teamMembers.length === 0 && (
+
+              <tr>
+
+                <td
+                  colSpan={4}
+                  className="
+                    py-8 text-center
+                    text-gray-500
+                  "
+                >
+                  No team members assigned.
+                </td>
+
+              </tr>
+
+            )}
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+
+
+      {showAddMember ? (
+
+        <div className="
+          flex flex-col sm:flex-row
+          items-stretch sm:items-center
+          gap-3 p-3
+          border border-gray-200
+          dark:border-white/15
+          rounded-xl
+        ">
+
+          <select
+            aria-label="Select additional team member"
+            className={`${inputClass} flex-1 min-w-0`}
+            value={newMemberId}
+            onChange={(e) =>
+              setNewMemberId(e.target.value)
+            }
+          >
+
+            <option value="">
+              Select Team Member
+            </option>
+
+            {availableEmployees.map((employee) => (
+
+              <option
+                key={employee.id}
+                value={employee.id}
+              >
+                {employee.name} — {employee.designation}
+              </option>
+
+            ))}
+
+          </select>
+
+          <button
+            type="button"
+            onClick={addMember}
+            disabled={!newMemberId}
+            className="
+              px-5 py-2.5
+              rounded-lg
+              bg-primary text-white
+              cursor-pointer
+              disabled:opacity-50
+              disabled:cursor-not-allowed
+            "
+          >
+            Add
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowAddMember(false);
+              setNewMemberId("");
+            }}
+            className="
+              px-4 py-2.5
+              rounded-lg
+              border border-gray-200
+              dark:border-white/15
+              cursor-pointer
+            "
+          >
+            Cancel
+          </button>
+
+        </div>
+
+      ) : (
+
+        <button
+          type="button"
+          disabled={availableEmployees.length === 0}
+          onClick={() => setShowAddMember(true)}
+          className="
+            flex items-center justify-center
+            gap-2 w-full
+            px-4 py-3
+            rounded-xl
+            border border-dashed border-primary/60
+            bg-primary/5
+            text-primary
+            text-sm font-medium
+            hover:bg-primary/10
+            transition-colors
+            cursor-pointer
+            disabled:opacity-50
+            disabled:cursor-not-allowed
+          "
+        >
+
+          <UserRoundPlus size={19} />
+
+          Assign Additional Team Member
+
+        </button>
+
+      )}
+
+    </div>
+
+  </div>
+
+</section>
+
+
+<section className={cardClass}>
+
+  <Header
+    title="Initial Milestones & Work Packages"
+    subtitle="Break down initial deliverables for immediate timesheet logging"
+    number="04"
+    icon={ClipboardList}
+  />
+
+  <div className="flex flex-col gap-4 w-full min-w-0 mt-5">
+
+   
+
+    <div className="
+      w-full min-w-0
+      overflow-x-auto
+      rounded-xl
+      border border-gray-200
+      dark:border-white/15
+    ">
+
+      <table className="
+        w-full min-w-[700px]
+        border-collapse
+        text-left text-sm
+      ">
+
+        {/* Table Header */}
+
+        <thead className="
+          bg-primary/5
+          dark:bg-slate-800/60
+          text-gray-600
+          dark:text-gray-400
+        ">
+
+          <tr className="
+            border-b border-gray-200
+            dark:border-white/10
+          ">
+
+            <th className="w-[65%] px-5 py-4 font-semibold">
+              TASK CODE & TITLE
+            </th>
+
+            <th className="px-5 py-4 font-semibold whitespace-nowrap">
+              EST. HOURS
+            </th>
+
+            <th className="px-5 py-4 font-semibold text-center">
+              BILLABLE
+            </th>
+
+            <th className="px-3 py-4">
+              <span className="sr-only">Actions</span>
+            </th>
+
+          </tr>
+
+        </thead>
+
+
+        {/* Table Body */}
+
+        <tbody className="
+          divide-y divide-gray-200
+          dark:divide-white/10
+        ">
+
+          {workPackages.map((task) => (
+
+            <tr
+              key={task.id}
+              className="
+                hover:bg-gray-50/50
+                dark:hover:bg-slate-800/30
+                transition-colors
+              "
+            >
+
+              {/* Task Code & Title */}
+
+              <td className="px-5 py-3">
+
+                <div className="
+                  flex items-center gap-3
+                  w-full min-w-0
+                ">
+
+                 
+
+                  <div className="
+                    flex items-center justify-center
+                    w-fit px-3 py-2
+                    shrink-0
+                    rounded-md
+                    bg-secondary/20
+                    text-black
+                    text-xs font-semibold
+                    whitespace-nowrap
+                  ">
+                    {task.taskCode}
+                  </div>
+
+
+                  
+
+                  <input
+                    type="text"
+                    aria-label={`${task.taskCode} title`}
+                    placeholder="Enter work package title..."
+                    value={task.name}
+                    onChange={(e) =>
+                      updateTaskName(
+                        task.id,
+                        e.target.value
+                      )
+                    }
+                    className="
+                      flex-1 w-full min-w-0
+                      px-3 py-2.5
+                      rounded-lg
+                      border border-gray-200
+                      dark:border-white/15
+                      bg-transparent
+                      text-sm
+                      outline-none
+                      focus:border-primary
+                      placeholder:text-gray-400
+                    "
+                  />
+
+                </div>
+
+              </td>
+
+
+              
+
+              <td className="px-5 py-3">
+
+                <div className="flex items-center gap-2">
+
+                  <input
+                    type="number"
+                    min={0}
+                    aria-label={`${task.taskCode} estimated hours`}
+                    value={task.hours}
+                    onChange={(e) =>
+                      updateTaskHours(
+                        task.id,
+                        e.target.value
+                      )
+                    }
+                    className="
+                      w-20
+                      px-2 py-2.5
+                      rounded-lg
+                      border border-gray-200
+                      dark:border-white/15
+                      bg-transparent
+                      text-center
+                      text-sm font-semibold
+                      outline-none
+                      focus:border-primary
+                      [appearance:textfield]
+                      [&::-webkit-inner-spin-button]:appearance-none
+                      [&::-webkit-outer-spin-button]:appearance-none
+                    "
+                  />
+
+                  <span className="
+                    text-sm
+                    text-gray-500
+                    dark:text-gray-400
+                    whitespace-nowrap
+                  ">
+                    hrs
+                  </span>
+
+                </div>
+
+              </td>
+
+
+              
+
+              <td className="px-5 py-3">
+
+                <div className="flex items-center justify-center">
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-label={`${task.taskCode} billable`}
+                    aria-checked={task.billable}
+                    onClick={() =>
+                      toggleBillable(task.id)
+                    }
+                    className={`
+                      relative
+                      w-11 h-6 shrink-0
+                      rounded-full
+                      transition-colors duration-300
+                      cursor-pointer
+                      focus-visible:outline-2
+                      focus-visible:outline-offset-2
+                      focus-visible:outline-primary
+                      ${
+                        task.billable
+                          ? "bg-secondary"
+                          : "bg-gray-300 dark:bg-slate-600"
+                      }
+                    `}
+                  >
+
+                    <span
+                      className={`
+                        absolute top-1 left-1
+                        w-4 h-4
+                        rounded-full
+                        bg-white
+                        shadow-sm
+                        transition-transform duration-300
+                        ${
+                          task.billable
+                            ? "translate-x-5"
+                            : "translate-x-0"
+                        }
+                      `}
+                    />
+
+                  </button>
+
+                </div>
+
+              </td>
+
+
+             
+
+              <td className="px-3 py-3">
+
+                <button
+                  type="button"
+                  aria-label={`Delete ${task.taskCode}`}
+                  onClick={() => removeTask(task.id)}
+                  className="
+                    flex items-center justify-center
+                    p-2 rounded-md
+                    text-gray-500
+                    hover:text-red-500
+                    hover:bg-red-500/10
+                    transition-colors
+                    cursor-pointer
+                  "
+                >
+                  <Trash2 size={17} />
+                </button>
+
+              </td>
+
+            </tr>
+
+          ))}
+
+
+         
+
+          {workPackages.length === 0 && (
+
+            <tr>
+
+              <td
+                colSpan={4}
+                className="
+                  py-8 text-center
+                  text-gray-500
+                  dark:text-gray-400
+                "
+              >
+                No work package tasks added.
+              </td>
+
+            </tr>
+
+          )}
+
+        </tbody>
+
+
+       
+
+        <tfoot className="
+          bg-primary/5
+          dark:bg-slate-800/60
+          border-t border-gray-200
+          dark:border-white/10
+        ">
+
+          <tr>
+
+            <td colSpan={4} className="px-5 py-4">
+
+              <div className="
+                flex flex-wrap
+                items-center justify-between
+                gap-3
+                text-sm
+              ">
+
+               
+
+                <div className="
+                  flex flex-wrap
+                  items-center gap-2
+                ">
+
+                  <span className="font-semibold">
+                    Initial Deliverables Subtotal:
+                  </span>
+
+                  <span className="
+                    text-secondary
+                    font-semibold
+                  ">
+                    {allocatedHours} hrs allocated
+                  </span>
+
+                  <span className="
+                    text-gray-500
+                    dark:text-gray-400
+                  ">
+                    of {budgetHours || 0} hrs budget
+                    ({allocatedPercentage}%)
+                  </span>
+
+                </div>
+
+
+             
+
+                <div className="flex items-center gap-2">
+
+                  <span className="
+                    text-gray-500
+                    dark:text-gray-400
+                  ">
+                    {remainingHours < 0
+                      ? "Over Budget:"
+                      : "Remaining Unassigned:"}
+                  </span>
+
+                  <span className={`
+                    font-semibold
+                    ${
+                      remainingHours < 0
+                        ? "text-red-500"
+                        : "text-green-900 dark:text-gray-200"
+                    }
+                  `}>
+                    {Math.abs(remainingHours)} hrs
+                  </span>
+
+                </div>
+
+              </div>
+
+            </td>
+
+          </tr>
+
+        </tfoot>
+
+      </table>
+
+    </div>
+
+
+    
+
+    <button
+      type="button"
+      onClick={addWorkPackage}
+      className="
+        flex items-center gap-2
+        self-start
+        text-secondary
+        text-sm font-medium
+        hover:opacity-75
+        transition-opacity
+        cursor-pointer
+      "
+    >
+
+      <Plus size={19} />
+
+      Add Work Package Task
+
+    </button>
+
+  </div>
+
+</section>
+
+
+        </div>
+
+        <div className="
+  flex flex-col gap-4
+  w-full min-w-0
+  h-fit
+  xl:sticky xl:top-4
+">
+
+        <aside
+          className="
+            min-w-0
+            bg-green-50
+            dark:bg-slate-900
+            rounded-xl
+            border border-green-200
+            dark:border-white/15
+            p-4 sm:p-6
+            h-fit
+            
+          "
+        >
+
+         
+
+          <div className="flex items-center justify-between gap-2">
+
+            <div className="flex items-center gap-2">
+              {/* <span className="w-3 h-3 rounded-full animate-ping size-3 border border-primary bg-green-600 shrink-0 " /> */}
+<span className="relative flex size-3 shrink-0">
+
+  <span className="
+    absolute inline-flex
+    size-full rounded-full
+    bg-green-500 opacity-75
+    motion-safe:animate-ping
+  "/>
+
+  <span className="
+    relative inline-flex
+    size-3 rounded-full
+    bg-green-600
+  "/>
+
+</span>
+              <h2 className="text-base font-semibold">
+                Configuration Forecast
+              </h2>
+            </div>
+
+            <span className="bg-green-200  text-green-800 px-3 py-1 rounded-full text-xs">
+              Live
+            </span>
+
+          </div>
+
+          <div className="border-t border-secondary/20 dark:border-white/15 my-5" />
+
+          <div className="mt-4 divide-y divide-green-200 dark:divide-white/10">
+
+            {[
+              {
+                label: "System Reference",
+                value: "PRJ-2026-08",
+              },
+              {
+                label: "Target Duration",
+                value: "28 Weeks",
+              },
+              {
+                label: "Total Budget Cap",
+                value: "800 hrs",
+              },
+              {
+                label: "Team Staffing",
+                value: "4 Members",
+              },
+              {
+                label: "Projected Run Rate",
+                value: "11.4 Weeks",
+              },
+              {
+                label: "Billing Paradigm",
+                value:
+                  projectType === "billable"
+                    ? "Time & Materials"
+                    : "Non-Billable",
+              },
+            ].map((item) => (
+
+              <div
+                key={item.label}
+                className="
+                  flex items-center justify-between
+                  gap-3 py-4 text-sm
+                "
+              >
+
+                <span className="text-gray-500 dark:text-gray-400">
+                  {item.label}
+                </span>
+
+                <span className="font-semibold text-right">
+                  {item.value}
+                </span>
+
+              </div>
+
+            ))}
+
+          </div>
+
+          
+
+          <div
+            className="
+              flex items-start gap-3
+              bg-amber-50
+              dark:bg-amber-900/20
+              border border-amber-200
+              dark:border-amber-800
+              rounded-lg p-4 mt-4
+              text-sm text-amber-700
+              dark:text-amber-400
+            "
+          >
+
+            <AlertTriangle size={20} className="shrink-0" />
+
+            <p className="leading-relaxed">
+              <strong>Run Rate Alert:</strong> Projected run
+              rate is shorter than the target duration.
+              Budget exhaustion risk under current allocations.
+            </p>
+
+          </div>
+
+          
+
+          <div
+            className="
+              bg-white dark:bg-slate-800
+              border border-gray-200 dark:border-white/10
+              rounded-lg p-4 mt-5 space-y-3
+            "
+          >
+
+            <div className="flex justify-between gap-2 text-xs sm:text-sm">
+              <span>Weekly Capacity Load</span>
+
+              <span className="text-green-700 dark:text-green-400 font-semibold">
+                70 hrs / week
+              </span>
+            </div>
+
+            <div className="w-full h-2 rounded-full bg-green-100 dark:bg-slate-700">
+
+              <div className="w-[65%] h-full bg-green-700 rounded-full" />
+
+            </div>
+
+            <div className="flex justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
+              <span>Optimal staffing range</span>
+              <span>65% Allocated</span>
+            </div>
+
+          </div>
+
+        </aside>
+
+
+
+        <aside
+          className="
+            min-w-0
+            bg-white
+            dark:bg-slate-900
+            rounded-xl
+            border border-green-200
+            dark:border-white/15
+            p-4 sm:p-6
+            h-fit
+            
+          "
+        >
+
+         
+
+          <div className="flex items-center justify-between gap-2">
+
+            <div className="flex flex-col items-start ">
+              
+
+              <h2 className="text-start font-semibold">
+                Timesheet Governance
+              </h2>
+              <p className="text-sm">Compliance controls enforced at submission</p>
+            </div>
+
+            <span className=" text-green-800 px-3 py-1 rounded-full text-xs">
+              <ShieldCheck size={16}/>
+            </span>
+
+          </div>
+
+          <div className="border-t border-secondary/20 dark:border-white/15 my-5" />
+
+          <div className="mt-4 space-y-6">
+
+       <div className="flex justify-between">
+        <div className="flex flex-col">
+         <h1 className="text-[15px] font-semibold">Enforce task-level linkage</h1>
+         <p className="text-[11px] ">All logged hours must bind to an approved work package</p>
+        </div>
+             <button
+                    type="button"
+                    role="switch"
+                    aria-label={`${enforceTask} billable`}
+                    aria-checked={enforceTask}
+                    onClick={() =>
+                      toggleEnforce()
+                    }
+                    className={`
+                      relative
+                      w-11 h-6 shrink-0
+                      rounded-full
+                      transition-colors duration-300
+                      cursor-pointer
+                      focus-visible:outline-2
+                      focus-visible:outline-offset-2
+                      focus-visible:outline-primary
+                      ${
+                        enforceTask
+                          ? "bg-secondary"
+                          : "bg-gray-300 dark:bg-slate-600"
+                      }
+                    `}
+                  >
+
+                    <span
+                      className={`
+                        absolute top-1 left-1
+                        w-4 h-4
+                        rounded-full
+                        bg-white
+                        shadow-sm
+                        transition-transform duration-300
+                        ${
+                          enforceTask
+                            ? "translate-x-5"
+                            : "translate-x-0"
+                        }
+                      `}
+                    /></button>
+       </div>
+       <div className="flex justify-between">
+        <div className="flex flex-col">
+         <h1 className="text-[15px] font-semibold">Enforce task-level linkage</h1>
+         <p className="text-[11px] ">All logged hours must bind to an approved work package</p>
+        </div>
+             <button
+                    type="button"
+                    role="switch"
+                    aria-label={`${enforceTask} billable`}
+                    aria-checked={enforceTask}
+                    onClick={() =>
+                      toggleEnforce()
+                    }
+                    className={`
+                      relative
+                      w-11 h-6 shrink-0
+                      rounded-full
+                      transition-colors duration-300
+                      cursor-pointer
+                      focus-visible:outline-2
+                      focus-visible:outline-offset-2
+                      focus-visible:outline-primary
+                      ${
+                        enforceTask
+                          ? "bg-secondary"
+                          : "bg-gray-300 dark:bg-slate-600"
+                      }
+                    `}
+                  >
+
+                    <span
+                      className={`
+                        absolute top-1 left-1
+                        w-4 h-4
+                        rounded-full
+                        bg-white
+                        shadow-sm
+                        transition-transform duration-300
+                        ${
+                          enforceTask
+                            ? "translate-x-5"
+                            : "translate-x-0"
+                        }
+                      `}
+                    /></button>
+       </div>
+       <div className="flex justify-between">
+        <div className="flex flex-col">
+         <h1 className="text-[15px] font-semibold">Enforce task-level linkage</h1>
+         <p className="text-[11px] ">All logged hours must bind to an approved work package</p>
+        </div>
+             <button
+                    type="button"
+                    role="switch"
+                    aria-label={`${enforceTask} billable`}
+                    aria-checked={enforceTask}
+                    onClick={() =>
+                      toggleEnforce()
+                    }
+                    className={`
+                      relative
+                      w-11 h-6 shrink-0
+                      rounded-full
+                      transition-colors duration-300
+                      cursor-pointer
+                      focus-visible:outline-2
+                      focus-visible:outline-offset-2
+                      focus-visible:outline-primary
+                      ${
+                        enforceTask
+                          ? "bg-secondary"
+                          : "bg-gray-300 dark:bg-slate-600"
+                      }
+                    `}
+                  >
+
+                    <span
+                      className={`
+                        absolute top-1 left-1
+                        w-4 h-4
+                        rounded-full
+                        bg-white
+                        shadow-sm
+                        transition-transform duration-300
+                        ${
+                          enforceTask
+                            ? "translate-x-5"
+                            : "translate-x-0"
+                        }
+                      `}
+                    /></button>
+       </div>
+       <div className="flex justify-between">
+        <div className="flex flex-col">
+         <h1 className="text-[15px] font-semibold">Enforce task-level linkage</h1>
+         <p className="text-[11px] ">All logged hours must bind to an approved work package</p>
+        </div>
+             <button
+                    type="button"
+                    role="switch"
+                    aria-label={`${enforceTask} billable`}
+                    aria-checked={enforceTask}
+                    onClick={() =>
+                      toggleEnforce()
+                    }
+                    className={`
+                      relative
+                      w-11 h-6 shrink-0
+                      rounded-full
+                      transition-colors duration-300
+                      cursor-pointer
+                      focus-visible:outline-2
+                      focus-visible:outline-offset-2
+                      focus-visible:outline-primary
+                      ${
+                        enforceTask
+                          ? "bg-secondary"
+                          : "bg-gray-300 dark:bg-slate-600"
+                      }
+                    `}
+                  >
+
+                    <span
+                      className={`
+                        absolute top-1 left-1
+                        w-4 h-4
+                        rounded-full
+                        bg-white
+                        shadow-sm
+                        transition-transform duration-300
+                        ${
+                          enforceTask
+                            ? "translate-x-5"
+                            : "translate-x-0"
+                        }
+                      `}
+                    /></button>
+       </div>
+
+          </div>
+
+          
+
+          <div
+            className="
+              flex justify-center items-center gap-3
+              bg-green-50
+              dark:bg-amber-900/20
+              dark:border-amber-800
+              rounded-lg p-4 mt-4
+              text-sm text-black
+              dark:text-amber-400
+            "
+          >
+
+            <Shield size={20} className="shrink-0 text-green-700" />
+
+            <p className="leading-normal ">
+              <strong>Policy Compliant:</strong><span className="text-gray-700">Standard Enterprise Governance(V4.2) automatically applied.</span>
+            </p>
+
+          </div>
+
+          
+
+         
+
+        </aside>
+</div>
+      </div>
+
+    </div>
+  );
+}
+
+export default CreateNewProject;

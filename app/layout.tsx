@@ -5,6 +5,7 @@ import "./globals.css";
 import ThemeProvider from "./components/ThemeProvider";
 import DashboardShell from "./components/layout/DashboardShell";
 import MuiThemeProvider from "./components/MuiThemeProvider";
+import { NotificationProvider } from "./context/NotificationContext";
 
 const roboto = Roboto({
   weight: ["400", "500", "700"],
@@ -41,6 +42,7 @@ export default function RootLayout({
       <body className="flex min-h-full flex-col">
         <ThemeProvider>
           <MuiThemeProvider>
+            <NotificationProvider>
           <DashboardShell
             role="admin"
             name="admin"
@@ -48,6 +50,7 @@ export default function RootLayout({
           >
             {children}
           </DashboardShell>
+          </NotificationProvider>
           </MuiThemeProvider>
         </ThemeProvider>
       </body>

@@ -61,7 +61,7 @@ const finalmonth = monthName.slice(0,3)
 
   <div className="flex items-baseline gap-1 text-white self-start px-4 pb-6 tabular-nums mx-auto">
     <p className="text-4xl font-medium tracking-tight">{`${formattedHours}:${formattedMinutes}`}</p>
-    <span className="text-base  font-normal">:{ampm}</span><p className='text-clip'>{ampms}</p>
+    <span className="text-base  font-normal">:{ampm}</span>
   </div>
 </div>
 

@@ -5,6 +5,7 @@ import ThemeToggle from "@/app/components/ThemeToggle";
 import Image from "next/image";
 import {  Search ,ChevronDown, Bell, CircleQuestionMark}  from "lucide-react";
 import { useRouter } from "next/navigation";
+import NotificationBell from "../notifications/NotificationBell";
  
 
 type NavBarProps = {
@@ -100,12 +101,13 @@ const emailName = displayName
         </div>
       </div> */}
       <div className="flex justify-center items-center gap-5">
-  <div className="relative">
+  {/* <div className="relative">
     <div className="w-4 h-4 rounded-full bg-red-600 text-white flex items-center justify-center text-[10px] absolute -right-1 -top-1">
       3
     </div>
     <Bell className="text-black dark:text-white w-7 h-7 cursor-pointer" onClick={() =>{{setPopup(false),router.replace("/notification");}}}/>
-  </div>
+  </div> */}
+   <NotificationBell />
 
   <CircleQuestionMark className="text-black dark:text-white w-6 h-6" />
 

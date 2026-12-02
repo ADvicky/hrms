@@ -2,12 +2,20 @@
 
 import Tabs from "@mui/material/Tabs";
 import Tab from "@mui/material/Tab";
+import type { LucideIcon } from "lucide-react";
+
+type Tab = {
+  name: string;
+  icon?: LucideIcon;
+};
 
 interface ManagementTabsProps {
-  tabs: string[];
+  tabs: Tab[];
   value: number;
   onChange: (value: number) => void;
+  
 }
+
 
 function ManagementTabs({
   tabs,
@@ -62,9 +70,19 @@ function ManagementTabs({
 },
         }}
     >
-      {tabs.map((tab) => (
-        <Tab key={tab} label={tab} />
-      ))}
+           {tabs.map((tab, index) => {
+        const Icon = tab.icon;
+
+        return (
+          <Tab
+            key={tab.name}
+            value={index}
+            label={tab.name}
+            icon={Icon ? <Icon size={18} /> : undefined}
+            iconPosition="start"
+          />
+        );
+      })}
     </Tabs>
   );
 }

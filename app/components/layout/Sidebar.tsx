@@ -233,7 +233,8 @@ export default function Sidebar({
                 rounded-lg py-2.5
                 shrink-0
                 transition-colors duration-200
-                hover:bg-accent/20
+                hover:bg-green-200
+                hover:text-black
                 dark:hover:bg-black
                 dark:hover:text-white
 
@@ -245,7 +246,7 @@ export default function Sidebar({
 
                 ${
                   isActive
-                    ? "bg-white text-primary"
+                    ? "bg-white text-primary border-t border-r border-b border-[4px] border-[#8CD226]"
                     : "text-white"
                 }
               `}
