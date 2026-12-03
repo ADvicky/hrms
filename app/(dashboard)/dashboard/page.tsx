@@ -1,13 +1,13 @@
 import WelcomeSection from "@/app/components/dashboard/WelcomeSection";
-import KpCard from "../components/dashboard/kpcard";
-import MeetingCalendar from "../components/dashboard/MeetingCalendar";
-import QuickActions from "../components/dashboard/QuickAction";
-import AttendanceOverview from "../components/dashboard/AttendanceOverview";
-import PayRole from "../components/dashboard/PayRole";
-import LeaveApprovel from "../components/dashboard/LeaveApprovel";
-import ActiveProjects from "../components/dashboard/ActiveProjects";
-import RecentActivities from "../components/dashboard/RecentActivities";
-import LiveClock from "../components/dashboard/LiveClock";
+import KpCard from "../../components/dashboard/kpcard";
+import MeetingCalendar from "../../components/dashboard/MeetingCalendar";
+import QuickActions from "../../components/dashboard/QuickAction";
+import AttendanceOverview from "../../components/dashboard/AttendanceOverview";
+import PayRole from "../../components/dashboard/PayRole";
+import LeaveApprovel from "../../components/dashboard/LeaveApprovel";
+import ActiveProjects from "../../components/dashboard/ActiveProjects";
+import RecentActivities from "../../components/dashboard/RecentActivities";
+import LiveClock from "../../components/dashboard/LiveClock";
 
 
 export default function DashboardPage() {

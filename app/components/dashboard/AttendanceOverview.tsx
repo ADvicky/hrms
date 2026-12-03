@@ -14,7 +14,7 @@ import {
 } from "recharts";
 
 import { CalendarCheck2, ChevronDown } from "lucide-react";
-import Payroll from "@/app/payroll/page";
+import Payroll from "@/app/(dashboard)/payroll/page";
 import PayRole from "./PayRole";
 import { useState } from "react";
 

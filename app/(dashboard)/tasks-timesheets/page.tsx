@@ -2613,59 +2613,814 @@
 "use client"
 import React from 'react'
 import { useState } from "react";
-import { Check, Clock8, StickyNotePlus } from "lucide-react";
+import { Check, Clock8, Plus, ShieldCheck, StickyNotePlus, UserRoundCheck,Clock,
+  BriefcaseBusiness,
+  UsersRound,
+  CircleCheck, } from "lucide-react";
+  import type { KpiCard } from "../../components/DashboardKpiCards";
+import WeekSelector from '../../components/timesheet/WeekSelector';
+import DashboardKpiCards from '../../components/DashboardKpiCards';
+import WeeklyAllocationMatrix from "@/app/components/timesheet/WeeklyAllocationMatrix";
+
+import DailyTaskSheet from "@/app/components/timesheet/DailyTaskSheet";
+
+import {
+  initialWeeklyData,
+  projects,
+} from "@/app/data/timesheetData";
+
+import type {
+  TimesheetRow,
+  WeeklyTimesheetData,
+} from "@/app/type/timesheetTypes";
+
+import {
+  getWeekStart,
+  getDateKey,
+  getRowTotal,
+  getWeeklyTotal,
+  addDays,
+} from "@/app/utils/timesheetUtils";
+
+
+
 
 function TaskTimesheet() {
+
+
   const [type,setType] = useState<"timesheet"|"teamapprovals"|"timelog">("timesheet")
+  const [taskSheet,setTaskSheet] = useState<"weeklymatrix"|"daily">("weeklymatrix")
+  const [selectedWeek, setSelectedWeek] = useState<Date>(
+  () => getWeekStart(new Date())
+);
+
+const [weeklyData, setWeeklyData] =
+  useState<WeeklyTimesheetData>(initialWeeklyData);
+
+const [selectedDay, setSelectedDay] = useState(0);
+
+const weekKey = getDateKey(selectedWeek);
+
+const currentRows = weeklyData[weekKey] ?? [];
+
+
+const statusCounts = [
+  {
+    label: "In Progress",
+    color: "text-emerald-600",
+    count: currentRows.filter(
+      (row) => row.status === "In Progress"
+    ).length,
+  },
+  {
+    label: "In Review",
+    color: "text-amber-600",
+    count: currentRows.filter(
+      (row) => row.status === "In Review"
+    ).length,
+  },
+  {
+    label: "Blocked",
+    color: "text-red-600",
+    count: currentRows.filter(
+      (row) => row.status === "Blocked"
+    ).length,
+  },
+  {
+    label: "Completed",
+    color: "text-green-700",
+    count: currentRows.filter(
+      (row) => row.status === "Completed"
+    ).length,
+  },
+];
+
+function handleCopyLastWeek() {
+
+  const previousWeek = addDays(selectedWeek, -7);
+
+  const previousWeekKey = getDateKey(previousWeek);
+
+  const previousRows = weeklyData[previousWeekKey];
+
+  if (!previousRows?.length) {
+    alert("No project assignments in the previous week.");
+    return;
+  }
+
+  if (
+    currentRows.length > 0 &&
+    !window.confirm(
+      "Replace the current week's assignments?"
+    )
+  ) {
+    return;
+  }
+
+  const copiedRows: TimesheetRow[] =
+    previousRows.map((row) => ({
+
+      ...row,
+
+      id: crypto.randomUUID(),
+
+      status: "In Progress",
+
+      hours: [0, 0, 0, 0, 0, 0, 0],
+
+    }));
+
+  setWeeklyData((previous) => ({
+
+    ...previous,
+
+    [weekKey]: copiedRows,
+
+  }));
+
+}
+
+// const weeklyTarget = 40;
+
+// const billableHours = 32;
+
+// const internalHours = 8;
+
+// const totalHours = billableHours + internalHours;
+
+// const remainingHours = Math.max(
+//   0,
+//   weeklyTarget - totalHours
+// );
+
+// const weeklyProgress =
+//   weeklyTarget > 0
+//     ? (totalHours / weeklyTarget) * 100
+//     : 0;
+
+// const billablePercentage =
+//   totalHours > 0
+//     ? (billableHours / totalHours) * 100
+//     : 0;
+
+// const internalPercentage =
+//   totalHours > 0
+//     ? (internalHours / totalHours) * 100
+//     : 0;
+
+
+// Weekly KPI calculations
+
+const weeklyTarget = 40;
+
+// Total hours for the selected week
+const totalHours = getWeeklyTotal(currentRows);
+
+// Calculate billable hours
+const billableHours = currentRows
+  .filter((row) => row.billable)
+  .reduce(
+    (total, row) => total + getRowTotal(row),
+    0
+  );
+
+// Calculate internal hours
+const internalHours = currentRows
+  .filter((row) => !row.billable)
+  .reduce(
+    (total, row) => total + getRowTotal(row),
+    0
+  );
+
+// Remaining weekly hours
+const remainingHours = Math.max(
+  0,
+  weeklyTarget - totalHours
+);
+
+// Weekly completion percentage
+const weeklyProgress =
+  weeklyTarget > 0
+    ? (totalHours / weeklyTarget) * 100
+    : 0;
+
+// Billable percentage
+const billablePercentage =
+  totalHours > 0
+    ? (billableHours / totalHours) * 100
+    : 0;
+
+// Internal percentage
+const internalPercentage =
+  totalHours > 0
+    ? (internalHours / totalHours) * 100
+    : 0;
+
+function handleUpdateRow(
+  id: string,
+  changes: Partial<TimesheetRow>
+) {
+
+  setWeeklyData((previous) => ({
+
+    ...previous,
+
+    [weekKey]: (previous[weekKey] ?? []).map(
+      (row) =>
+        row.id === id
+          ? { ...row, ...changes }
+          : row
+    ),
+
+  }));
+
+}
+function handleAddRow() {
+
+  const defaultProject = projects[0];
+
+  const newRow: TimesheetRow = {
+    id: crypto.randomUUID(),
+    projectId: defaultProject.id,
+    taskId: defaultProject.tasks[0]?.id ?? "",
+    description: "",
+    status: "In Progress",
+    mode: "Remote",
+    billable: true,
+    hours: [0, 0, 0, 0, 0, 0, 0],
+  };
+
+  setWeeklyData((previous) => ({
+
+    ...previous,
+
+    [weekKey]: [
+      ...(previous[weekKey] ?? []),
+      newRow,
+    ],
+
+  }));
+
+}
+function handleDeleteRow(id: string) {
+
+  setWeeklyData((previous) => ({
+
+    ...previous,
+
+    [weekKey]: (previous[weekKey] ?? []).filter(
+      (row) => row.id !== id
+    ),
+
+  }));
+
+}
+
+function handleSelectDay(dayIndex: number) {
+
+  setSelectedDay(dayIndex);
+
+  setTaskSheet("daily");
+
+}
+    const timesheetKpiData: KpiCard[] = [
+  {
+    id: 1,
+    title: "Weekly Target",
+    value: totalHours.toFixed(1),
+    unit: `/ ${weeklyTarget.toFixed(1)}h`,
+    icon: Clock,
+    type: "progress",
+    target: weeklyTarget,
+    progress: weeklyProgress,
+    footerLabel: "Weekly Hours Completed",
+    footerValue: `${weeklyProgress.toFixed(0)}%`,
+  },
+  {
+    id: 2,
+    title: "Billable Focus",
+    value: billableHours.toFixed(1),
+    unit: "h",
+    icon: BriefcaseBusiness,
+    subtitle: `${billablePercentage.toFixed(0)}% of total`,
+    type: "summary",
+    footerLabel: "Client accounts & billable sprint deliverables",
+  },
+  {
+    id: 3,
+    title: "Internal & Ops",
+    value: internalHours.toFixed(1),
+    unit: "h",
+    icon: UsersRound,
+    subtitle: `${internalPercentage.toFixed(0)}% share`,
+    type: "summary",
+    footerLabel: "Staff mentoring, guilds & operational reviews",
+  },
+ {
+  id: 4,
+  title: "Cycle Remaining",
+  value: remainingHours.toFixed(1),
+  unit: "h",
+  icon: CircleCheck,
+
+  type: "circular",
+
+  target: weeklyTarget,
+  progress: weeklyProgress,
+
+  footerLabel:
+    remainingHours === 0
+      ? `Full ${weeklyTarget}h allocation met`
+      : `${remainingHours.toFixed(1)}h remaining this week`,
+
+  footerValue: `${totalHours}/${weeklyTarget}`,
+},
+];
+
+  const buttonClass = `
+  flex shrink-0
+  items-center justify-center
+  gap-1
+  border border-secondary
+  px-3 py-2
+  text-sm rounded-md
+  whitespace-nowrap
+  bg-white dark:bg-slate-900
+  hover:bg-secondary/30
+  cursor-pointer
+  transition-colors
+`;
+
+
+
   return (
-    <div className='w-full'>
-      <div className='flex justify-between mt-5'>
-      <div className='flex w-full max-w-md min-w-0 items-center gap-1 p-1 min-h-10 h-full py-1.5 px-2 rounded-lg dark:bg-slate-200 bg-gray-200'>
+    <div className='w-full min-w-0 flex flex-col gap-6'>
+      <div className='flex flex-col
+    xl:flex-row
+    items-start xl:items-center
+    justify-between
+    gap-4 mt-5'>
+      <div className='flex w-full max-w-md min-w-0 items-center gap-1 p-1 min-h-10 h-full py-1.5 px-2 rounded-lg dark:bg-slate-200 bg-white'>
         <button type='button' aria-pressed={type === "timesheet"} onClick={() => {
           setType("timesheet")
-        }} className={`flex-1 min-w-0 flex items-center justify-center gap-2 px-2 py-1.5 rounded-md text-sm font-medium cursor-pointer transition-colors duration-200 ${ type === "timesheet" ? "bg-green-700 text-white shadow-sm"
+        }} className={`flex-1 min-w-0 flex items-center justify-center gap-2 px-2 py-1.5 rounded-md text-sm font-medium cursor-pointer transition-colors duration-200 ${ type === "timesheet" ? "bg-secondary/20 border border-secondary  text-secondary shadow-sm"
             : "text-gray-600 dark:text-gray-300"
         }`}>
        
-     {type === "timesheet" &&(
+     
      <Clock8 size={18} />
-     )}
+    
      Time Sheet
 
         </button>
         <button type='button' aria-pressed={type === "timelog"} onClick={() => {
           setType("timelog")
-        }} className={`flex-1 min-w-0 flex items-center rounded-md justify-center gap-2 px-2 py-1.5 text-sm font-medium cursor-pointer transition-colors duration-200 ${ type === "timelog" ? "bg-green-700 text-white shadow-sm"
+        }} className={`flex-1 min-w-0 flex items-center rounded-md justify-center gap-2 px-2 py-1.5 text-sm font-medium cursor-pointer transition-colors duration-200 ${ type === "timelog" ? "bg-secondary/20 border border-secondary  text-secondary shadow-sm"
             : "text-gray-600 dark:text-gray-300"
         }`}>
        
-     {type === "timelog" &&(
-     <Clock8 size={18} />
-     )}
-     Time Log
+     
+     <UserRoundCheck size={18} />
+   
+     Time Logs
         </button>
         <button type='button' aria-pressed={type === "teamapprovals"} onClick={() => {
           setType("teamapprovals")
-        }} className={`flex-1 min-w-0 flex rounded-md items-center justify-center gap-2 px-2 py-1.5 text-sm font-medium cursor-pointer transition-colors duration-200 ${ type === "teamapprovals" ? "bg-green-700 text-nowrap text-white shadow-sm"
+        }} className={`flex-1 min-w-0 flex rounded-md items-center justify-center text-nowrap gap-2 px-2 py-1.5 text-sm font-medium cursor-pointer transition-colors duration-200 ${ type === "teamapprovals" ? "bg-secondary/20 border border-secondary  text-secondary shadow-sm"
             : "text-gray-600 dark:text-gray-300"
         }`}>
        
-     {type === "teamapprovals" &&(
-     <Clock8 size={18} />
-     )}
+     
+     <ShieldCheck size={18} />
+    
      Team Approvals
 
         </button>
 
       </div>
-      <div className='flex ml-auto justify-center '>
-      <p className='text-sm '>Weekly Payroll Cycle<span>.</span>Due Fri, Dec 4</p>
-      <div>
-      <button className='flex w-full px-2 py-1.5 justify-center border p-2 border-secondary items-center hover:bg-secondary/30 '><StickyNotePlus size={18}/>New Sheet</button>
-      <button></button>
+      <div className=' flex flex-col
+  sm:flex-row
+  items-start sm:items-center
+  gap-3
+  sm:ml-auto'>
+        
+      <p className="text-sm">
+  Weekly Payroll Cycle
+  <span className="mx-2">·</span>
+  Due Fri, Dec 4
+</p>
+      <div className='flex gap-2'>
+      <button className='flex shrink-0  justify-center gap-1 border px-3 py-2 text-sm rounded-md whitespace-nowrap border-secondary items-center  hover:bg-secondary/30  bg-white cursor-pointer
+        
+        transition-colors'><StickyNotePlus size={18} className="shrink-0"/>New Sheet</button>
+      <button type='button' className='flex shrink-0 gap-1 justify-center border  text-nowrap px-3 py-2 text-sm rounded-md whitespace-nowrap border-secondary items-center bg-secondary text-white hover:bg-green-800  cursor-pointer
+        
+        transition-colors'><Plus size={18} className="shrink-0"/>Log Time Entry</button>
       </div>
       </div>
       </div>
+
+
+      {/* <div className='flex bg-white w-full mt-2 rounded-2xl p-4'>
+ <div className='flex w-full items-center justify-between'>
+  
+  <button className='flex shrink-0  justify-center gap-1 border px-3 py-2 text-sm rounded-md whitespace-nowrap border-secondary items-center  hover:bg-secondary/30  bg-white cursor-pointer
+        
+        transition-colors'>
+   This Week
+  </button>
+  <p className='flex shrink-0  justify-center gap-1 border px-3 py-2 text-sm rounded-md whitespace-nowrap border-secondary items-center    bg-white transition-colors'>
+Draft
+  </p >
+  </div>
+  <div className='flex gap-4 '>
+  <button className='flex shrink-0  justify-center gap-1 border px-3 py-2 text-sm rounded-md whitespace-nowrap border-secondary items-center  hover:bg-secondary/30  bg-white cursor-pointer
+        
+        transition-colors'>
+   Copy Last Week
+  </button>
+  <button className='flex shrink-0  justify-center gap-1 border px-3 py-2 text-sm rounded-md whitespace-nowrap border-secondary items-center  hover:bg-secondary/30  bg-white cursor-pointer
+        
+        transition-colors'>
+Save Draft
+  </button >
+  <button className='flex shrink-0  justify-center gap-1 border px-3 py-2 text-sm rounded-md whitespace-nowrap border-secondary items-center  hover:bg-secondary/30  bg-white cursor-pointer
+        
+        transition-colors'>
+Submit for Approvel
+  </button >
+  </div>
+
+ </div>
+        
+
+      </div> */}
+
+      <div className="
+  flex flex-wrap
+  items-center justify-between
+  w-full min-w-0
+  mt-10 mb-10 p-4 gap-4
+  bg-white dark:bg-slate-900
+  rounded-2xl
+">
+
+ 
+
+  <div className="flex flex-wrap items-center gap-4">
+    {/* <WeekSelector /> */}
+    <WeekSelector
+  selectedWeek={selectedWeek}
+  onWeekChange={setSelectedWeek}
+/>
+
+   
+
+    <p
+      
+      className='flex shrink-0  justify-center  border px-3 py-2 text-sm rounded-md whitespace-nowrap border-secondary items-center    bg-white '
+    >
+      Draft
+    </p>
+
+  </div>
+
+ 
+
+  <div className="flex flex-wrap items-center gap-4">
+
+    
+     <button
+  type="button"
+  className={buttonClass}
+  onClick={handleCopyLastWeek}
+>
+  Copy Last Week
+</button>
+  <button    type="button"
+      className={buttonClass}>
+Save Draft
+  </button >
+  <button    type="button"
+      className={buttonClass}>
+Submit for Approvel
+  </button >
+
+  </div>
+
+</div>
+<DashboardKpiCards cards={timesheetKpiData} />
+
+
+{/* <div className='flex flex-col xl:flex-row
+  w-full min-w-0
+  items-start xl:items-center
+  gap-6 p-4 mt-5
+  rounded-2xl
+  bg-white dark:bg-slate-900'>
+  <div className='flex flex-col '>
+    <h1 className='text-xl font-semibold'>Weekly Allocation Matrix</h1>
+    <p className='text-sm
+  text-gray-500 dark:text-gray-400
+  max-w-lg
+  leading-relaxed'>Click any day header to open its daily task sheet, or update weekly project rows below.</p>
+  </div>
+  <div>
+    <div className='flex flex-col gap-3'>
+        <div className='flex flex-col
+    xl:flex-row
+    items-start xl:items-center
+    justify-between
+    gap-4 '>
+      <div className='grid grid-cols-2
+  w-full sm:w-auto
+  gap-1 p-1
+  rounded-lg
+  bg-gray-100 dark:bg-slate-800'>
+        <button type='button' aria-pressed={taskSheet === "weeklymatrix"} onClick={() => {
+          setTaskSheet("weeklymatrix")
+        }} className={`
+  flex items-center justify-center
+  gap-2 px-3 py-1.5
+  border rounded-md
+  text-sm font-medium
+  cursor-pointer
+  transition-colors duration-200
+
+  ${
+    taskSheet === "weeklymatrix"
+      ? "bg-secondary/10 border-secondary text-secondary shadow-sm"
+      : "border-transparent text-gray-600 dark:text-gray-300"
+  }
+`}>
+       
+     
+     <Clock8 size={18} />
+    
+     Time Matrix
+
+        </button>
+        <button type='button' aria-pressed={taskSheet === "daily"} onClick={() => {
+          setTaskSheet("daily")
+        }} className={`flex-1 min-w-0 flex items-center rounded-md justify-center gap-2 text-nowrap px-2 py-1.5 text-sm font-medium cursor-pointer transition-colors duration-200 ${ taskSheet === "daily" ? "bg-secondary/20 border border-secondary  text-secondary shadow-sm"
+            : "text-gray-600 dark:text-gray-300"
+        }`}>
+       
+     
+     <UserRoundCheck size={18} />
+   
+     Daily Task Sheet
+        </button>
+        
+
+      </div>
+  </div>
+  <div className='flex flex-wrap
+  items-center
+  gap-x-4 gap-y-2'>
+    <p className='text-sm'>In Progress</p>
+    <p className='text-sm'>In Review</p>
+    <p className='text-sm'>Blocked</p>
+    <p className='text-sm'>Completed</p>
+  </div>
+  </div>
+  </div>
+
+</div> */}
+
+
+<div className="
+  flex flex-col xl:flex-row
+  w-full min-w-0
+  items-start xl:items-center
+  gap-6 p-4 mt-5
+  rounded-2xl
+  bg-white dark:bg-slate-900
+  border border-gray-200
+  dark:border-white/15
+">
+
+  
+
+  <div className="flex flex-col gap-1 min-w-0">
+
+    <h1 className="text-xl font-semibold">
+      Weekly Allocation Matrix
+    </h1>
+
+    <p className="
+      text-sm leading-relaxed
+      text-gray-500 dark:text-gray-400
+      max-w-lg
+    ">
+      Click any day header to open its daily task sheet,
+      or update weekly project rows below.
+    </p>
+
+  </div>
+
+
+ 
+
+  <div className="
+    flex flex-col
+    items-start xl:items-end
+    gap-3
+    w-full xl:w-auto
+    min-w-0
+  ">
+
+    
+
+    <div className="
+      grid grid-cols-2
+      w-full sm:w-auto
+      gap-1 p-1
+      rounded-lg
+      bg-gray-100 dark:bg-slate-800
+    ">
+
+     
+
+      <button
+        type="button"
+        aria-pressed={taskSheet === "weeklymatrix"}
+        onClick={() => setTaskSheet("weeklymatrix")}
+        className={`
+          flex items-center justify-center
+          gap-2 px-3 py-1.5
+          min-w-0
+          border rounded-md
+          text-sm font-medium
+          cursor-pointer
+          transition-colors duration-200
+          ${
+            taskSheet === "weeklymatrix"
+              ? "bg-secondary/10 border-secondary text-secondary shadow-sm"
+              : "border-transparent text-gray-600 dark:text-gray-300"
+          }
+        `}
+      >
+
+        <Clock8 size={18} className="shrink-0" />
+
+        <span>Time Matrix</span>
+
+      </button>
+
+
+     
+
+      <button
+        type="button"
+        aria-pressed={taskSheet === "daily"}
+        onClick={() => setTaskSheet("daily")}
+        className={`
+          flex items-center justify-center
+          gap-2 px-3 py-1.5
+          min-w-0
+          border rounded-md
+          text-sm font-medium
+          cursor-pointer
+          transition-colors duration-200
+          ${
+            taskSheet === "daily"
+              ? "bg-secondary/10 border-secondary text-secondary shadow-sm"
+              : "border-transparent text-gray-600 dark:text-gray-300"
+          }
+        `}
+      >
+
+        <UserRoundCheck
+          size={18}
+          className="shrink-0"
+        />
+
+        <span>Daily Task Sheet</span>
+
+      </button>
+
+    </div>
+
+
+   
+
+    <div className="
+  flex flex-wrap items-center
+  gap-x-4 gap-y-2
+">
+
+  {statusCounts.map((status) => (
+
+    <div
+      key={status.label}
+      className="flex items-center gap-1 text-sm"
+    >
+
+      <span className={`
+        font-semibold ${status.color}
+      `}>
+        {status.count}
+      </span>
+
+      <span>{status.label}</span>
+
+    </div>
+
+  ))}
+
+</div>
+
+  </div>
+
+</div>
+
+{taskSheet === "weeklymatrix" && (
+
+  <WeeklyAllocationMatrix
+    rows={currentRows}
+    selectedWeek={selectedWeek}
+    onUpdateRow={handleUpdateRow}
+    onDeleteRow={handleDeleteRow}
+    onAddRow={handleAddRow}
+    onSelectDay={handleSelectDay}
+  />
+
+)}
+
+{taskSheet === "daily" && (
+
+  <DailyTaskSheet
+    rows={currentRows}
+    selectedWeek={selectedWeek}
+    selectedDay={selectedDay}
+    onDayChange={setSelectedDay}
+    onUpdateRow={handleUpdateRow}
+  />
+
+)}
+
+<div className='grid grid-cols-1 grid-cols-[minmax(0,1fr)_400px] gap-4 p-4'>
+
+  <div className='bg-white flex flex-col w-full min-w-0 p-4 gap-3 rounded-2xl'>
+    <div className='flex justify-between'>
+      <h2 className='text-md font-semibold'>Reviewer & Submission History</h2>
+      <p className='text-sm text-gray-400'>1 cycle tracked</p>
+    </div>
+    <div className='border border-secondary bg-secondary/8 flex flex-col min-w-0 w-full px-4 gap-4 p-4 rounded-md '>
+    <div className='flex gap-2  justify-between items-center'>
+      <div className='flex gap-2 justify-center items-center'><CircleCheck size={18} className='shrink-0'/> <h1 className='text-md font-semibold'>Week of Mon, Nov 23 – Sun, Nov 29, 2026
+</h1>
+<p  className={`bg-secondary/10 px-2 rounded-md py-1 text-sm text-secondary `}>
+Approved
+</p>
+</div>
+<p className='text-sm flex gap-3'>40.0h <span>·</span> Nov 27, 2026 <span>·</span> 05:10 PM</p>
+    </div>
+    <p className='text-sm text-slate-800'>“All 40 hours verified against Apex Cloud client statement. High billable efficiency.”</p>
+    <p className='text-sm text-secondary'>Approved by Maya Patel (Lead PM)</p>
+   
+    </div>
+     <div className='flex justify-between items-center mt-3'>
+      <h4>Weekly Timesheet Notes for Reviewer</h4>
+      <p>Optional</p>
+    </div>
+    <button className={`${buttonClass} bg-white flex ml-auto cursor-none `}>
+     Attach Notes
+    </button>
+
+  </div>
+  <div className='flex flex-col w-full min-w-0 bg-white rounded-2xl p-4 px-6'>
+    <h1 className='text-md font-semibold'>Timesheet Guidelines</h1>
+      <div className='flex flex-col gap-6  justify-between items-center pt-5'>
+      <div className='flex gap-3 justify-center items-center'><CircleCheck size={18} className='shrink-0 text-secondary'/> <h2 className='text-sm '>Standard workday target is 8.0 hours. Bind client hours to approved work packages.
+</h2>
+
+</div>
+      <div className='flex gap-3 justify-center items-center'><CircleCheck size={18} className='shrink-0 text-secondary'/> <h2 className='text-sm '>Weekly submissions close Friday at 5:00 PM for payroll synchronization.
+</h2>
+
+</div>
+      <div className='flex gap-3 justify-center items-center leading-loose'><CircleCheck size={18} className='shrink-0 text-secondary'/> <h2 className='text-sm '>Overtime beyond 40.0 hours/week requires project lead pre-authorization.
+</h2>
+
+</div>
+  </div>
+  <div className='bg-secondary/8 flex  justify-between  items-center px-3 p-4 rounded-md mt-4'>
+  <div className='flex flex-col gap-2'>
+    <h5 className='text-sm font-semibold'>Time Off Balance</h5>
+    <p className='text-md text-secondary'>14.5 PTO Days</p>
+  </div>
+   <div className='flex flex-col gap-2'>
+    <button className='hover:underline hover:underline-1 text-secondary cursor-pointer'>Manage Leave</button>
+    <p className='text-md text-slate-700'>Available</p>
+  </div>
+
+  </div>
+  </div>
+
+</div>
+
     </div>
   )
 }

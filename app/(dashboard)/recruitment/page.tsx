@@ -4,7 +4,7 @@ import React, { useState } from 'react'
 import Box from '@mui/material/Box';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
-import ManagementTabs from '../components/ManagementTabs';
+import ManagementTabs from '../../components/ManagementTabs';
 import {
   LayoutDashboard,
   BriefcaseBusiness,
@@ -19,7 +19,7 @@ import {
   ChevronUp,
 } from "lucide-react";
 
-import DashboardKpiCards from '../components/DashboardKpiCards';
+import DashboardKpiCards from '../../components/DashboardKpiCards';
 const tabs = [
   { name: "Overview", icon: LayoutDashboard },
   { name: "Job Openings", icon: BriefcaseBusiness },

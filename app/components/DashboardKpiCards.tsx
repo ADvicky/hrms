@@ -69,6 +69,7 @@ import {
   Area,
   ResponsiveContainer,
 } from "recharts";
+import CircularProgress from "./timesheet/CircularProgress";
 
 export interface KpiCard {
   id?: number;
@@ -80,7 +81,7 @@ export interface KpiCard {
   unit?: string;
   subtitle?: string;
 
-  type?: "summary" | "progress" | "chart" | "status";
+  type?: "summary" | "progress" | "chart" | "status" | "circular";
 
   footerLabel?: string;
   footerValue?: string;
@@ -152,7 +153,7 @@ function DashboardKpiCards({
                 {card.title}
               </span>
 
-              <div className="
+              {/* <div className="
                 flex items-center justify-center
                 size-10 shrink-0
                 bg-emerald-100
@@ -168,14 +169,36 @@ function DashboardKpiCards({
                   }
                 />
 
-              </div>
+              </div> */}
+
+              {card.type !== "circular" && (
+
+  <div className="
+    flex items-center justify-center
+    size-10 shrink-0
+    bg-emerald-100
+    dark:bg-gray-800
+    rounded-lg
+  ">
+
+    <Icon
+      size={18}
+      className={
+        card.color ??
+        "text-emerald-700 dark:text-white"
+      }
+    />
+
+  </div>
+
+)}
 
             </div>
 
 
            
 
-            <div className="
+            {/* <div className="
               flex flex-wrap
               items-baseline gap-2
             ">
@@ -215,8 +238,94 @@ function DashboardKpiCards({
 
               )}
 
-            </div>
+            </div> */}
 
+
+{/* Main Value Section */}
+
+<div className="
+  flex items-center justify-between
+  gap-3 min-w-0
+">
+
+  {/* Left Side: Value and Description */}
+
+  <div className="flex flex-col gap-2 min-w-0">
+
+    <div className="
+      flex flex-wrap
+      items-baseline gap-2
+    ">
+
+      <h2 className="
+        text-3xl font-bold
+        break-words
+      ">
+
+        {typeof card.value === "number"
+          ? card.value.toLocaleString("en-US")
+          : card.value}
+
+        {card.unit === "%" && "%"}
+
+      </h2>
+
+
+      {card.unit && card.unit !== "%" && (
+
+        <span className="
+          text-sm text-gray-500
+          dark:text-gray-400
+        ">
+          {card.unit}
+        </span>
+
+      )}
+
+
+      {card.subtitle && (
+
+        <span className="
+          text-xs font-medium
+          text-primary
+        ">
+          {card.subtitle}
+        </span>
+
+      )}
+
+    </div>
+
+
+    {/* Circular Card Footer */}
+
+    {card.type === "circular" && (
+
+      <p className="
+        text-sm text-gray-500
+        dark:text-gray-400
+      ">
+        {card.footerLabel}
+      </p>
+
+    )}
+
+  </div>
+
+
+  {/* Right Side: Circular Progress */}
+
+  {card.type === "circular" && (
+
+    <CircularProgress
+      progress={card.progress ?? 0}
+      label={card.footerValue}
+      size={75}
+    />
+
+  )}
+
+</div>
 
             
 
@@ -316,7 +425,7 @@ function DashboardKpiCards({
             )}
 
 
-            {/* Chart Footer */}
+            
 
             {card.type === "chart" && (
 
@@ -386,7 +495,7 @@ function DashboardKpiCards({
             )}
 
 
-            {/* Status Footer */}
+         
 
             {card.type === "status" && (
 
