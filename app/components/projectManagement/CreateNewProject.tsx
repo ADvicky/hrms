@@ -36,8 +36,6 @@
 // //   Button,
 // // } from "@mui/material";
 
-
-
 // // const payrollData = [
 // //  {
 // //   id: 1,
@@ -143,11 +141,8 @@
 // // //   status: "On Track",
 // // // };
 
-
-
 // // export default function ProjectManagement() {
 
-  
 // //   type Project = (typeof payrollData)[number];
 
 // // const [projects, setProjects] =
@@ -167,9 +162,6 @@
 
 // // const [draft, setDraft] =
 // //   useState<Project | null>(null);
-
-
-  
 
 // // // const emptyProject: Project = {
 // // //   id: 0,
@@ -268,14 +260,12 @@
 // //   handleMenuClose();
 // // };
 
-
 // // const handleDialogClose = () => {
 // //   setAction(null);
 // //   setDraft(null);
 // //   setSelectedProject(null);
 // // };
 
- 
 // // const handleSaveProject = () => {
 // //   if (!draft) return;
 
@@ -365,22 +355,19 @@
 // //     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4 p-4 ">
 // //       {kpiData.map((card) => {
 // //           const Icon = card.icon;
-          
-          
+
 // //           return (
 // //               <div
 // //               key={card.id}
 // //               className="flex items-start min-h-25 min-w-0 w-full max-w-full p-4 gap-2 dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] dark:!text-white flex-col justify-center  rounded-md bg-white dark:!bg-slate-500  hover:shadow-md"
 // //               >
-         
-            
+
 // //             <div className="rounded-md bg-light p-2  dark:!bg-gray-800 dark:!text-white ">
 // //               <Icon size={18} className="text-primary dark:!text-white" />
 // //             </div>
 // //             {/* <p className="text-md font-medium text-gray-700 dark:text-gray-300">
 // //       {card.title}
 // //       </p> */}
-            
 
 // //  <h1 className='text-xl font-semibold'>
 // //              {card.status}
@@ -389,13 +376,6 @@
 // //     <h2 className="mt-3 text-3xl font-bold text-gray-900 dark:!text-white pl-4">
 // //       {card.value}
 // //     </h2>
-
-          
- 
-    
-
-
-
 
 // //           </div>
 // //         );
@@ -406,7 +386,7 @@
 // //         <h1 className="text-xl font-bold p-6">Recent Payslips</h1>
 // //         <div className="w-full overflow-x-auto border border-gray-200 dark:border-gray-700 ">
 // //         <table className="w-full border-collapse text-left ">
-            
+
 // //             <thead className="bg-gray-300 dark:bg-gray-800">
 // //                 <tr>
 // //                     <th className="px-8 py-3 text-sm font-semibold">Project Name</th>
@@ -418,7 +398,7 @@
 // //                 </tr>
 // //             </thead>
 // //             <tbody>
-                
+
 // //                    {projects.map( (pay) => {
 // // return(
 // //     <tr key={pay.id} className="border-t text-left border-gray-200  dark:border-gray-700 hover:bg-gray-300/30">
@@ -437,7 +417,7 @@
 // //        <td className="px-4 py-3 text-sm text-gray-700 dark:!text-gray-300">
 // //                   {/* <progress value={request.progress} /> <span>{request.progress}%</span> */}
 // //                    <div  className="flex gap-5">
-      
+
 // //       {/* <progress id="file-progress" value={request.progress} max={100} className="rounded-md"/> */}
 // //       <progress
 // //   id="file-progress"
@@ -504,7 +484,7 @@
 // //                      {/* <td className="px-8 py-3 ">
 // //                         <div className='flex gap-1'>
 // //         <button className="rounded-md bg-secondary px-1.5 py-1.5 text-white hover:bg-green-700 cursor-pointer">
-          
+
 // //           <Pencil className='w-4 h-4'/>
 // //         </button>
 // //         <button className="rounded-md bg-secondary px-2 py-1  text-white hover:bg-green-700 cursor-pointer">
@@ -524,12 +504,12 @@
 // //   </IconButton>
 
 // // </td>
-// //             </tr>        
-   
-// // ) 
-// //                    }) 
+// //             </tr>
+
+// // )
+// //                    })
 // // }
-               
+
 // //             </tbody>
 // //         </table>
 // //         </div>
@@ -576,8 +556,6 @@
 
 // //   </MenuItem>
 
-
-
 // //   <MenuItem
 // //     onClick={() => handleAction("delete")}
 // //     sx={{ color: "error.main" }}
@@ -605,7 +583,6 @@
 
 // // </Menu>
 
-
 // // <Dialog
 // //   open={action === "add" || action === "edit"}
 // //   onClose={handleDialogClose}
@@ -621,8 +598,6 @@
 // //     {draft && (
 // //       <div className="flex flex-col gap-5 py-3">
 
-       
-
 // //         <TextField
 // //           label="Project Name"
 // //           fullWidth
@@ -636,8 +611,6 @@
 // //             })
 // //           }
 // //         />
-
-       
 
 // //         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 
@@ -686,8 +659,6 @@
 
 // //         </div>
 
-       
-
 // //         {/* <TextField
 // //           label="Progress (%)"
 // //           type="number"
@@ -730,8 +701,6 @@
 // //   }
 // // />
 
-        
-
 // //         <div className="flex items-center gap-3">
 
 // //   <div className="w-full h-2 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
@@ -753,8 +722,6 @@
 // //   </span>
 
 // // </div>
-
-       
 
 // //         <TextField
 // //           select
@@ -832,7 +799,6 @@
 
 // // </Dialog>
 
-
 // // <Dialog
 // //   open={action === "delete"}
 // //   onClose={handleDialogClose}
@@ -872,7 +838,6 @@
 
 // // </Dialog>
 
-
 // // <Dialog
 // //   open={action === "view"}
 // //   onClose={handleDialogClose}
@@ -908,8 +873,6 @@
 // //           <span>{selectedProject.enddate}</span>
 // //         </div>
 
-       
-
 // //         <div className="grid grid-cols-[120px_1fr] gap-2">
 // //           <span className="text-gray-500">
 // //             Status
@@ -924,7 +887,6 @@
 // //           <span>{selectedProject.progress}%</span>
 // //         </div>
 // //         <div className="w-full h-3 bg-gray-200 rounded-full overflow-hidden">
-          
 
 // //           <div
 // //             className="h-full bg-secondary rounded-full"
@@ -952,9 +914,6 @@
 // //         </div>
 // //   )
 // // }
-
-
-
 
 // "use client";
 
@@ -986,8 +945,6 @@
 //   Button,
 // } from "@mui/material";
 
-
-
 // type Project = {
 //   id: number;
 //   projectname: string;
@@ -1007,8 +964,6 @@
 //   | "delete"
 //   | "view"
 //   | null;
-
-
 
 // const projectData: Project[] = [
 //   {
@@ -1053,7 +1008,6 @@
 //   },
 // ];
 
-
 // const emptyProject: ProjectDraft = {
 //   id: 0,
 //   projectname: "",
@@ -1063,35 +1017,22 @@
 //   status: "On Track",
 // };
 
-
-
 // export default function ProjectManagement() {
- 
 
 //   const [projects, setProjects] =
 //     useState<Project[]>(projectData);
 
-  
-
 //   const [anchorEl, setAnchorEl] =
 //     useState<HTMLElement | null>(null);
-
- 
 
 //   const [selectedProject, setSelectedProject] =
 //     useState<Project | null>(null);
 
-
-
 //   const [action, setAction] =
 //     useState<ProjectAction>(null);
 
- 
-
 //   const [draft, setDraft] =
 //     useState<ProjectDraft | null>(null);
-
-
 
 //   const kpiData = [
 //     {
@@ -1134,16 +1075,12 @@
 //     },
 //   ];
 
- 
-
 //   const handleNewProject = () => {
 //     setAnchorEl(null);
 //     setSelectedProject(null);
 //     setDraft({ ...emptyProject });
 //     setAction("add");
 //   };
-
-
 
 //   const handleMenuOpen = (
 //     event: React.MouseEvent<HTMLButtonElement>,
@@ -1155,12 +1092,9 @@
 //     setSelectedProject(project);
 //   };
 
-
-
 //   const handleMenuClose = () => {
 //     setAnchorEl(null);
 //   };
-
 
 //   const handleAction = (
 //     type: "edit" | "delete" | "view"
@@ -1175,15 +1109,11 @@
 //     handleMenuClose();
 //   };
 
-
-
 //   const handleDialogClose = () => {
 //     setAction(null);
 //     setDraft(null);
 //     setSelectedProject(null);
 //   };
-
- 
 
 //   const isFormValid =
 //     draft !== null &&
@@ -1196,8 +1126,6 @@
 //     draft.progress >= 0 &&
 //     draft.progress <= 100;
 
-
-
 //   const handleSaveProject = () => {
 //     if (!draft || !isFormValid) return;
 
@@ -1205,15 +1133,11 @@
 //       return;
 //     }
 
-   
-
 //     const projectToSave: Project = {
 //       ...draft,
 //       projectname: draft.projectname.trim(),
 //       progress: Number(draft.progress),
 //     };
-
-   
 
 //     if (action === "add") {
 //       setProjects((prev) => {
@@ -1233,8 +1157,6 @@
 //       });
 //     }
 
-    
-
 //     else if (action === "edit") {
 //       setProjects((prev) =>
 //         prev.map((project) =>
@@ -1248,8 +1170,6 @@
 //     handleDialogClose();
 //   };
 
-
-
 //   const handleDeleteProject = () => {
 //     if (!selectedProject) return;
 
@@ -1262,8 +1182,6 @@
 //     handleDialogClose();
 //   };
 
- 
-
 //   const getProgressColor = (status: string) => {
 //     if (status === "At Risk") {
 //       return "bg-destructive";
@@ -1275,8 +1193,6 @@
 
 //     return "bg-secondary";
 //   };
-
-
 
 //   const getStatusColor = (status: string) => {
 //     if (status === "At Risk") {
@@ -1299,19 +1215,13 @@
 //     `;
 //   };
 
-
-
 //   const previewProgress = Math.min(
 //     100,
 //     Math.max(0, Number(draft?.progress ?? 0))
 //   );
 
-
-
 //   return (
 //     <div className="flex flex-col w-full min-w-0">
-
-      
 
 //       <div className="flex flex-wrap items-center justify-between gap-3 p-4">
 
@@ -1338,7 +1248,6 @@
 
 //       </div>
 
-      
 //       <div
 //         className="
 //           grid grid-cols-1
@@ -1399,8 +1308,6 @@
 //         })}
 //       </div>
 
-  
-
 //       <div className="p-1 sm:p-2 lg:p-4 min-w-0">
 
 //         <div
@@ -1429,7 +1336,6 @@
 //                 border-collapse text-left
 //               "
 //             >
-           
 
 //               <thead className="bg-gray-200 dark:bg-gray-800">
 //                 <tr>
@@ -1459,8 +1365,6 @@
 //                 </tr>
 //               </thead>
 
-             
-
 //               <tbody>
 //                 {projects.map((project) => (
 //                   <tr
@@ -1472,25 +1376,18 @@
 //                       dark:hover:bg-gray-700/30
 //                     "
 //                   >
-               
 
 //                     <td className="px-8 py-4 whitespace-nowrap">
 //                       {project.projectname}
 //                     </td>
 
-                 
-
 //                     <td className="px-8 py-4 whitespace-nowrap">
 //                       {project.startdate}
 //                     </td>
 
-                  
-
 //                     <td className="px-8 py-4 whitespace-nowrap">
 //                       {project.enddate}
 //                     </td>
-
-                   
 
 //                     <td className="px-4 py-4">
 //                       <div className="flex items-center gap-3 min-w-[150px]">
@@ -1525,7 +1422,6 @@
 //                       </div>
 //                     </td>
 
-             
 //                     <td className="px-4 py-4 text-center">
 //                       <span
 //                         className={`
@@ -1540,8 +1436,6 @@
 //                         {project.status}
 //                       </span>
 //                     </td>
-
-                   
 
 //                     <td className="px-8 py-4 text-center">
 
@@ -1582,8 +1476,6 @@
 //         </div>
 //       </div>
 
-      
-
 //       <Menu
 //         anchorEl={anchorEl}
 //         open={Boolean(anchorEl)}
@@ -1607,7 +1499,6 @@
 //           },
 //         }}
 //       >
-       
 
 //         <MenuItem onClick={() => handleAction("edit")}>
 
@@ -1619,7 +1510,6 @@
 
 //         </MenuItem>
 
-
 //         <MenuItem onClick={() => handleAction("view")}>
 
 //           <ListItemIcon>
@@ -1629,8 +1519,6 @@
 //           <ListItemText primary="View" />
 
 //         </MenuItem>
-
-        
 
 //         <MenuItem
 //           onClick={() => handleAction("delete")}
@@ -1644,8 +1532,6 @@
 
 //         </MenuItem>
 //       </Menu>
-
- 
 
 //       <Dialog
 //         open={action === "add" || action === "edit"}
@@ -1664,8 +1550,6 @@
 //           {draft && (
 //             <div className="flex flex-col gap-5 py-3">
 
-             
-
 //               <TextField
 //                 label="Project Name"
 //                 fullWidth
@@ -1680,11 +1564,7 @@
 //                 }
 //               />
 
-              
-
 //               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-
-             
 
 //                 <TextField
 //                   label="Start Date"
@@ -1705,8 +1585,6 @@
 //                     })
 //                   }
 //                 />
-
-             
 
 //                 <TextField
 //                   label="End Date"
@@ -1744,8 +1622,6 @@
 //                 />
 
 //               </div>
-
-             
 
 //               <TextField
 //                 label="Progress (%)"
@@ -1791,8 +1667,6 @@
 //                 }
 //               />
 
-       
-
 //               <div className="flex items-center gap-3">
 
 //                 <div
@@ -1821,8 +1695,6 @@
 //                 </span>
 
 //               </div>
-
-             
 
 //               <TextField
 //                 select
@@ -1884,8 +1756,6 @@
 //         </DialogActions>
 //       </Dialog>
 
-    
-
 //       <Dialog
 //         open={action === "delete"}
 //         onClose={handleDialogClose}
@@ -1930,8 +1800,6 @@
 //         </DialogActions>
 //       </Dialog>
 
-    
-
 //       <Dialog
 //         open={action === "view"}
 //         onClose={handleDialogClose}
@@ -1947,8 +1815,6 @@
 //           {selectedProject && (
 //             <div className="flex flex-col gap-4 py-3">
 
-              
-
 //               <div className="grid grid-cols-[120px_minmax(0,1fr)] gap-2">
 
 //                 <span className="text-gray-500 dark:text-gray-400">
@@ -1960,8 +1826,6 @@
 //                 </span>
 
 //               </div>
-
-             
 
 //               <div className="grid grid-cols-[120px_1fr] gap-2">
 
@@ -1975,8 +1839,6 @@
 
 //               </div>
 
-              
-
 //               <div className="grid grid-cols-[120px_1fr] gap-2">
 
 //                 <span className="text-gray-500 dark:text-gray-400">
@@ -1988,8 +1850,6 @@
 //                 </span>
 
 //               </div>
-
-         
 
 //               <div className="grid grid-cols-[120px_1fr] gap-2">
 
@@ -2013,8 +1873,6 @@
 
 //               </div>
 
-            
-
 //               <div className="grid grid-cols-[120px_1fr] gap-2">
 
 //                 <span className="text-gray-500 dark:text-gray-400">
@@ -2026,8 +1884,6 @@
 //                 </span>
 
 //               </div>
-
-          
 
 //               <div
 //                 className="
@@ -2064,9 +1920,6 @@
 //     </div>
 //   );
 // }
-
-
-
 
 // import React from 'react'
 // import Header from '../components/projectManagement/Header'
@@ -2115,7 +1968,6 @@
 //               icon={IdCard}
 //             />
 
-            
 //            <div className="flex flex-col gap-2">
 
 //               <label
@@ -2202,15 +2054,15 @@
 
 //             </div>
 //       </div>
-      
+
 //       </div>
-      
+
 //       <div className=' grid
 //         grid-cols-1
 //         xl:grid-cols-[minmax(0,1fr)_400px]
 //         gap-4 lg:gap-3'>
 //           <div className='flex flex-col'>
-      
+
 //       <div className='  flex flex-col
 //           min-w-0
 //           bg-white
@@ -2220,7 +2072,7 @@
 //           dark:border-white/15
 //           p-4 sm:p-6
 //           h-fit
-          
+
 //           xl:mt-28'>
 
 //               <h2 className="text-lg font-semibold">
@@ -2236,9 +2088,6 @@
 
 // export default ProjectManagement
 
-
-
-
 "use client";
 
 import React, { useEffect, useState } from "react";
@@ -2247,15 +2096,12 @@ import Header from "@/app/components/projectManagement/Header";
 import type {
   CommercialBillingModel,
   CreateProjectInput,
-  Project,
   ProjectCreationDefaults,
-  ProjectFormDraft,
   ProjectFormTeamMember,
   ProjectFormWorkPackage,
-  ProjectPriority,
   ProjectStatus,
 } from "@/app/type/projectTypes";
-import { useCreateProject, useUpdateProject } from "@/app/hook/useProjects";
+import { useCreateProject } from "@/app/hook/useProjects";
 import { getProjectCreationDefaults } from "@/app/services/projectApi";
 import { useProjectStore } from "@/app/store/projectStore";
 
@@ -2268,13 +2114,13 @@ import {
   AlertTriangle,
   UserRoundPlus,
   X,
+  Trash,
   ClipboardList,
   Trash2,
   Plus,
   ShieldCheck,
   Shield,
 } from "lucide-react";
-
 
 const projectManagers = [
   {
@@ -2321,209 +2167,59 @@ const projectManagers = [
   },
 ];
 
-const projectToFormDraft = (project: Project): ProjectFormDraft => {
-  const commercialBillingModel =
-    project.commercialBillingModel ??
-    (project.billingType === "Non-Billable" ? "non" : "time");
-  const workPackages = (project.workPackages ?? []).map((workPackage, index) => {
-    const parsedId = Number(workPackage.id);
+const tasks = [{ name: "Frontend Development" }];
 
-    return {
-      id: Number.isFinite(parsedId) && parsedId > 0 ? parsedId : index + 1,
-      taskCode: workPackage.taskCode ?? workPackage.id,
-      name: workPackage.name,
-      hours: workPackage.hours ?? workPackage.estimatedHours,
-      billable:
-        workPackage.billable ?? workPackage.billing === "Billable",
-    };
-  });
-  const teamMembers = (project.teamMembers ?? []).map((member, index) => {
-    const parsedId = Number(member.id);
-
-    return {
-      id: Number.isFinite(parsedId) && parsedId > 0 ? parsedId : index + 1,
-      name: member.name,
-      designation: member.designation ?? member.role,
-      role: member.role,
-      hours: member.hours ?? member.weeklyHours,
-    };
-  });
-
-  return {
-    editingProjectId: project.id,
-    projectType:
-      project.billingType === "Non-Billable" ||
-      commercialBillingModel === "non"
-        ? "internal"
-        : "billable",
-    projectName: project.name,
-    client: project.client,
-    description: project.description,
-    domain: project.domain,
-    startDate: project.startDate ?? "",
-    dueDate: project.dueDate,
-    status: project.status,
-    priority: "Medium",
-    commercialBillingModel,
-    managerId:
-      project.managerId ??
-      projectManagers.find((manager) => manager.name === project.lead)?.id ??
-      -1,
-    enforceTask:
-      project.enforceTask ?? project.governance?.taskLinkage ?? false,
-    requirePM: project.requirePM ?? project.governance?.pmApproval ?? false,
-    proactive: project.proactive ?? project.governance?.budgetAlert ?? false,
-    allowWeekend:
-      project.allowWeekend ?? project.governance?.weekendLogging ?? false,
-    teamMembers,
-    workPackages,
-    nextTaskId:
-      Math.max(103, ...workPackages.map((workPackage) => workPackage.id)) + 1,
-    budgetHours: project.budgetHours,
-    budgetRate: project.billingRate ?? "",
-  };
-};
+type priorityType = "Low" | "Medium" | "High" | "Urgent";
 
 function CreateNewProject() {
-  const [isProjectStoreHydrated, setIsProjectStoreHydrated] = useState(false);
-
-  useEffect(() => {
-    void useProjectStore.persist
-      .rehydrate()
-      .catch(() => undefined)
-      .finally(() => setIsProjectStoreHydrated(true));
-  }, []);
-
-  if (!isProjectStoreHydrated) {
-    return (
-      <div className="p-6 text-sm text-gray-500" role="status">
-        Restoring project form…
-      </div>
-    );
-  }
-
-  return <CreateNewProjectForm />;
-}
-
-function CreateNewProjectForm() {
   const router = useRouter();
   const createProjectMutation = useCreateProject();
-  const updateProjectMutation = useUpdateProject();
-  const isSavingProject =
-    createProjectMutation.isPending || updateProjectMutation.isPending;
-  const creationDefaults = useProjectStore(
-    (state) => state.creationDefaults,
-  );
-  const addCreatedProject = useProjectStore(
-    (state) => state.addCreatedProject,
-  );
-  const updateCreatedProject = useProjectStore(
-    (state) => state.updateCreatedProject,
-  );
-  const projectToEdit = useProjectStore((state) => state.projectToEdit);
-  const clearProjectToEdit = useProjectStore(
-    (state) => state.clearProjectToEdit,
-  );
+  const creationDefaults = useProjectStore((state) => state.creationDefaults);
+  const addCreatedProject = useProjectStore((state) => state.addCreatedProject);
   const setCreationDefaults = useProjectStore(
     (state) => state.setCreationDefaults,
   );
-  const projectFormDraft = useProjectStore(
-    (state) => state.projectFormDraft,
-  );
-  const setProjectFormDraft = useProjectStore(
-    (state) => state.setProjectFormDraft,
-  );
-  const clearProjectFormDraft = useProjectStore(
-    (state) => state.clearProjectFormDraft,
-  );
-  const [savedFormDraftAtMount] = useState(() => {
-    if (projectToEdit) {
-      return projectFormDraft?.editingProjectId === projectToEdit.id
-        ? projectFormDraft
-        : projectToFormDraft(projectToEdit);
-    }
 
-    return projectFormDraft?.editingProjectId ? null : projectFormDraft;
-  });
-
-  const [projectType, setProjectType] = useState<
-    "billable" | "internal"
-  >(savedFormDraftAtMount?.projectType ?? "billable");
-  const [projectName, setProjectName] = useState(
-    savedFormDraftAtMount?.projectName ?? "",
+  const [projectType, setProjectType] = useState<"billable" | "internal">(
+    "billable",
   );
-  const [client, setClient] = useState(savedFormDraftAtMount?.client ?? "");
-  const [clientOptions, setClientOptions] = useState<string[]>(
-    creationDefaults?.clients ?? [],
-  );
-  const [description, setDescription] = useState(
-    savedFormDraftAtMount?.description ?? "",
-  );
-  const [domain, setDomain] = useState(
-    savedFormDraftAtMount?.domain ?? "General",
-  );
-  const [domainOptions, setDomainOptions] = useState<string[]>(
-    creationDefaults?.domains ?? [],
-  );
-  const [startDate, setStartDate] = useState(
-    savedFormDraftAtMount?.startDate ?? "",
-  );
-  const [dueDate, setDueDate] = useState(savedFormDraftAtMount?.dueDate ?? "");
-  const [status, setStatus] = useState<ProjectStatus>(
-    savedFormDraftAtMount?.status ?? "Planning",
-  );
+  const [projectName, setProjectName] = useState("");
+  const [client, setClient] = useState("");
+  const [description, setDescription] = useState("");
+  const [domain, setDomain] = useState("General");
+  const [startDate, setStartDate] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [status, setStatus] = useState<ProjectStatus>("Planning");
   const [submitError, setSubmitError] = useState("");
   const [saveDraftPending, setSaveDraftPending] = useState(false);
   const [defaultsError, setDefaultsError] = useState("");
   const [isLoadingDefaults, setIsLoadingDefaults] = useState(true);
-  const [priority, setPriority] = useState<ProjectPriority>(
-    savedFormDraftAtMount?.priority ?? "Medium",
-  );
+  const [priority, setPriority] = useState<priorityType>("Medium");
   const [commercialBillingModel, setCommercialBillingModel] =
-    useState<CommercialBillingModel>(
-      savedFormDraftAtMount?.commercialBillingModel ?? "time",
-    );
-  const showDefaultRate =
-    projectType === "billable" && commercialBillingModel !== "non";
+    useState<CommercialBillingModel>("time");
 
   const [managerId, setManagerId] = useState<number | null>(
-    savedFormDraftAtMount
-      ? savedFormDraftAtMount.managerId
-      : creationDefaults?.managerId ?? null,
+    creationDefaults?.managerId ?? null,
   );
   const [enforceTask, setEnforceTask] = useState(
-    savedFormDraftAtMount?.enforceTask ?? creationDefaults?.enforceTask ?? false,
+    creationDefaults?.enforceTask ?? false,
   );
   const [requirePM, setRequirePM] = useState(
-    savedFormDraftAtMount?.requirePM ?? creationDefaults?.requirePM ?? false,
+    creationDefaults?.requirePM ?? false,
   );
   const [proactive, setProactive] = useState(
-    savedFormDraftAtMount?.proactive ?? creationDefaults?.proactive ?? false,
+    creationDefaults?.proactive ?? false,
   );
   const [allowWeekend, setAllowWeekend] = useState(
-    savedFormDraftAtMount?.allowWeekend ??
-      creationDefaults?.allowWeekend ??
-      false,
+    creationDefaults?.allowWeekend ?? false,
   );
 
   const [teamMembers, setTeamMembers] = useState<ProjectFormTeamMember[]>(
-    savedFormDraftAtMount?.teamMembers ?? creationDefaults?.teamMembers ?? [],
+    creationDefaults?.teamMembers ?? [],
   );
   const [workPackages, setWorkPackages] = useState<ProjectFormWorkPackage[]>(
-    savedFormDraftAtMount?.workPackages ??
-      creationDefaults?.workPackages ??
-      [],
+    creationDefaults?.workPackages ?? [],
   );
-  const [nextTaskId, setNextTaskId] = useState(
-    savedFormDraftAtMount?.nextTaskId ?? 104,
-  );
-  const [budgetHours, setBudgetHours] = useState<number | "">(
-    savedFormDraftAtMount?.budgetHours ?? 800,
-  );
-  const [budgetRate, setBudgetRate] = useState<number | "">(
-    savedFormDraftAtMount?.budgetRate ?? 100,
-  );
-  const editingProjectId = projectToEdit?.id;
 
   useEffect(() => {
     let cancelled = false;
@@ -2532,31 +2228,17 @@ function CreateNewProjectForm() {
       try {
         const defaults: ProjectCreationDefaults =
           await getProjectCreationDefaults();
-        const savedDraft = savedFormDraftAtMount;
 
         if (cancelled) return;
 
         setCreationDefaults(defaults);
-        setClientOptions(
-          savedDraft?.client && !defaults.clients.includes(savedDraft.client)
-            ? [savedDraft.client, ...defaults.clients]
-            : defaults.clients,
-        );
-        setDomainOptions(
-          savedDraft?.domain && !defaults.domains.includes(savedDraft.domain)
-            ? [savedDraft.domain, ...defaults.domains]
-            : defaults.domains,
-        );
-
-        if (!savedDraft) {
-          setManagerId(defaults.managerId);
-          setEnforceTask(defaults.enforceTask);
-          setRequirePM(defaults.requirePM);
-          setProactive(defaults.proactive);
-          setAllowWeekend(defaults.allowWeekend);
-          setTeamMembers(defaults.teamMembers);
-          setWorkPackages(defaults.workPackages);
-        }
+        setManagerId(defaults.managerId);
+        setEnforceTask(defaults.enforceTask);
+        setRequirePM(defaults.requirePM);
+        setProactive(defaults.proactive);
+        setAllowWeekend(defaults.allowWeekend);
+        setTeamMembers(defaults.teamMembers);
+        setWorkPackages(defaults.workPackages);
         setDefaultsError("");
       } catch (error) {
         if (!cancelled) {
@@ -2576,388 +2258,260 @@ function CreateNewProjectForm() {
     return () => {
       cancelled = true;
     };
-  }, [savedFormDraftAtMount, setCreationDefaults]);
+  }, [setCreationDefaults]);
 
-  useEffect(() => {
-    const draft: ProjectFormDraft = {
-      ...(editingProjectId ? { editingProjectId } : {}),
-      projectType,
-      projectName,
-      client,
-      description,
-      domain,
-      startDate,
+  const selectedManager = projectManagers.find(
+    (manager) => manager.id === managerId,
+  );
+
+  const [nextTaskId, setNextTaskId] = useState(104);
+
+  const [budgetHours, setBudgetHours] = useState<number | "">(800);
+  const [budgetRate, setBudgetRate] = useState<number | "">(100);
+
+  const allocatedHours = workPackages.reduce(
+    (total, task) => total + Number(task.hours),
+    0,
+  );
+
+  const remainingHours = Number(budgetHours) - allocatedHours;
+
+  const allocatedPercentage =
+    Number(budgetHours) > 0
+      ? Math.round((allocatedHours / Number(budgetHours)) * 100)
+      : 0;
+
+  const updateTaskName = (id: number, name: string) => {
+    setWorkPackages((prev) =>
+      prev.map((task) => (task.id === id ? { ...task, name } : task)),
+    );
+  };
+
+  const updateTaskHours = (id: number, value: string) => {
+    setWorkPackages((prev) =>
+      prev.map((task) =>
+        task.id === id
+          ? {
+              ...task,
+              hours: value === "" ? "" : Math.max(0, Number(value)),
+            }
+          : task,
+      ),
+    );
+  };
+
+  const toggleBillable = (id: number) => {
+    setWorkPackages((prev) =>
+      prev.map((task) =>
+        task.id === id ? { ...task, billable: !task.billable } : task,
+      ),
+    );
+  };
+  const toggleEnforce = () => {
+    setEnforceTask((prev) => !prev);
+  };
+  const togglerequirePM = () => {
+    setRequirePM((prev) => !prev);
+  };
+  const toggleProactive = () => {
+    setProactive((prev) => !prev);
+  };
+  const toggleAllowWeekend = () => {
+    setAllowWeekend((prev) => !prev);
+  };
+
+  const removeTask = (id: number) => {
+    setWorkPackages((prev) => prev.filter((task) => task.id !== id));
+  };
+
+  const addWorkPackage = () => {
+    const newTask: ProjectFormWorkPackage = {
+      id: nextTaskId,
+      taskCode: `TSK-${nextTaskId}`,
+      name: "",
+      hours: "",
+      billable: true,
+    };
+
+    setWorkPackages((prev) => [...prev, newTask]);
+
+    setNextTaskId((prev) => prev + 1);
+  };
+
+  const getInitials = (name: string) => {
+    return name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((word) => word.charAt(0))
+      .join("")
+      .toUpperCase();
+  };
+
+  const getTaskId = (index: number) => {
+    return `Task-${101 + index}`;
+  };
+
+  const totalHours = teamMembers.reduce(
+    (total, member) => total + Number(member.hours),
+    0,
+  );
+
+  const updateRole = (id: number, role: string) => {
+    setTeamMembers((prev) =>
+      prev.map((member) => (member.id === id ? { ...member, role } : member)),
+    );
+  };
+
+  const updateHours = (id: number, value: string) => {
+    const hours = value === "" ? "" : Math.max(0, Math.min(168, Number(value)));
+
+    setTeamMembers((prev) =>
+      prev.map((member) => (member.id === id ? { ...member, hours } : member)),
+    );
+  };
+
+  const removeMember = (id: number) => {
+    setTeamMembers((prev) => prev.filter((member) => member.id !== id));
+  };
+
+  const [showAddMember, setShowAddMember] = useState(false);
+
+  const [newMemberId, setNewMemberId] = useState("");
+
+  const availableEmployees = projectManagers.filter(
+    (employee) => !teamMembers.some((member) => member.id === employee.id),
+  );
+
+  const addMember = () => {
+    const employee = availableEmployees.find(
+      (item) => item.id === Number(newMemberId),
+    );
+
+    if (!employee) return;
+
+    setTeamMembers((prev) => [
+      ...prev,
+      {
+        id: employee.id,
+        name: employee.name,
+        designation: employee.designation,
+        role: employee.designation,
+        hours: 0,
+      },
+    ]);
+
+    setNewMemberId("");
+    setShowAddMember(false);
+  };
+
+  const handleCreateProject = async (saveAsDraft = false) => {
+    setSubmitError("");
+
+    if (!projectName.trim()) {
+      setSubmitError("Enter a project name.");
+      return;
+    }
+
+    if (
+      projectType === "billable" &&
+      commercialBillingModel !== "non" &&
+      !client
+    ) {
+      setSubmitError("Select a client for this billable project.");
+      return;
+    }
+
+    if (!dueDate) {
+      setSubmitError("Select an expected completion date.");
+      return;
+    }
+
+    if (budgetHours === "") {
+      setSubmitError("Enter the budgeted hours.");
+      return;
+    }
+
+    if (managerId === null || !selectedManager) {
+      setSubmitError("Select a project lead.");
+      return;
+    }
+
+    const projectInput: CreateProjectInput = {
+      name: projectName.trim(),
+      client:
+        projectType === "internal" || commercialBillingModel === "non"
+          ? "Internal"
+          : client,
+      description: description.trim(),
+      domain: domain.trim() || "General",
+      lead: selectedManager.name,
+      staff: teamMembers.length,
+      weeklyHours: totalHours,
+      // budgetHours:
+      //   budgetHours === "" ? allocatedHours : Number(budgetHours),
+      budgetHours: Number(budgetHours),
+      status: saveAsDraft ? "Draft" : status,
       dueDate,
-      status,
-      priority,
-      commercialBillingModel,
       managerId,
       enforceTask,
       requirePM,
       proactive,
       allowWeekend,
-      teamMembers,
-      workPackages,
-      nextTaskId,
-      budgetHours,
-      budgetRate,
+      ...(startDate ? { startDate } : {}),
+      billingType:
+        projectType === "billable" && commercialBillingModel !== "non"
+          ? "Billable"
+          : "Non-Billable",
+      commercialBillingModel,
+      ...(projectType === "billable" &&
+      commercialBillingModel !== "non" &&
+      budgetRate !== ""
+        ? { billingRate: Number(budgetRate) }
+        : {}),
+      workPackages: workPackages
+        .filter((task) => task.name.trim())
+        .map((task) => ({
+          id: String(task.id),
+          taskCode: task.taskCode,
+          name: task.name.trim(),
+          estimatedHours: Number(task.hours) || 0,
+          hours: Number(task.hours) || 0,
+          billable: task.billable,
+          billing: task.billable
+            ? ("Billable" as const)
+            : ("Internal" as const),
+        })),
+      teamMembers: teamMembers.map((member) => ({
+        id: String(member.id),
+        name: member.name,
+        designation: member.designation,
+        role: member.role,
+        hours: Number(member.hours) || 0,
+        weeklyHours: Number(member.hours) || 0,
+      })),
+      governance: {
+        taskLinkage: enforceTask,
+        pmApproval: requirePM,
+        budgetAlert: proactive,
+        weekendLogging: allowWeekend,
+      },
     };
 
-    setProjectFormDraft(draft);
-  }, [
-    projectType,
-    projectName,
-    client,
-    description,
-    domain,
-    startDate,
-    dueDate,
-    status,
-    priority,
-    commercialBillingModel,
-    managerId,
-    enforceTask,
-    requirePM,
-    proactive,
-    allowWeekend,
-    teamMembers,
-    workPackages,
-    nextTaskId,
-    budgetHours,
-    budgetRate,
-    editingProjectId,
-    setProjectFormDraft,
-  ]);
-
-  const editLeadFallbackId = projectToEdit
-    ? projectToEdit.managerId ??
-      projectManagers.find((manager) => manager.name === projectToEdit.lead)?.id ??
-      -1
-    : null;
-  const needsEditLeadOption =
-    projectToEdit !== null &&
-    !projectManagers.some(
-      (manager) =>
-        manager.id === editLeadFallbackId &&
-        manager.name === projectToEdit.lead,
-    );
-  const projectManagersForForm = needsEditLeadOption
-    ? [
-        ...projectManagers.filter(
-          (manager) => manager.id !== editLeadFallbackId,
-        ),
-        {
-          id: editLeadFallbackId ?? -1,
-          name: projectToEdit?.lead ?? "Current project lead",
-          designation: "Current project lead",
-          email: "",
-          department: "",
-        },
-      ]
-    : projectManagers;
-  const selectedManager = projectManagersForForm.find(
-    (manager) => manager.id === managerId,
-  );
-
-
-const allocatedHours = workPackages.reduce(
-  (total, task) => total + Number(task.hours),
-  0
-);
-
-const remainingHours = Number(budgetHours) - allocatedHours;
-
-const allocatedPercentage =
-  Number(budgetHours) > 0
-    ? Math.round(
-        (allocatedHours / Number(budgetHours)) * 100
-      )
-    : 0;
-
-const updateTaskName = (id: number, name: string) => {
-  setWorkPackages((prev) =>
-    prev.map((task) =>
-      task.id === id
-        ? { ...task, name }
-        : task
-    )
-  );
-};
-
-const updateTaskHours = (id: number, value: string) => {
-  setWorkPackages((prev) =>
-    prev.map((task) =>
-      task.id === id
-        ? {
-            ...task,
-            hours:
-              value === ""
-                ? ""
-                : Math.max(0, Number(value)),
-          }
-        : task
-    )
-  );
-};
-
-const toggleBillable = (id: number) => {
-  setWorkPackages((prev) =>
-    prev.map((task) =>
-      task.id === id
-        ? { ...task, billable: !task.billable }
-        : task
-    )
-  );
-};
-const toggleEnforce = () => {
-  setEnforceTask((prev) =>
-    !prev
-  );
-};
-const togglerequirePM = () => {
-  setRequirePM((prev) =>
-    !prev
-  );
-};
-const toggleProactive = () => {
-  setProactive((prev) =>
-    !prev
-  );
-};
-const toggleAllowWeekend = () => {
-  setAllowWeekend((prev) =>
-    !prev
-  );
-};
-
-const removeTask = (id: number) => {
-  setWorkPackages((prev) =>
-    prev.filter((task) => task.id !== id)
-  );
-};
-
-const addWorkPackage = () => {
-  const newTask: ProjectFormWorkPackage = {
-    id: nextTaskId,
-    taskCode: `TSK-${nextTaskId}`,
-    name: "",
-    hours: "",
-    billable: true,
-  };
-
-  setWorkPackages((prev) => [...prev, newTask]);
-
-  setNextTaskId((prev) => prev + 1);
-};
-
-
-const getInitials = (name: string) => {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => word.charAt(0))
-    .join("")
-    .toUpperCase();
-};
-
-
-const totalHours = teamMembers.reduce(
-  (total, member) => total + Number(member.hours),
-  0
-);
-
-
-const updateRole = (id: number, role: string) => {
-  setTeamMembers((prev) =>
-    prev.map((member) =>
-      member.id === id
-        ? { ...member, role }
-        : member
-    )
-  );
-};
-
-const updateHours = (id: number, value: string) => {
-  const hours =
-    value === ""
-      ? ""
-      : Math.max(0, Math.min(168, Number(value)));
-
-  setTeamMembers((prev) =>
-    prev.map((member) =>
-      member.id === id
-        ? { ...member, hours }
-        : member
-    )
-  );
-};
-
-
-const removeMember = (id: number) => {
-  setTeamMembers((prev) =>
-    prev.filter((member) => member.id !== id)
-  );
-};
-
-
-const [showAddMember, setShowAddMember] = useState(false);
-
-const [newMemberId, setNewMemberId] = useState("");
-
-const availableEmployees = projectManagers.filter(
-  (employee) =>
-    !teamMembers.some((member) => member.id === employee.id)
-);
-
-const addMember = () => {
-  const employee = availableEmployees.find(
-    (item) => item.id === Number(newMemberId)
-  );
-
-  if (!employee) return;
-
-  setTeamMembers((prev) => [
-    ...prev,
-    {
-      id: employee.id,
-      name: employee.name,
-      designation: employee.designation,
-      role: employee.designation,
-      hours: 0,
-    },
-  ]);
-
-  setNewMemberId("");
-  setShowAddMember(false);
-};
-
-const handleCreateProject = async (saveAsDraft = false) => {
-  setSubmitError("");
-
-  if (!projectName.trim()) {
-    setSubmitError("Enter a project name.");
-    return;
-  }
-
-  if (
-    projectType === "billable" &&
-    commercialBillingModel !== "non" &&
-    !client
-  ) {
-    setSubmitError("Select a client for this billable project.");
-    return;
-  }
-
-  if (!dueDate) {
-    setSubmitError("Select an expected completion date.");
-    return;
-  }
-
-  if (startDate && dueDate < startDate) {
-    setSubmitError(
-      "Target completion date must be on or after the project start date.",
-    );
-    return;
-  }
-
-  if (budgetHours === "") {
-    setSubmitError("Enter the budgeted hours.");
-    return;
-  }
-
-  if (managerId === null || !selectedManager) {
-    setSubmitError("Select a project lead.");
-    return;
-  }
-
-  const projectInput: CreateProjectInput = {
-    name: projectName.trim(),
-    client:
-      projectToEdit ||
-      (projectType !== "internal" && commercialBillingModel !== "non")
-        ? client
-        : "Internal",
-    description: description.trim(),
-    domain: domain.trim() || "General",
-    lead: selectedManager.name,
-    staff: teamMembers.length,
-    weeklyHours: totalHours,
-    budgetHours: Number(budgetHours),
-    status: saveAsDraft ? "Draft" : status,
-    dueDate,
-    ...(managerId !== null && managerId > 0 ? { managerId } : {}),
-    enforceTask,
-    requirePM,
-    proactive,
-    allowWeekend,
-    ...(startDate || projectToEdit ? { startDate } : {}),
-    billingType:
-      projectType === "billable" && commercialBillingModel !== "non"
-        ? "Billable"
-        : "Non-Billable",
-    commercialBillingModel,
-    ...(projectType === "billable" &&
-    commercialBillingModel !== "non" &&
-    budgetRate !== ""
-      ? { billingRate: Number(budgetRate) }
-      : {}),
-    workPackages: workPackages
-      .filter((task) => task.name.trim())
-      .map((task) => ({
-        id: String(task.id),
-        taskCode: task.taskCode,
-        name: task.name.trim(),
-        estimatedHours: Number(task.hours) || 0,
-        hours: Number(task.hours) || 0,
-        billable: task.billable,
-        billing: task.billable
-          ? ("Billable" as const)
-          : ("Internal" as const),
-      })),
-    teamMembers: teamMembers.map((member) => ({
-      id: String(member.id),
-      name: member.name,
-      designation: member.designation,
-      role: member.role,
-      hours: Number(member.hours) || 0,
-      weeklyHours: Number(member.hours) || 0,
-    })),
-    governance: {
-      taskLinkage: enforceTask,
-      pmApproval: requirePM,
-      budgetAlert: proactive,
-      weekendLogging: allowWeekend,
-    },
-  };
-
-  try {
-    setSaveDraftPending(saveAsDraft);
-    if (projectToEdit) {
-      const updatedProject = await updateProjectMutation.mutateAsync({
-        id: projectToEdit.id,
-        project: projectInput,
-      });
-      updateCreatedProject(updatedProject);
-    } else {
-      const createdProject =
-        await createProjectMutation.mutateAsync(projectInput);
-      addCreatedProject(createdProject);
+    try {
+      setSaveDraftPending(saveAsDraft);
+      const project = await createProjectMutation.mutateAsync(projectInput);
+      addCreatedProject(project);
+      router.push("/project-management");
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error ? error.message : "Could not create project.",
+      );
+    } finally {
+      setSaveDraftPending(false);
     }
+  };
 
-    clearProjectFormDraft();
-    clearProjectToEdit();
-    router.push("/project-management");
-  } catch (error) {
-    setSubmitError(
-      error instanceof Error ? error.message : "Could not create project.",
-    );
-  } finally {
-    setSaveDraftPending(false);
-  }
-};
-
-  
   const inputClass = `
     w-full min-w-0
     border border-gray-300
@@ -2982,12 +2536,6 @@ const handleCreateProject = async (saveAsDraft = false) => {
     dark:border-white/15
     dark:bg-transparent
   `;
-  const priorityButtonClass = (value: ProjectPriority) =>
-    `${buttonClass} ${
-      priority === value
-        ? "border-green-700 bg-green-50 dark:bg-green-900/20"
-        : ""
-    }`;
 
   const labelClass = "text-sm font-medium";
 
@@ -3001,23 +2549,21 @@ const handleCreateProject = async (saveAsDraft = false) => {
   `;
 
   return (
-  
-    <div className="w-full min-w-0 p-4 sm:p-6 pb-56 sm:pb-48 xl:pb-32">
-
-     
+    <div
+      className=" w-full min-w-0
+  p-4 sm:p-6
+  pb-56 sm:pb-48 xl:pb-32 "
+    >
       <div className="space-y-2">
         <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold">
-          {projectToEdit ? "Edit Project" : "Create New Project"}
+          Create New Project
         </h1>
 
         <p className="text-sm sm:text-base text-gray-500 dark:text-gray-400">
-          {projectToEdit
-            ? "Update the client engagement, budget allocations, team staffing, and timesheet governance."
-            : "Configure the client engagement, budget allocations, team staffing, and timesheet governance."}
+          Configure the client engagement, budget allocations, team staffing,
+          and timesheet governance.
         </p>
       </div>
-
-      
 
       <div
         className="
@@ -3027,15 +2573,8 @@ const handleCreateProject = async (saveAsDraft = false) => {
           gap-6 items-start
         "
       >
-
-     
-
         <div className="flex flex-col min-w-0 gap-6">
-
-         
-
           <section className={cardClass}>
-
             <Header
               title="Basic Information"
               subtitle="Define core identification and billing categorization"
@@ -3043,17 +2582,11 @@ const handleCreateProject = async (saveAsDraft = false) => {
               icon={IdCard}
             />
 
-            <div className="border-b border-gray-200 dark:border-white/15 my-5" />
+            {/* <div className="border-b border-gray-200 dark:border-white/15 my-5" /> */}
 
             <div className="flex flex-col gap-5">
-
-              
-
               <div className="flex flex-col gap-2">
-                <label
-                  htmlFor="projectName"
-                  className={labelClass}
-                >
+                <label htmlFor="projectName" className={labelClass}>
                   Project Name
                   <span className="text-red-600 ml-1">*</span>
                 </label>
@@ -3070,20 +2603,10 @@ const handleCreateProject = async (saveAsDraft = false) => {
                 />
               </div>
 
-             
-
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-
-             
-
                 <div className="flex flex-col min-w-0 gap-2">
-
                   <div className="flex flex-wrap items-center justify-between gap-1">
-
-                    <label
-                      htmlFor="projectCode"
-                      className={labelClass}
-                    >
+                    <label htmlFor="projectCode" className={labelClass}>
                       Project ID
                       <span className="text-red-600 ml-1">*</span>
                     </label>
@@ -3092,11 +2615,9 @@ const handleCreateProject = async (saveAsDraft = false) => {
                       <LockKeyhole size={12} />
                       Auto-generated
                     </span>
-
                   </div>
 
                   <div className="relative">
-
                     <input
                       id="projectCode"
                       type="text"
@@ -3123,15 +2644,10 @@ const handleCreateProject = async (saveAsDraft = false) => {
                         text-gray-500
                       "
                     />
-
                   </div>
-
                 </div>
 
-              
-
                 <div className="flex flex-col min-w-0 gap-2">
-
                   <span id="projectTypeLabel" className={labelClass}>
                     Project Type
                     <span className="text-red-600 ml-1">*</span>
@@ -3147,7 +2663,6 @@ const handleCreateProject = async (saveAsDraft = false) => {
                       rounded-md p-1 gap-1
                     "
                   >
-
                     <button
                       type="button"
                       aria-pressed={projectType === "billable"}
@@ -3167,7 +2682,6 @@ const handleCreateProject = async (saveAsDraft = false) => {
                       {projectType === "billable" && (
                         <Check size={15} className="shrink-0" />
                       )}
-
                       Client Billable
                     </button>
 
@@ -3190,25 +2704,15 @@ const handleCreateProject = async (saveAsDraft = false) => {
                       {projectType === "internal" && (
                         <Check size={15} className="shrink-0" />
                       )}
-
                       Internal Project
                     </button>
-
                   </div>
-
                 </div>
-
               </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-
-         
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-2">
-
-                  <label
-                    htmlFor="client"
-                    className={labelClass}
-                  >
+                  <label htmlFor="client" className={labelClass}>
                     Client / Account Entity
                     <span className="text-red-600 ml-1">*</span>
                   </label>
@@ -3224,21 +2728,22 @@ const handleCreateProject = async (saveAsDraft = false) => {
                     <option value="" disabled>
                       Select client
                     </option>
-                    {clientOptions.map((clientOption) => (
-                      <option key={clientOption} value={clientOption}>
-                        {clientOption}
-                      </option>
-                    ))}
+
+                    <option value="Apex Financial Group">
+                      Apex Financial Group
+                    </option>
+
+                    <option value="Infosys">Infosys</option>
+
+                    <option value="TCS">TCS</option>
                   </select>
-
                 </div>
-            
 
-              <div className="flex flex-col gap-2">
-                <label htmlFor="projectDomain" className={labelClass}>
-                  Practice / Domain
-                </label>
-                {/* <input
+                <div className="flex flex-col gap-2">
+                  <label htmlFor="projectDomain" className={labelClass}>
+                    Practice / Domain
+                  </label>
+                  {/* <input
                   id="projectDomain"
                   value={domain}
                   onChange={(event) => setDomain(event.target.value)}
@@ -3246,7 +2751,7 @@ const handleCreateProject = async (saveAsDraft = false) => {
                   className={inputClass}
                 /> */}
 
-                <select
+                  <select
                     id="projectDomain"
                     name="projectDomain"
                     value={domain}
@@ -3255,24 +2760,25 @@ const handleCreateProject = async (saveAsDraft = false) => {
                     className={inputClass}
                   >
                     <option value="" disabled>
-                      Select practice / domain
+                      Cloud&DevOps
                     </option>
-                    {domainOptions.map((domainOption) => (
-                      <option key={domainOption} value={domainOption}>
-                        {domainOption}
-                      </option>
-                    ))}
+
+                    <option value="Apex Financial Group">
+                      Digital Banking
+                    </option>
+
+                    <option value="Infosys">CleanEnergy Infra</option>
+
+                    <option value="TCS">HealthTech Core</option>
+                    <option value="TCS">Enterprise ERP</option>
+                    <option value="TCS">Sustainable Intelliegence</option>
+                    <option value="TCS">Internal Enablement</option>
                   </select>
+                </div>
               </div>
 
-             </div>
-
               <div className="flex flex-col gap-2">
-
-                <label
-                  htmlFor="description"
-                  className={labelClass}
-                >
+                <label htmlFor="description" className={labelClass}>
                   Scope of Work & Contractual Objectives
                 </label>
 
@@ -3285,16 +2791,11 @@ const handleCreateProject = async (saveAsDraft = false) => {
                   placeholder="Enter project description and objectives"
                   className={`${inputClass} resize-y`}
                 />
-
               </div>
-
             </div>
-
           </section>
 
-        
           <section className={cardClass}>
-
             <Header
               title="Timeline & Budget Constraints"
               subtitle="Establish milestone schedule and billable capacity"
@@ -3305,7 +2806,6 @@ const handleCreateProject = async (saveAsDraft = false) => {
             <div className="border-b border-gray-200 dark:border-white/15 my-5" />
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-
               <div className="flex flex-col gap-2">
                 <label htmlFor="startDate" className={labelClass}>
                   Project Start Date
@@ -3322,14 +2822,13 @@ const handleCreateProject = async (saveAsDraft = false) => {
 
               <div className="flex flex-col gap-2">
                 <label htmlFor="endDate" className={labelClass}>
-                  Target Completion Date
+                  Expected Completion Date
                 </label>
 
                 <input
                   id="endDate"
                   type="date"
                   value={dueDate}
-                  min={startDate || undefined}
                   onChange={(event) => setDueDate(event.target.value)}
                   required
                   className={inputClass}
@@ -3338,7 +2837,8 @@ const handleCreateProject = async (saveAsDraft = false) => {
 
               <div className="flex flex-col gap-2">
                 <label htmlFor="projectStatus" className={labelClass}>
-                  Initial Lifecycle State <span className="gap-1 text-red-700">*</span>
+                  Initial Lifecycle State{" "}
+                  <span className="gap-1 text-red-700">*</span>
                 </label>
 
                 <select
@@ -3370,44 +2870,43 @@ const handleCreateProject = async (saveAsDraft = false) => {
                 </select> */}
                 <div className="grid grid-cols-4 gap-2">
                   <button
-                    type="button"
-                    aria-pressed={priority === "Low"}
-                    className={priorityButtonClass("Low")}
+                    className={buttonClass}
                     onClick={() => setPriority("Low")}
                   >
                     Low
                   </button>
                   <button
-                    type="button"
-                    aria-pressed={priority === "Medium"}
-                    className={priorityButtonClass("Medium")}
+                    className={buttonClass}
                     onClick={() => setPriority("Medium")}
                   >
                     Medium
                   </button>
                   <button
-                    type="button"
-                    aria-pressed={priority === "High"}
-                    className={priorityButtonClass("High")}
+                    className={buttonClass}
                     onClick={() => setPriority("High")}
                   >
                     High
                   </button>
                   <button
-                    type="button"
-                    aria-pressed={priority === "Urgent"}
-                    className={priorityButtonClass("Urgent")}
+                    className={buttonClass}
                     onClick={() => setPriority("Urgent")}
                   >
                     Urgent
                   </button>
                 </div>
               </div>
-              <div className="flex w-full flex-col gap-2">
-                  <label htmlFor="commercialBillingModel" className={labelClass}>
+              <div className="md:col-span-2 flex flex-col md:flex-row gap-4 w-full min-w-0">
+                {/* Commercial Billing Model */}
+
+                <div className="flex flex-1 min-w-0 flex-col gap-2">
+                  <label
+                    htmlFor="commercialBillingModel"
+                    className={labelClass}
+                  >
                     Commercial Billing Model
                     <span className="ml-1 text-red-500">*</span>
                   </label>
+
                   <select
                     id="commercialBillingModel"
                     value={commercialBillingModel}
@@ -3416,25 +2915,27 @@ const handleCreateProject = async (saveAsDraft = false) => {
                         event.target.value as CommercialBillingModel,
                       )
                     }
-                    className={inputClass}
+                    className={`${inputClass} w-full min-w-0`}
                     required
                   >
-                    <option value="time">Time &amp; Material (Hourly Rate)</option>
+                    <option value="time">
+                      Time &amp; Material (Hourly Rate)
+                    </option>
+
                     <option value="fixed">Fixed Fee</option>
+
                     <option value="non">Non-Billable</option>
                   </select>
                 </div>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                
 
-                <div
-                  className={`flex flex-col gap-2 ${
-                    showDefaultRate ? "" : "md:col-span-2"
-                  }`}
-                >
+                {/* Budgeted Hours */}
+
+                <div className="flex flex-1 min-w-0 flex-col gap-2">
                   <label htmlFor="budgetHours" className={labelClass}>
-                    Budgeted Hours <span className="ml-1 text-red-500">*</span>
+                    Budgeted Hours
+                    <span className="ml-1 text-red-500">*</span>
                   </label>
+
                   <input
                     id="budgetHours"
                     type="number"
@@ -3447,16 +2948,19 @@ const handleCreateProject = async (saveAsDraft = false) => {
                           : Number(event.target.value),
                       )
                     }
-                    className={inputClass}
+                    className={`${inputClass} w-full min-w-0`}
                     required
                   />
                 </div>
 
-                {showDefaultRate && (
-                  <div className="flex flex-col gap-2">
+                {/* Default Rate */}
+
+                {projectType === "billable" && (
+                  <div className="flex flex-1 min-w-0 flex-col gap-2">
                     <label htmlFor="budgetRate" className={labelClass}>
                       Default Rate ($/hr)
                     </label>
+
                     <input
                       id="budgetRate"
                       type="number"
@@ -3469,7 +2973,7 @@ const handleCreateProject = async (saveAsDraft = false) => {
                             : Number(event.target.value),
                         )
                       }
-                      className={inputClass}
+                      className={`${inputClass} w-full min-w-0`}
                     />
                   </div>
                 )}
@@ -3485,37 +2989,26 @@ const handleCreateProject = async (saveAsDraft = false) => {
                   </div>
                 </div>
               </div> */}
-
             </div>
-
           </section>
 
+          <section className={cardClass}>
+            <Header
+              title="Team Staffing & Allocation"
+              subtitle="Assign project leadership and allocate weekly member capacity"
+              number="03"
+              icon={UserRoundPlus}
+            />
 
-          
-<section className={cardClass}>
+            <div className="flex flex-col gap-6 w-full min-w-0 mt-5">
+              <div className="flex flex-col gap-2 w-full min-w-0">
+                <label htmlFor="projectManager" className={labelClass}>
+                  Designated Project Lead / Approver
+                  <span className="text-red-500 ml-1">*</span>
+                </label>
 
-  <Header
-    title="Team Staffing & Allocation"
-    subtitle="Assign project leadership and allocate weekly member capacity"
-    number="03"
-    icon={UserRoundPlus}
-  />
-
-  <div className="flex flex-col gap-6 w-full min-w-0 mt-5">
-
-   
-
-    <div className="flex flex-col gap-2 w-full min-w-0">
-
-      <label
-        htmlFor="projectManager"
-        className={labelClass}
-      >
-        Designated Project Lead / Approver
-        <span className="text-red-500 ml-1">*</span>
-      </label>
-
-      <div className="
+                <div
+                  className="
         flex items-center gap-4
         w-full min-w-0
         p-4 rounded-xl
@@ -3523,214 +3016,179 @@ const handleCreateProject = async (saveAsDraft = false) => {
         bg-gray-50
         dark:bg-slate-800/40
         dark:border-white/15
-      ">
+      "
+                >
+                  {/* Manager Avatar */}
 
-        {/* Manager Avatar */}
-
-        <div className="
+                  <div
+                    className="
           flex items-center justify-center
           w-12 h-12 shrink-0
           rounded-full
           bg-primary text-white
           font-semibold
-        ">
-          {selectedManager
-            ? getInitials(selectedManager.name)
-            : "?"}
-        </div>
+        "
+                  >
+                    {selectedManager ? getInitials(selectedManager.name) : "?"}
+                  </div>
 
-        {/* Manager Details */}
+                  {/* Manager Details */}
 
-        <div className="flex flex-1 min-w-0 flex-col gap-2">
+                  <div className="flex flex-1 min-w-0 flex-col gap-2">
+                    <select
+                      id="projectManager"
+                      className={`${inputClass} w-full min-w-0`}
+                      value={managerId ?? 0}
+                      onChange={(e) => setManagerId(Number(e.target.value))}
+                      required
+                    >
+                      <option value={0}>Select Project Manager</option>
 
-          <select
-            id="projectManager"
-            className={`${inputClass} w-full min-w-0`}
-            value={managerId ?? 0}
-            onChange={(e) =>
-              setManagerId(Number(e.target.value))
-            }
-            required
-          >
-            <option value={0}>
-              {projectToEdit && managerId === 0
-                ? projectToEdit.lead
-                : "Select Project Manager"}
-            </option>
+                      {projectManagers.map((manager) => (
+                        <option key={manager.id} value={manager.id}>
+                          {manager.name} — {manager.designation}
+                        </option>
+                      ))}
+                    </select>
 
-            {projectManagersForForm.map((manager) => (
-              <option
-                key={manager.id}
-                value={manager.id}
-              >
-                {manager.name} — {manager.designation}
-              </option>
-            ))}
-
-          </select>
-
-          <p className="
+                    <p
+                      className="
             text-sm break-all
             text-gray-500
             dark:text-gray-400
-          ">
-            {selectedManager
-              ? `${selectedManager.email} · ${selectedManager.department}`
-              : "Please select a project lead"}
-          </p>
+          "
+                    >
+                      {selectedManager
+                        ? `${selectedManager.email} · ${selectedManager.department}`
+                        : "Please select a project lead"}
+                    </p>
+                  </div>
+                </div>
+              </div>
 
-        </div>
-
-      </div>
-
-    </div>
-
-
-  
-
-    <div className="flex flex-col gap-3 w-full min-w-0">
-
-      
-
-      <div className="
+              <div className="flex flex-col gap-3 w-full min-w-0">
+                <div
+                  className="
         flex flex-wrap
         items-center justify-between
         gap-2
-      ">
+      "
+                >
+                  <h3 className="text-sm font-semibold">
+                    Allocated Project Staff ({teamMembers.length})
+                  </h3>
 
-        <h3 className="text-sm font-semibold">
-          Allocated Project Staff ({teamMembers.length})
-        </h3>
-
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          Total Dedicated:{" "}
-
-          <span className="
+                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                    Total Dedicated:{" "}
+                    <span
+                      className="
             font-semibold
             text-gray-900
             dark:text-gray-200
-          ">
-            {totalHours} hrs/wk
-          </span>
+          "
+                    >
+                      {totalHours} hrs/wk
+                    </span>
+                  </p>
+                </div>
 
-        </p>
-
-      </div>
-
-
-    
-
-      <div className="
+                <div
+                  className="
         w-full min-w-0
         overflow-x-auto
         rounded-xl
         border border-gray-200
         dark:border-white/15
-      ">
-
-        <table className="
+      "
+                >
+                  <table
+                    className="
           w-full min-w-[650px]
           border-collapse
           text-left text-sm
-        ">
-
-          
-
-          <thead className="
+        "
+                  >
+                    <thead
+                      className="
             bg-gray-50
             dark:bg-slate-800/60
             text-gray-600
             dark:text-gray-400
-          ">
+          "
+                    >
+                      <tr className="border-b border-gray-200 dark:border-white/10">
+                        <th className="px-5 py-4 font-semibold">TEAM MEMBER</th>
 
-            <tr className="border-b border-gray-200 dark:border-white/10">
+                        <th className="px-5 py-4 font-semibold">
+                          ROLE DESIGNATION
+                        </th>
 
-              <th className="px-5 py-4 font-semibold">
-                TEAM MEMBER
-              </th>
+                        <th className="px-5 py-4 font-semibold">
+                          WEEKLY CAPACITY
+                        </th>
 
-              <th className="px-5 py-4 font-semibold">
-                ROLE DESIGNATION
-              </th>
+                        <th className="px-3 py-4">
+                          <span className="sr-only">Actions</span>
+                        </th>
+                      </tr>
+                    </thead>
 
-              <th className="px-5 py-4 font-semibold">
-                WEEKLY CAPACITY
-              </th>
-
-              <th className="px-3 py-4">
-                <span className="sr-only">Actions</span>
-              </th>
-
-            </tr>
-
-          </thead>
-
-
-          
-
-          <tbody className="
+                    <tbody
+                      className="
             divide-y divide-gray-200
             dark:divide-white/10
-          ">
-
-            {teamMembers.map((member) => (
-
-              <tr
-                key={member.id}
-                className="
+          "
+                    >
+                      {teamMembers.map((member) => (
+                        <tr
+                          key={member.id}
+                          className="
                   hover:bg-gray-50/50
                   dark:hover:bg-slate-800/30
                   transition-colors
                 "
-              >
-
-                <td className="px-5 py-4">
-
-                  <div className="flex items-center gap-3">
-
-                    <div className="
+                        >
+                          <td className="px-5 py-4">
+                            <div className="flex items-center gap-3">
+                              <div
+                                className="
                       flex items-center justify-center
                       w-9 h-9 shrink-0
                       rounded-full
                       bg-primary text-white
                       text-xs font-semibold
-                    ">
-                      {getInitials(member.name)}
-                    </div>
+                    "
+                              >
+                                {getInitials(member.name)}
+                              </div>
 
-                    <div className="flex flex-col gap-1">
+                              <div className="flex flex-col gap-1">
+                                <p className="font-semibold text-sm">
+                                  {member.name}
+                                </p>
 
-                      <p className="font-semibold text-sm">
-                        {member.name}
-                      </p>
-
-                      <p className="
+                                <p
+                                  className="
                         text-xs
                         text-gray-500
                         dark:text-gray-400
-                      ">
-                        {member.designation}
-                      </p>
+                      "
+                                >
+                                  {member.designation}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
 
-                    </div>
-
-                  </div>
-
-                </td>
-
-
-                
-
-                <td className="px-5 py-4">
-
-                  <input
-                    type="text"
-                    aria-label={`${member.name} project role`}
-                    value={member.role}
-                    onChange={(e) =>
-                      updateRole(member.id, e.target.value)
-                    }
-                    className="
+                          <td className="px-5 py-4">
+                            <input
+                              type="text"
+                              aria-label={`${member.name} project role`}
+                              value={member.role}
+                              onChange={(e) =>
+                                updateRole(member.id, e.target.value)
+                              }
+                              className="
                       w-full max-w-[220px]
                       px-3 py-2
                       rounded-lg
@@ -3743,27 +3201,21 @@ const handleCreateProject = async (saveAsDraft = false) => {
                       outline-none
                       focus:border-primary
                     "
-                  />
+                            />
+                          </td>
 
-                </td>
-
-
-                
-
-                <td className="px-5 py-4">
-
-                  <div className="flex items-center gap-2">
-
-                    <input
-                      type="number"
-                      min={0}
-                      max={168}
-                      aria-label={`${member.name} weekly hours`}
-                      value={member.hours}
-                      onChange={(e) =>
-                        updateHours(member.id, e.target.value)
-                      }
-                      className="
+                          <td className="px-5 py-4">
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="number"
+                                min={0}
+                                max={168}
+                                aria-label={`${member.name} weekly hours`}
+                                value={member.hours}
+                                onChange={(e) =>
+                                  updateHours(member.id, e.target.value)
+                                }
+                                className="
                         w-20
                         px-2 py-2
                         text-center
@@ -3778,30 +3230,26 @@ const handleCreateProject = async (saveAsDraft = false) => {
                         [&::-webkit-inner-spin-button]:appearance-none
                         [&::-webkit-outer-spin-button]:appearance-none
                       "
-                    />
+                              />
 
-                    <span className="
+                              <span
+                                className="
                       text-sm whitespace-nowrap
                       text-gray-500
                       dark:text-gray-400
-                    ">
-                      hrs/wk
-                    </span>
+                    "
+                              >
+                                hrs/wk
+                              </span>
+                            </div>
+                          </td>
 
-                  </div>
-
-                </td>
-
-
-               
-
-                <td className="px-3 py-4">
-
-                  <button
-                    type="button"
-                    aria-label={`Remove ${member.name}`}
-                    onClick={() => removeMember(member.id)}
-                    className="
+                          <td className="px-3 py-4">
+                            <button
+                              type="button"
+                              aria-label={`Remove ${member.name}`}
+                              onClick={() => removeMember(member.id)}
+                              className="
                       flex items-center justify-center
                       p-2 rounded-md
                       text-gray-500
@@ -3810,87 +3258,61 @@ const handleCreateProject = async (saveAsDraft = false) => {
                       transition-colors
                       cursor-pointer
                     "
-                  >
-                    <X size={18} />
-                  </button>
+                            >
+                              <X size={18} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
 
-                </td>
-
-              </tr>
-
-            ))}
-
-
-           
-
-            {teamMembers.length === 0 && (
-
-              <tr>
-
-                <td
-                  colSpan={4}
-                  className="
+                      {teamMembers.length === 0 && (
+                        <tr>
+                          <td
+                            colSpan={4}
+                            className="
                     py-8 text-center
                     text-gray-500
                   "
-                >
-                  No team members assigned.
-                </td>
+                          >
+                            No team members assigned.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
 
-              </tr>
-
-            )}
-
-          </tbody>
-
-        </table>
-
-      </div>
-
-
-
-      {showAddMember ? (
-
-        <div className="
+                {showAddMember ? (
+                  <div
+                    className="
           flex flex-col sm:flex-row
           items-stretch sm:items-center
           gap-3 p-3
           border border-gray-200
           dark:border-white/15
           rounded-xl
-        ">
+        "
+                  >
+                    <select
+                      aria-label="Select additional team member"
+                      className={`${inputClass} flex-1 min-w-0`}
+                      value={newMemberId}
+                      onChange={(e) => setNewMemberId(e.target.value)}
+                    >
+                      <option value="">Select Team Member</option>
 
-          <select
-            aria-label="Select additional team member"
-            className={`${inputClass} flex-1 min-w-0`}
-            value={newMemberId}
-            onChange={(e) =>
-              setNewMemberId(e.target.value)
-            }
-          >
+                      {availableEmployees.map((employee) => (
+                        <option key={employee.id} value={employee.id}>
+                          {employee.name} — {employee.designation}
+                        </option>
+                      ))}
+                    </select>
 
-            <option value="">
-              Select Team Member
-            </option>
-
-            {availableEmployees.map((employee) => (
-
-              <option
-                key={employee.id}
-                value={employee.id}
-              >
-                {employee.name} — {employee.designation}
-              </option>
-
-            ))}
-
-          </select>
-
-          <button
-            type="button"
-            onClick={addMember}
-            disabled={!newMemberId}
-            className="
+                    <button
+                      type="button"
+                      onClick={addMember}
+                      disabled={!newMemberId}
+                      className="
               px-5 py-2.5
               rounded-lg
               bg-primary text-white
@@ -3898,36 +3320,33 @@ const handleCreateProject = async (saveAsDraft = false) => {
               disabled:opacity-50
               disabled:cursor-not-allowed
             "
-          >
-            Add
-          </button>
+                    >
+                      Add
+                    </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setShowAddMember(false);
-              setNewMemberId("");
-            }}
-            className="
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAddMember(false);
+                        setNewMemberId("");
+                      }}
+                      className="
               px-4 py-2.5
               rounded-lg
               border border-gray-200
               dark:border-white/15
               cursor-pointer
             "
-          >
-            Cancel
-          </button>
-
-        </div>
-
-      ) : (
-
-        <button
-          type="button"
-          disabled={availableEmployees.length === 0}
-          onClick={() => setShowAddMember(true)}
-          className="
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={availableEmployees.length === 0}
+                    onClick={() => setShowAddMember(true)}
+                    className="
             flex items-center justify-center
             gap-2 w-full
             px-4 py-3
@@ -3942,115 +3361,96 @@ const handleCreateProject = async (saveAsDraft = false) => {
             disabled:opacity-50
             disabled:cursor-not-allowed
           "
-        >
+                  >
+                    <UserRoundPlus size={19} />
+                    Assign Additional Team Member
+                  </button>
+                )}
+              </div>
+            </div>
+          </section>
 
-          <UserRoundPlus size={19} />
+          <section className={cardClass}>
+            <Header
+              title="Initial Milestones & Work Packages"
+              subtitle="Break down initial deliverables for immediate timesheet logging"
+              number="04"
+              icon={ClipboardList}
+            />
 
-          Assign Additional Team Member
-
-        </button>
-
-      )}
-
-    </div>
-
-  </div>
-
-</section>
-
-
-<section className={cardClass}>
-
-  <Header
-    title="Initial Milestones & Work Packages"
-    subtitle="Break down initial deliverables for immediate timesheet logging"
-    number="04"
-    icon={ClipboardList}
-  />
-
-  <div className="flex flex-col gap-4 w-full min-w-0 mt-5">
-
-   
-
-    <div className="
+            <div className="flex flex-col gap-4 w-full min-w-0 mt-5">
+              <div
+                className="
       w-full min-w-0
       overflow-x-auto
       rounded-xl
       border border-gray-200
       dark:border-white/15
-    ">
-
-      <table className="
+    "
+              >
+                <table
+                  className="
         w-full min-w-[700px]
         border-collapse
         text-left text-sm
-      ">
-
-        {/* Table Header */}
-
-        <thead className="
+      "
+                >
+                  <thead
+                    className="
           bg-primary/5
           dark:bg-slate-800/60
           text-gray-600
           dark:text-gray-400
-        ">
-
-          <tr className="
+        "
+                  >
+                    <tr
+                      className="
             border-b border-gray-200
             dark:border-white/10
-          ">
+          "
+                    >
+                      <th className="w-[65%] px-5 py-4 font-semibold">
+                        TASK CODE & TITLE
+                      </th>
 
-            <th className="w-[65%] px-5 py-4 font-semibold">
-              TASK CODE & TITLE
-            </th>
+                      <th className="px-5 py-4 font-semibold whitespace-nowrap">
+                        EST. HOURS
+                      </th>
 
-            <th className="px-5 py-4 font-semibold whitespace-nowrap">
-              EST. HOURS
-            </th>
+                      <th className="px-5 py-4 font-semibold text-center">
+                        BILLABLE
+                      </th>
 
-            <th className="px-5 py-4 font-semibold text-center">
-              BILLABLE
-            </th>
+                      <th className="px-3 py-4">
+                        <span className="sr-only">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
 
-            <th className="px-3 py-4">
-              <span className="sr-only">Actions</span>
-            </th>
-
-          </tr>
-
-        </thead>
-
-
-        {/* Table Body */}
-
-        <tbody className="
+                  <tbody
+                    className="
           divide-y divide-gray-200
           dark:divide-white/10
-        ">
-
-          {workPackages.map((task) => (
-
-            <tr
-              key={task.id}
-              className="
+        "
+                  >
+                    {workPackages.map((task) => (
+                      <tr
+                        key={task.id}
+                        className="
                 hover:bg-gray-50/50
                 dark:hover:bg-slate-800/30
                 transition-colors
               "
-            >
-
-              {/* Task Code & Title */}
-
-              <td className="px-5 py-3">
-
-                <div className="
+                      >
+                        <td className="px-5 py-3">
+                          <div
+                            className="
                   flex items-center gap-3
                   w-full min-w-0
-                ">
-
-                 
-
-                  <div className="
+                "
+                          >
+                            <div
+                              className="
                     flex items-center justify-center
                     w-fit px-3 py-2
                     shrink-0
@@ -4059,25 +3459,20 @@ const handleCreateProject = async (saveAsDraft = false) => {
                     text-black
                     text-xs font-semibold
                     whitespace-nowrap
-                  ">
-                    {task.taskCode}
-                  </div>
+                  "
+                            >
+                              {task.taskCode}
+                            </div>
 
-
-                  
-
-                  <input
-                    type="text"
-                    aria-label={`${task.taskCode} title`}
-                    placeholder="Enter work package title..."
-                    value={task.name}
-                    onChange={(e) =>
-                      updateTaskName(
-                        task.id,
-                        e.target.value
-                      )
-                    }
-                    className="
+                            <input
+                              type="text"
+                              aria-label={`${task.taskCode} title`}
+                              placeholder="Enter work package title..."
+                              value={task.name}
+                              onChange={(e) =>
+                                updateTaskName(task.id, e.target.value)
+                              }
+                              className="
                       flex-1 w-full min-w-0
                       px-3 py-2.5
                       rounded-lg
@@ -4089,31 +3484,21 @@ const handleCreateProject = async (saveAsDraft = false) => {
                       focus:border-primary
                       placeholder:text-gray-400
                     "
-                  />
+                            />
+                          </div>
+                        </td>
 
-                </div>
-
-              </td>
-
-
-              
-
-              <td className="px-5 py-3">
-
-                <div className="flex items-center gap-2">
-
-                  <input
-                    type="number"
-                    min={0}
-                    aria-label={`${task.taskCode} estimated hours`}
-                    value={task.hours}
-                    onChange={(e) =>
-                      updateTaskHours(
-                        task.id,
-                        e.target.value
-                      )
-                    }
-                    className="
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="number"
+                              min={0}
+                              aria-label={`${task.taskCode} estimated hours`}
+                              value={task.hours}
+                              onChange={(e) =>
+                                updateTaskHours(task.id, e.target.value)
+                              }
+                              className="
                       w-20
                       px-2 py-2.5
                       rounded-lg
@@ -4128,37 +3513,30 @@ const handleCreateProject = async (saveAsDraft = false) => {
                       [&::-webkit-inner-spin-button]:appearance-none
                       [&::-webkit-outer-spin-button]:appearance-none
                     "
-                  />
+                            />
 
-                  <span className="
+                            <span
+                              className="
                     text-sm
                     text-gray-500
                     dark:text-gray-400
                     whitespace-nowrap
-                  ">
-                    hrs
-                  </span>
+                  "
+                            >
+                              hrs
+                            </span>
+                          </div>
+                        </td>
 
-                </div>
-
-              </td>
-
-
-              
-
-              <td className="px-5 py-3">
-
-                <div className="flex items-center justify-center">
-
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-label={`${task.taskCode} billable`}
-                    aria-checked={task.billable}
-                    onClick={() =>
-                      toggleBillable(task.id)
-                    }
-                    className={`
+                        <td className="px-5 py-3">
+                          <div className="flex items-center justify-center">
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-label={`${task.taskCode} billable`}
+                              aria-checked={task.billable}
+                              onClick={() => toggleBillable(task.id)}
+                              className={`
                       relative
                       w-11 h-6 shrink-0
                       rounded-full
@@ -4173,40 +3551,28 @@ const handleCreateProject = async (saveAsDraft = false) => {
                           : "bg-gray-300 dark:bg-slate-600"
                       }
                     `}
-                  >
-
-                    <span
-                      className={`
+                            >
+                              <span
+                                className={`
                         absolute top-1 left-1
                         w-4 h-4
                         rounded-full
                         bg-white
                         shadow-sm
                         transition-transform duration-300
-                        ${
-                          task.billable
-                            ? "translate-x-5"
-                            : "translate-x-0"
-                        }
+                        ${task.billable ? "translate-x-5" : "translate-x-0"}
                       `}
-                    />
+                              />
+                            </button>
+                          </div>
+                        </td>
 
-                  </button>
-
-                </div>
-
-              </td>
-
-
-             
-
-              <td className="px-3 py-3">
-
-                <button
-                  type="button"
-                  aria-label={`Delete ${task.taskCode}`}
-                  onClick={() => removeTask(task.id)}
-                  className="
+                        <td className="px-3 py-3">
+                          <button
+                            type="button"
+                            aria-label={`Delete ${task.taskCode}`}
+                            onClick={() => removeTask(task.id)}
+                            className="
                     flex items-center justify-center
                     p-2 rounded-md
                     text-gray-500
@@ -4215,135 +3581,113 @@ const handleCreateProject = async (saveAsDraft = false) => {
                     transition-colors
                     cursor-pointer
                   "
-                >
-                  <Trash2 size={17} />
-                </button>
+                          >
+                            <Trash2 size={17} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
 
-              </td>
-
-            </tr>
-
-          ))}
-
-
-         
-
-          {workPackages.length === 0 && (
-
-            <tr>
-
-              <td
-                colSpan={4}
-                className="
+                    {workPackages.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={4}
+                          className="
                   py-8 text-center
                   text-gray-500
                   dark:text-gray-400
                 "
-              >
-                No work package tasks added.
-              </td>
+                        >
+                          No work package tasks added.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
 
-            </tr>
-
-          )}
-
-        </tbody>
-
-
-       
-
-        <tfoot className="
+                  <tfoot
+                    className="
           bg-primary/5
           dark:bg-slate-800/60
           border-t border-gray-200
           dark:border-white/10
-        ">
-
-          <tr>
-
-            <td colSpan={4} className="px-5 py-4">
-
-              <div className="
+        "
+                  >
+                    <tr>
+                      <td colSpan={4} className="px-5 py-4">
+                        <div
+                          className="
                 flex flex-wrap
                 items-center justify-between
                 gap-3
                 text-sm
-              ">
-
-               
-
-                <div className="
+              "
+                        >
+                          <div
+                            className="
                   flex flex-wrap
                   items-center gap-2
-                ">
+                "
+                          >
+                            <span className="font-semibold">
+                              Initial Deliverables Subtotal:
+                            </span>
 
-                  <span className="font-semibold">
-                    Initial Deliverables Subtotal:
-                  </span>
-
-                  <span className="
+                            <span
+                              className="
                     text-secondary
                     font-semibold
-                  ">
-                    {allocatedHours} hrs allocated
-                  </span>
+                  "
+                            >
+                              {allocatedHours} hrs allocated
+                            </span>
 
-                  <span className="
+                            <span
+                              className="
                     text-gray-500
                     dark:text-gray-400
-                  ">
-                    of {budgetHours || 0} hrs budget
-                    ({allocatedPercentage}%)
-                  </span>
+                  "
+                            >
+                              of {budgetHours || 0} hrs budget (
+                              {allocatedPercentage}%)
+                            </span>
+                          </div>
 
-                </div>
-
-
-             
-
-                <div className="flex items-center gap-2">
-
-                  <span className="
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="
                     text-gray-500
                     dark:text-gray-400
-                  ">
-                    {remainingHours < 0
-                      ? "Over Budget:"
-                      : "Remaining Unassigned:"}
-                  </span>
+                  "
+                            >
+                              {remainingHours < 0
+                                ? "Over Budget:"
+                                : "Remaining Unassigned:"}
+                            </span>
 
-                  <span className={`
+                            <span
+                              className={`
                     font-semibold
                     ${
                       remainingHours < 0
                         ? "text-red-500"
                         : "text-green-900 dark:text-gray-200"
                     }
-                  `}>
-                    {Math.abs(remainingHours)} hrs
-                  </span>
-
-                </div>
-
+                  `}
+                            >
+                              {Math.abs(remainingHours)} hrs
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
               </div>
 
-            </td>
-
-          </tr>
-
-        </tfoot>
-
-      </table>
-
-    </div>
-
-
-    
-
-    <button
-      type="button"
-      onClick={addWorkPackage}
-      className="
+              <button
+                type="button"
+                onClick={addWorkPackage}
+                className="
         flex items-center gap-2
         self-start
         text-secondary
@@ -4352,30 +3696,24 @@ const handleCreateProject = async (saveAsDraft = false) => {
         transition-opacity
         cursor-pointer
       "
-    >
-
-      <Plus size={19} />
-
-      Add Work Package Task
-
-    </button>
-
-  </div>
-
-</section>
-
-
+              >
+                <Plus size={19} />
+                Add Work Package Task
+              </button>
+            </div>
+          </section>
         </div>
 
-        <div className="
-  flex flex-col gap-4
+        <div
+          className="
+  flex flex-col gap-1
   w-full min-w-0
   h-fit
   xl:sticky xl:top-4
-">
-
-        <aside
-          className="
+"
+        >
+          <aside
+            className="
             min-w-0
             bg-green-50
             dark:bg-slate-900
@@ -4386,101 +3724,88 @@ const handleCreateProject = async (saveAsDraft = false) => {
             h-fit
             
           "
-        >
-
-         
-
-          <div className="flex items-center justify-between gap-2">
-
-            <div className="flex items-center gap-2">
-              {/* <span className="w-3 h-3 rounded-full animate-ping size-3 border border-primary bg-green-600 shrink-0 " /> */}
-<span className="relative flex size-3 shrink-0">
-
-  <span className="
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                {/* <span className="w-3 h-3 rounded-full animate-ping size-3 border border-primary bg-green-600 shrink-0 " /> */}
+                <span className="relative flex size-3 shrink-0">
+                  <span
+                    className="
     absolute inline-flex
     size-full rounded-full
     bg-green-500 opacity-75
     motion-safe:animate-ping
-  "/>
+  "
+                  />
 
-  <span className="
+                  <span
+                    className="
     relative inline-flex
     size-3 rounded-full
     bg-green-600
-  "/>
+  "
+                  />
+                </span>
+                <h2 className="text-base font-semibold">
+                  Configuration Forecast
+                </h2>
+              </div>
 
-</span>
-              <h2 className="text-base font-semibold">
-                Configuration Forecast
-              </h2>
+              <span className="bg-green-200  text-green-800 px-3 py-1 rounded-full text-xs">
+                Live
+              </span>
             </div>
 
-            <span className="bg-green-200  text-green-800 px-3 py-1 rounded-full text-xs">
-              Live
-            </span>
+            <div className="border-t border-secondary/20 dark:border-white/15 my-5" />
 
-          </div>
-
-          <div className="border-t border-secondary/20 dark:border-white/15 my-5" />
-
-          <div className="mt-4 divide-y divide-green-200 dark:divide-white/10">
-
-            {[
-              {
-                label: "System Reference",
-                value: "PRJ-2026-08",
-              },
-              {
-                label: "Target Duration",
-                value: "28 Weeks",
-              },
-              {
-                label: "Total Budget Cap",
-                value: "800 hrs",
-              },
-              {
-                label: "Team Staffing",
-                value: "4 Members",
-              },
-              {
-                label: "Projected Run Rate",
-                value: "11.4 Weeks",
-              },
-              {
-                label: "Billing Paradigm",
-                value:
-                  projectType === "billable"
-                    ? "Time & Materials"
-                    : "Non-Billable",
-              },
-            ].map((item) => (
-
-              <div
-                key={item.label}
-                className="
+            <div className="mt-4 divide-y divide-green-200 dark:divide-white/10">
+              {[
+                {
+                  label: "System Reference",
+                  value: "PRJ-2026-08",
+                },
+                {
+                  label: "Target Duration",
+                  value: "28 Weeks",
+                },
+                {
+                  label: "Total Budget Cap",
+                  value: "800 hrs",
+                },
+                {
+                  label: "Team Staffing",
+                  value: "4 Members",
+                },
+                {
+                  label: "Projected Run Rate",
+                  value: "11.4 Weeks",
+                },
+                {
+                  label: "Billing Paradigm",
+                  value:
+                    projectType === "billable"
+                      ? "Time & Materials"
+                      : "Non-Billable",
+                },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="
                   flex items-center justify-between
                   gap-3 py-4 text-sm
                 "
-              >
+                >
+                  <span className="text-gray-500 dark:text-gray-400">
+                    {item.label}
+                  </span>
 
-                <span className="text-gray-500 dark:text-gray-400">
-                  {item.label}
-                </span>
+                  <span className="font-semibold text-right">{item.value}</span>
+                </div>
+              ))}
+            </div>
 
-                <span className="font-semibold text-right">
-                  {item.value}
-                </span>
-
-              </div>
-
-            ))}
-
-          </div>
-
-          
-
-          <div
-            className="
+            <div
+              className="
               flex items-start gap-3
               bg-amber-50
               dark:bg-amber-900/20
@@ -4490,55 +3815,44 @@ const handleCreateProject = async (saveAsDraft = false) => {
               text-sm text-amber-700
               dark:text-amber-400
             "
-          >
+            >
+              <AlertTriangle size={20} className="shrink-0" />
 
-            <AlertTriangle size={20} className="shrink-0" />
+              <p className="leading-relaxed">
+                <strong>Run Rate Alert:</strong> Projected run rate is shorter
+                than the target duration. Budget exhaustion risk under current
+                allocations.
+              </p>
+            </div>
 
-            <p className="leading-relaxed">
-              <strong>Run Rate Alert:</strong> Projected run
-              rate is shorter than the target duration.
-              Budget exhaustion risk under current allocations.
-            </p>
-
-          </div>
-
-          
-
-          <div
-            className="
+            <div
+              className="
               bg-white dark:bg-slate-800
               border border-gray-200 dark:border-white/10
               rounded-lg p-4 mt-5 space-y-3
             "
-          >
+            >
+              <div className="flex justify-between gap-2 text-xs sm:text-sm">
+                <span>Weekly Capacity Load</span>
 
-            <div className="flex justify-between gap-2 text-xs sm:text-sm">
-              <span>Weekly Capacity Load</span>
+                <span className="text-green-700 dark:text-green-400 font-semibold">
+                  70 hrs / week
+                </span>
+              </div>
 
-              <span className="text-green-700 dark:text-green-400 font-semibold">
-                70 hrs / week
-              </span>
+              <div className="w-full h-2 rounded-full bg-green-100 dark:bg-slate-700">
+                <div className="w-[65%] h-full bg-green-700 rounded-full" />
+              </div>
+
+              <div className="flex justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
+                <span>Optimal staffing range</span>
+                <span>65% Allocated</span>
+              </div>
             </div>
+          </aside>
 
-            <div className="w-full h-2 rounded-full bg-green-100 dark:bg-slate-700">
-
-              <div className="w-[65%] h-full bg-green-700 rounded-full" />
-
-            </div>
-
-            <div className="flex justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
-              <span>Optimal staffing range</span>
-              <span>65% Allocated</span>
-            </div>
-
-          </div>
-
-        </aside>
-
-
-
-        <aside
-          className="
+          <aside
+            className="
             min-w-0
             bg-white
             dark:bg-slate-900
@@ -4549,45 +3863,41 @@ const handleCreateProject = async (saveAsDraft = false) => {
             h-fit
             
           "
-        >
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-col items-start ">
+                <h2 className="text-start font-semibold">
+                  Timesheet Governance
+                </h2>
+                <p className="text-sm">
+                  Compliance controls enforced at submission
+                </p>
+              </div>
 
-         
-
-          <div className="flex items-center justify-between gap-2">
-
-            <div className="flex flex-col items-start ">
-              
-
-              <h2 className="text-start font-semibold">
-                Timesheet Governance
-              </h2>
-              <p className="text-sm">Compliance controls enforced at submission</p>
+              <span className=" text-green-800 px-3 py-1 rounded-full text-xs">
+                <ShieldCheck size={16} />
+              </span>
             </div>
 
-            <span className=" text-green-800 px-3 py-1 rounded-full text-xs">
-              <ShieldCheck size={16}/>
-            </span>
+            <div className="border-t border-secondary/20 dark:border-white/15 my-5" />
 
-          </div>
-
-          <div className="border-t border-secondary/20 dark:border-white/15 my-5" />
-
-          <div className="mt-4 space-y-6">
-
-       <div className="flex justify-between">
-        <div className="flex flex-col">
-         <h1 className="text-[15px] font-semibold">Enforce task-level linkage</h1>
-         <p className="text-[11px] ">All logged hours must bind to an approved work package</p>
-        </div>
-             <button
-                    type="button"
-                    role="switch"
-                    aria-label="Enforce task-level linkage"
-                    aria-checked={enforceTask}
-                    onClick={() =>
-                      toggleEnforce()
-                    }
-                    className={`
+            <div className="mt-4 space-y-6">
+              <div className="flex justify-between">
+                <div className="flex flex-col">
+                  <h1 className="text-[15px] font-semibold">
+                    Enforce task-level linkage
+                  </h1>
+                  <p className="text-[11px] ">
+                    All logged hours must bind to an approved work package
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="Enforce task-level linkage"
+                  aria-checked={enforceTask}
+                  onClick={() => toggleEnforce()}
+                  className={`
                       relative
                       w-11 h-6 shrink-0
                       rounded-full
@@ -4602,38 +3912,36 @@ const handleCreateProject = async (saveAsDraft = false) => {
                           : "bg-gray-300 dark:bg-slate-600"
                       }
                     `}
-                  >
-
-                    <span
-                      className={`
+                >
+                  <span
+                    className={`
                         absolute top-1 left-1
                         w-4 h-4
                         rounded-full
                         bg-white
                         shadow-sm
                         transition-transform duration-300
-                        ${
-                          enforceTask
-                            ? "translate-x-5"
-                            : "translate-x-0"
-                        }
+                        ${enforceTask ? "translate-x-5" : "translate-x-0"}
                       `}
-                    /></button>
-       </div>
-       <div className="flex justify-between">
-        <div className="flex flex-col">
-         <h1 className="text-[15px] font-semibold">Require PM approval queue</h1>
-         <p className="text-[11px] ">Submissions route to Maya Patel before payroll sync</p>
-        </div>
-             <button
-                    type="button"
-                    role="switch"
-                    aria-label="Require project manager approval"
-                    aria-checked={requirePM}
-                    onClick={() =>
-                      togglerequirePM()
-                    }
-                    className={`
+                  />
+                </button>
+              </div>
+              <div className="flex justify-between">
+                <div className="flex flex-col">
+                  <h1 className="text-[15px] font-semibold">
+                    Require PM approval queue
+                  </h1>
+                  <p className="text-[11px] ">
+                    Submissions route to Maya Patel before payroll sync
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="Require project manager approval"
+                  aria-checked={requirePM}
+                  onClick={() => togglerequirePM()}
+                  className={`
                       relative
                       w-11 h-6 shrink-0
                       rounded-full
@@ -4648,38 +3956,36 @@ const handleCreateProject = async (saveAsDraft = false) => {
                           : "bg-gray-300 dark:bg-slate-600"
                       }
                     `}
-                  >
-
-                    <span
-                      className={`
+                >
+                  <span
+                    className={`
                         absolute top-1 left-1
                         w-4 h-4
                         rounded-full
                         bg-white
                         shadow-sm
                         transition-transform duration-300
-                        ${
-                          requirePM
-                            ? "translate-x-5"
-                            : "translate-x-0"
-                        }
+                        ${requirePM ? "translate-x-5" : "translate-x-0"}
                       `}
-                    /></button>
-       </div>
-       <div className="flex justify-between">
-        <div className="flex flex-col">
-         <h1 className="text-[15px] font-semibold">Proactive threshold alerts</h1>
-         <p className="text-[11px] ">Notify lead when cumulative hours hit 80% (640 hrs)</p>
-        </div>
-             <button
-                    type="button"
-                    role="switch"
-                    aria-label="Proactive threshold alerts"
-                    aria-checked={proactive}
-                    onClick={() =>
-                      toggleProactive()
-                    }
-                    className={`
+                  />
+                </button>
+              </div>
+              <div className="flex justify-between">
+                <div className="flex flex-col">
+                  <h1 className="text-[15px] font-semibold">
+                    Proactive threshold alerts
+                  </h1>
+                  <p className="text-[11px] ">
+                    Notify lead when cumulative hours hit 80% (640 hrs)
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="Proactive threshold alerts"
+                  aria-checked={proactive}
+                  onClick={() => toggleProactive()}
+                  className={`
                       relative
                       w-11 h-6 shrink-0
                       rounded-full
@@ -4694,38 +4000,36 @@ const handleCreateProject = async (saveAsDraft = false) => {
                           : "bg-gray-300 dark:bg-slate-600"
                       }
                     `}
-                  >
-
-                    <span
-                      className={`
+                >
+                  <span
+                    className={`
                         absolute top-1 left-1
                         w-4 h-4
                         rounded-full
                         bg-white
                         shadow-sm
                         transition-transform duration-300
-                        ${
-                          proactive
-                            ? "translate-x-5"
-                            : "translate-x-0"
-                        }
+                        ${proactive ? "translate-x-5" : "translate-x-0"}
                       `}
-                    /></button>
-       </div>
-       <div className="flex justify-between">
-        <div className="flex flex-col">
-         <h1 className="text-[15px] font-semibold">Allow weekend time logging</h1>
-         <p className="text-[11px] ">Permit assigned team members to log hours on Sat and Sun</p>
-        </div>
-             <button
-                    type="button"
-                    role="switch"
-                    aria-label="Allow weekend time logging"
-                    aria-checked={allowWeekend}
-                    onClick={() =>
-                      toggleAllowWeekend()
-                    }
-                    className={`
+                  />
+                </button>
+              </div>
+              <div className="flex justify-between">
+                <div className="flex flex-col">
+                  <h1 className="text-[15px] font-semibold">
+                    Allow weekend time logging
+                  </h1>
+                  <p className="text-[11px] ">
+                    Permit assigned team members to log hours on Sat and Sun
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="Allow weekend time logging"
+                  aria-checked={allowWeekend}
+                  onClick={() => toggleAllowWeekend()}
+                  className={`
                       relative
                       w-11 h-6 shrink-0
                       rounded-full
@@ -4740,31 +4044,24 @@ const handleCreateProject = async (saveAsDraft = false) => {
                           : "bg-gray-300 dark:bg-slate-600"
                       }
                     `}
-                  >
-
-                    <span
-                      className={`
+                >
+                  <span
+                    className={`
                         absolute top-1 left-1
                         w-4 h-4
                         rounded-full
                         bg-white
                         shadow-sm
                         transition-transform duration-300
-                        ${
-                          allowWeekend
-                            ? "translate-x-5"
-                            : "translate-x-0"
-                        }
+                        ${allowWeekend ? "translate-x-5" : "translate-x-0"}
                       `}
-                    /></button>
-       </div>
+                  />
+                </button>
+              </div>
+            </div>
 
-          </div>
-
-          
-
-          <div
-            className="
+            <div
+              className="
               flex justify-center items-center gap-3
               bg-green-50
               dark:bg-amber-900/20
@@ -4773,84 +4070,72 @@ const handleCreateProject = async (saveAsDraft = false) => {
               text-sm text-black
               dark:text-amber-400
             "
-          >
+            >
+              <Shield size={20} className="shrink-0 text-green-700" />
 
-            <Shield size={20} className="shrink-0 text-green-700" />
+              <p className="leading-normal ">
+                <strong>Policy Compliant:</strong>
+                <span className="text-gray-700">
+                  Standard Enterprise Governance(V4.2) automatically applied.
+                </span>
+              </p>
+            </div>
 
-            <p className="leading-normal ">
-              <strong>Policy Compliant:</strong><span className="text-gray-700">Standard Enterprise Governance(V4.2) automatically applied.</span>
-            </p>
+            {defaultsError && (
+              <p className="mt-4 text-sm text-red-600" role="alert">
+                {defaultsError}
+              </p>
+            )}
 
-          </div>
-
-          {defaultsError && (
-            <p className="mt-4 text-sm text-red-600" role="alert">
-              {defaultsError}
-            </p>
-          )}
-
-          {submitError && (
-            <p className="mt-4 text-sm text-red-600" role="alert">
-              {submitError}
-            </p>
-          )}
-
-          
-
-          
-
-         
-
-        </aside>
-</div>
+            {submitError && (
+              <p className="mt-4 text-sm text-red-600" role="alert">
+                {submitError}
+              </p>
+            )}
+          </aside>
+        </div>
       </div>
-<footer
-  className="
-     fixed
+      <footer
+        className="
+    fixed
     bottom-0
-    left-0 lg:left-[var(--dashboard-sidebar-width)]
+    left-0 lg:left-[280px]
     right-0
-    transition-[left]
-    duration-500
     z-40
     bg-white dark:bg-slate-900
     border-t border-gray-200
     dark:border-white/15
-    p-4 sm:px-6   
+    p-4 sm:px-6
   "
->
-  <div
-    className="
+      >
+        <div
+          className="
      flex flex-wrap
     items-center
     justify-between
     gap-4
     min-w-0
     "
-  >
+        >
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            Fields marked with
+            <span className="text-red-500 mx-1">*</span>
+            are required to save a project.
+          </p>
 
-    <p className="text-sm text-gray-600 dark:text-gray-400">
-      Fields marked with
-      <span className="text-red-500 mx-1">*</span>
-      are required to save a project.
-    </p>
-
-    <div className="
+          <div
+            className="
       flex flex-wrap
       items-center
       justify-end
       gap-3
       w-full lg:w-auto
-    ">
-
-      <button
-        type="button"
-        onClick={() => {
-          clearProjectFormDraft();
-          clearProjectToEdit();
-          router.push("/project-management");
-        }}
-        className="
+    "
+          >
+            <button
+              type="button"
+              onClick={() => router.push("/project-management")}
+              className="
           rounded-lg
           border border-gray-300
           dark:border-white/20
@@ -4858,44 +4143,42 @@ const handleCreateProject = async (saveAsDraft = false) => {
           text-sm font-medium
           cursor-pointer
         "
-      >
-        Cancel
-      </button>
+            >
+              Cancel
+            </button>
 
-      {!projectToEdit && (
-        <button
-          type="button"
-          onClick={() => void handleCreateProject(true)}
-          disabled={
-            isLoadingDefaults ||
-            Boolean(defaultsError) ||
-            isSavingProject
-          }
-          className="
-            rounded-lg
-            border border-gray-300
-            dark:border-white/20
-            px-4 py-3
-            text-sm font-medium
-            whitespace-nowrap
-            cursor-pointer
-            disabled:cursor-not-allowed
-            disabled:opacity-60
-          "
-        >
-          {saveDraftPending ? "Saving Draft..." : "Save Draft"}
-        </button>
-      )}
+            <button
+              type="button"
+              onClick={() => void handleCreateProject(true)}
+              disabled={
+                isLoadingDefaults ||
+                Boolean(defaultsError) ||
+                createProjectMutation.isPending
+              }
+              className="
+          rounded-lg
+          border border-gray-300
+          dark:border-white/20
+          px-4 py-3
+          text-sm font-medium
+          whitespace-nowrap
+          cursor-pointer
+          disabled:cursor-not-allowed
+          disabled:opacity-60
+        "
+            >
+              {saveDraftPending ? "Saving Draft..." : "Save Draft"}
+            </button>
 
-      <button
-        type="button"
-        onClick={() => void handleCreateProject(false)}
-        disabled={
-          isLoadingDefaults ||
-          Boolean(defaultsError) ||
-          isSavingProject
-        }
-        className="
+            <button
+              type="button"
+              onClick={() => void handleCreateProject(false)}
+              disabled={
+                isLoadingDefaults ||
+                Boolean(defaultsError) ||
+                createProjectMutation.isPending
+              }
+              className="
           rounded-lg
           bg-green-700
           px-4 py-3
@@ -4906,29 +4189,19 @@ const handleCreateProject = async (saveAsDraft = false) => {
           disabled:cursor-not-allowed
           disabled:opacity-60
         "
-      >
-        {isLoadingDefaults
-          ? "Loading defaults..."
-          : saveDraftPending
-            ? "Saving Draft..."
-            : isSavingProject
-              ? projectToEdit
-                ? "Updating..."
-                : "Creating..."
-              : projectToEdit
-                ? "Update Project"
-                : "Create Project"}
-      </button>
-
+            >
+              {isLoadingDefaults
+                ? "Loading defaults..."
+                : saveDraftPending
+                  ? "Saving Draft..."
+                  : createProjectMutation.isPending
+                    ? "Creating..."
+                    : "Create Project"}
+            </button>
+          </div>
+        </div>
+      </footer>
     </div>
-    </div>
-  
-</footer>
-
-    </div>
- 
-     
-   
   );
 }
 
