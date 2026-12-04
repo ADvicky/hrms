@@ -34,9 +34,11 @@ import { useState, type FormEvent } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { useShowPassword } from "@/app/hook/useShowPassword";
+import { Eye, EyeOff } from "lucide-react";
 
 export default function Login() {
-
+const { showPassword, toggle, inputType } = useShowPassword();
     const router = useRouter();
 
   const [email, setEmail] = useState("");
@@ -199,7 +201,7 @@ export default function Login() {
 
           <input
             id="email"
-            type="email"
+            type="string"
             value={email}
             autoComplete="email"
             onChange={(e) => setEmail(e.target.value)}
@@ -210,13 +212,14 @@ export default function Login() {
 
         </div>
 
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 relative">
+           
 
           <label htmlFor="password">Password</label>
 
           <input
             id="password"
-            type="password"
+            type={inputType}
             value={password}
             autoComplete="current-password"
             onChange={(e) => setPassword(e.target.value)}
@@ -225,6 +228,16 @@ export default function Login() {
             required
           />
 
+           <button
+        type="button"
+        onClick={toggle}
+        className="absolute right-3 top-12  text-sm text-black"
+        aria-label={showPassword ? "Hide password" : "Show password"}
+      >
+        {showPassword ? <Eye size={18} /> : <EyeOff size={18}/>}
+      </button>
+
+        
         </div>
 
                <button

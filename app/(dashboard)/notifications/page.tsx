@@ -360,7 +360,7 @@ import type {
   NotificationStatusFilter,
   NotificationCategoryFilter,
 } from "@/app/type/notification";
-import { useNotifications } from "../context/NotificationContext";
+import { useNotifications } from "@/app/context/NotificationContext";
 
 
 export default function NotificationPage() {

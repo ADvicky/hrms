@@ -1,10 +1,10 @@
-"use client"
+"use client";
 
 import React, { useState } from "react";
 // import { Plus, Search,LayoutGrid, List, ArrowUpDown, ArrowDownToLine } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
-   Plus,
+  Plus,
   Search,
   LayoutGrid,
   List,
@@ -17,20 +17,26 @@ import {
   CalendarDays,
   TriangleAlert,
   Check,
-  ChevronDown 
+  ChevronDown,
 } from "lucide-react";
 import DashboardKpiCards, {
   type KpiCard,
 } from "@/app/components/DashboardKpiCards";
-import type { Project } from
-  "@/app/components/projectManagement/projectTypes";
+import type { Project } from "@/app/type/projectTypes";
 
-import ProjectListView from
-  "@/app/components/projectManagement/ProjectListView";
+import ProjectListView from "@/app/components/projectManagement/ProjectListView";
 
-import ProjectGridView from
-  "@/app/components/projectManagement/ProjectGridView";
-  import * as XLSX from "xlsx";
+import ProjectGridView from "@/app/components/projectManagement/ProjectGridView";
+import * as XLSX from "xlsx";
+
+import ProjectDetailsDrawer from "@/app/components/projectManagement/ProjectDetailsDrawer";
+
+
+import LogTimeDialog from
+  "@/app/components/projectManagement/LogTimeDialog";
+  import { useProjects } from "@/app/hook/useProjects";
+import { useProjectStore } from "@/app/store/projectStore";
+
 
 
 type SortType =
@@ -41,8 +47,7 @@ type SortType =
   | "hours-asc"
   | "hours-desc";
 
-
-  const sortOptions: {
+const sortOptions: {
   label: string;
   value: SortType;
 }[] = [
@@ -242,196 +247,237 @@ const projectKpiData: KpiCard[] = [
 //   },
 // ];
 
-
-const projects: Project[] = [
-  {
-    id: "OPS-1000",
-    name: "Internal Operations & Mentoring",
-    client: "Core HR & Operations",
-    description:
-      "Staff mentoring, weekly architecture guild syncs, interview loops, and internal operational reviews.",
-    domain: "Internal Enablement",
-    lead: "Divya M",
-    staff: 2,
-    weeklyHours: 10,
-    loggedHours: 412,
-    budgetHours: 640,
-    status: "On Track",
-    dueDate: "2026-12-31",
-  },
-  {
-    id: "PRJ-2026-14",
-    name: "Nordic Bank Portal",
-    client: "Nordic Financial Group",
-    description:
-      "Multi-currency corporate treasury portal overhaul with real-time settlement approvals, audit trails, and PSD2 open banking.",
-    domain: "Digital Banking",
-    lead: "Soren Lindqvist",
-    staff: 2,
-    weeklyHours: 40,
-    loggedHours: 1122,
-    budgetHours: 1200,
-    status: "On Track",
-    dueDate: "2027-01-29",
-  },
- {
-    id: "PRJ-2026-08",
-    name: "Apex Cloud Migration",
-    client: "Apex Financial Group",
-      description:
-      "Full cloud migration from on-premise hypervisors to enterprise AWS cluster with SOC2 compliance controls, data pipeline modernization, and zero-downtime ledger failover.",
-    domain: "Cloud & DevOps",
-    lead: "Maya Patel",
-    staff: 3,
-    weeklyHours: 70,
-    loggedHours: 1424,
-    budgetHours: 1800,
-    status: "In Progress",
-    dueDate: "2027-02-15",
-  },
-  {
-    id: "PRJ-2026-22",
-    name: "Biosphere IoT Fleet",
-    client: "EcoSphere Systems",
-      description:
-      "Edge telemetry firmware and cloud ingestion gateway for distributed solar micro-grid controllers across 14 regional stations.",
-    domain: "CleanEnergy Infra",
-    lead: "Arjun Mehta",
-    staff: 2,
-    weeklyHours: 30,
-    loggedHours: 320,
-    budgetHours: 750,
-    status: "At Risk",
-    dueDate: "2027-03-10",
-  },
-  {
-    id: "PRJ-2026-31",
-    name: "Veritas Talent Suite",
-    client: "Veritas Health",
-      description:
-      "Clinical credentialing workflow and shift-rostering module built for multi-hospital staffing teams.",
-    domain: "HealthTech Core",
-    lead: "Clara Evans",
-    staff: 2,
-    weeklyHours: 30,
-    loggedHours: 540,
-    budgetHours: 920,
-    status: "In Progress",
-    dueDate: "2027-04-04",
-  },
-  {
-    id: "PRJ-2026-40",
-    name: "GreenLeaf Analytics",
-    client: "BioTerra Labs",
-      description:
-      "Carbon accounting warehouse and Scope 3 supplier emissions reporting suite for enterprise procurement teams.",
-    domain: "Sustainability Intelligence",
-    lead: "David Song",
-    staff: 1,
-    weeklyHours: 15,
-    loggedHours: 112,
-    budgetHours: 500,
-    status: "Planning",
-    dueDate: "2027-05-20",
-  },
- 
-];
+// const projects: Project[] = [
+//   {
+//     id: "OPS-1000",
+//     name: "Internal Operations & Mentoring",
+//     client: "Core HR & Operations",
+//     description:
+//       "Staff mentoring, weekly architecture guild syncs, interview loops, and internal operational reviews.",
+//     domain: "Internal Enablement",
+//     lead: "Divya M",
+//     staff: 2,
+//     weeklyHours: 10,
+//     loggedHours: 412,
+//     budgetHours: 640,
+//     status: "On Track",
+//     dueDate: "2026-12-31",
+//   },
+//   {
+//     id: "PRJ-2026-14",
+//     name: "Nordic Bank Portal",
+//     client: "Nordic Financial Group",
+//     description:
+//       "Multi-currency corporate treasury portal overhaul with real-time settlement approvals, audit trails, and PSD2 open banking.",
+//     domain: "Digital Banking",
+//     lead: "Soren Lindqvist",
+//     staff: 2,
+//     weeklyHours: 40,
+//     loggedHours: 1122,
+//     budgetHours: 1200,
+//     status: "On Track",
+//     dueDate: "2027-01-29",
+//   },
+//   {
+//     id: "PRJ-2026-08",
+//     name: "Apex Cloud Migration",
+//     client: "Apex Financial Group",
+//     description:
+//       "Full cloud migration from on-premise hypervisors to enterprise AWS cluster with SOC2 compliance controls, data pipeline modernization, and zero-downtime ledger failover.",
+//     domain: "Cloud & DevOps",
+//     lead: "Maya Patel",
+//     staff: 3,
+//     weeklyHours: 70,
+//     loggedHours: 1424,
+//     budgetHours: 1800,
+//     status: "In Progress",
+//     dueDate: "2027-02-15",
+//   },
+//   {
+//     id: "PRJ-2026-22",
+//     name: "Biosphere IoT Fleet",
+//     client: "EcoSphere Systems",
+//     description:
+//       "Edge telemetry firmware and cloud ingestion gateway for distributed solar micro-grid controllers across 14 regional stations.",
+//     domain: "CleanEnergy Infra",
+//     lead: "Arjun Mehta",
+//     staff: 2,
+//     weeklyHours: 30,
+//     loggedHours: 320,
+//     budgetHours: 750,
+//     status: "At Risk",
+//     dueDate: "2027-03-10",
+//   },
+//   {
+//     id: "PRJ-2026-31",
+//     name: "Veritas Talent Suite",
+//     client: "Veritas Health",
+//     description:
+//       "Clinical credentialing workflow and shift-rostering module built for multi-hospital staffing teams.",
+//     domain: "HealthTech Core",
+//     lead: "Clara Evans",
+//     staff: 2,
+//     weeklyHours: 30,
+//     loggedHours: 540,
+//     budgetHours: 920,
+//     status: "In Progress",
+//     dueDate: "2027-04-04",
+//   },
+//   {
+//     id: "PRJ-2026-40",
+//     name: "GreenLeaf Analytics",
+//     client: "BioTerra Labs",
+//     description:
+//       "Carbon accounting warehouse and Scope 3 supplier emissions reporting suite for enterprise procurement teams.",
+//     domain: "Sustainability Intelligence",
+//     lead: "David Song",
+//     staff: 1,
+//     weeklyHours: 15,
+//     loggedHours: 112,
+//     budgetHours: 500,
+//     status: "Planning",
+//     dueDate: "2027-05-20",
+//   },
+// ];
 
 function ProjectManagement() {
-    const router = useRouter()
+  const router = useRouter();
 
-    const [view, setView] = useState<"grid" | "list">("grid");
+const {
+    data: apiProjects = [],
+    isPending,
+    isError,
+    error,
+    isFetching,
+    refetch,
+  } = useProjects();
 
-      const [sortBy, setSortBy] =
-    useState<SortType>("date-asc");
-
-  const [showSort, setShowSort] =
-    useState(false);
-
-  const [activeStatus, setActiveStatus] =
-    useState("All Projects");
-
-  const [search, setSearch] =
-    useState("");
-
-  const [domain, setDomain] =
-    useState("");
-
-
-    const filteredProjects = projects.filter((project) => {
-
-  const searchValue = search.trim().toLowerCase();
-
-  const matchesSearch =
-    project.name.toLowerCase().includes(searchValue) ||
-    project.id.toLowerCase().includes(searchValue) ||
-    project.client.toLowerCase().includes(searchValue) ||
-    project.lead.toLowerCase().includes(searchValue);
-
-  const matchesStatus =
-    activeStatus === "All Projects" ||
-    project.status === activeStatus;
-
-  const matchesDomain =
-    domain === "" ||
-    project.domain === domain;
-
-  return (
-    matchesSearch &&
-    matchesStatus &&
-    matchesDomain
-  );
-});
-
-
-const sortedProjects = [...filteredProjects].sort((a, b) => {
-
-  switch (sortBy) {
-
-    case "date-asc":
-      return a.dueDate.localeCompare(b.dueDate);
-
-    case "date-desc":
-      return b.dueDate.localeCompare(a.dueDate);
-
-    case "name-asc":
-      return a.name.localeCompare(b.name);
-
-    case "name-desc":
-      return b.name.localeCompare(a.name);
-
-    case "hours-asc":
-      return a.loggedHours - b.loggedHours;
-
-    case "hours-desc":
-      return b.loggedHours - a.loggedHours;
-
-    default:
-      return 0;
-  }
-});
-
-const domains = [
-  ...new Set(projects.map((project) => project.domain))
+const createdProjects = useProjectStore(
+  (state) => state.createdProjects,
+);
+const setProjectToEdit = useProjectStore(
+  (state) => state.setProjectToEdit,
+);
+const clearProjectToEdit = useProjectStore(
+  (state) => state.clearProjectToEdit,
+);
+const clearProjectFormDraft = useProjectStore(
+  (state) => state.clearProjectFormDraft,
+);
+const apiProjectIds = new Set(apiProjects.map((project) => project.id));
+const projects = [
+  ...createdProjects.filter((project) => !apiProjectIds.has(project.id)),
+  ...apiProjects,
 ];
 
+const [logTimeOpen, setLogTimeOpen] =
+  useState(false);
 
-//     const actionButtonClass = `
-//   flex items-center justify-center
-//   gap-2 px-3 py-2
-//   border border-gray-200
-//   dark:border-white/15
-//   rounded-lg
-//   text-sm font-medium
-//   whitespace-nowrap
-//   bg-white dark:bg-slate-900
-//   text-gray-800 dark:text-gray-200
-//   hover:bg-gray-50 dark:hover:bg-white/10
-//   transition-colors
-//   cursor-pointer
-// `;
 
-const filterClass = `
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+
+
+
+
+
+const handleLogTime = (project: Project) => {
+
+  setSelectedProject(project);
+
+  setDrawerOpen(false);
+
+  setLogTimeOpen(true);
+
+};
+
+  const handleProjectClick = (project: Project) => {
+    setSelectedProject(project);
+
+    setDrawerOpen(true);
+  };
+
+  const handleEditProject = (project: Project) => {
+    setProjectToEdit(project);
+    clearProjectFormDraft();
+    setDrawerOpen(false);
+    router.push("/project-management/create-project/");
+  };
+
+  const [view, setView] = useState<"grid" | "list">("grid");
+
+  const [sortBy, setSortBy] = useState<SortType>("date-asc");
+
+  const [showSort, setShowSort] = useState(false);
+
+  const [activeStatus, setActiveStatus] = useState("All Projects");
+
+  const [search, setSearch] = useState("");
+
+  const [domain, setDomain] = useState("");
+
+  const filteredProjects = projects.filter((project) => {
+    const searchValue = search.trim().toLowerCase();
+
+    const matchesSearch =
+      project.name.toLowerCase().includes(searchValue) ||
+      project.id.toLowerCase().includes(searchValue) ||
+      project.client.toLowerCase().includes(searchValue) ||
+      project.lead.toLowerCase().includes(searchValue);
+
+    const matchesStatus =
+      activeStatus === "All Projects" || project.status === activeStatus;
+
+    const matchesDomain = domain === "" || project.domain === domain;
+
+    return matchesSearch && matchesStatus && matchesDomain;
+  });
+
+  const sortedProjects = [...filteredProjects].sort((a, b) => {
+    switch (sortBy) {
+      case "date-asc":
+        return a.dueDate.localeCompare(b.dueDate);
+
+      case "date-desc":
+        return b.dueDate.localeCompare(a.dueDate);
+
+      case "name-asc":
+        return a.name.localeCompare(b.name);
+
+      case "name-desc":
+        return b.name.localeCompare(a.name);
+
+      case "hours-asc":
+        return a.loggedHours - b.loggedHours;
+
+      case "hours-desc":
+        return b.loggedHours - a.loggedHours;
+
+      default:
+        return 0;
+    }
+  });
+
+  const domains = [...new Set(projects.map((project) => project.domain))];
+
+  //     const actionButtonClass = `
+  //   flex items-center justify-center
+  //   gap-2 px-3 py-2
+  //   border border-gray-200
+  //   dark:border-white/15
+  //   rounded-lg
+  //   text-sm font-medium
+  //   whitespace-nowrap
+  //   bg-white dark:bg-slate-900
+  //   text-gray-800 dark:text-gray-200
+  //   hover:bg-gray-50 dark:hover:bg-white/10
+  //   transition-colors
+  //   cursor-pointer
+  // `;
+
+  const filterClass = `
   w-full min-w-0
   px-3 py-1.5
   border border-gray-300
@@ -445,126 +491,149 @@ const filterClass = `
   cursor-pointer
 `;
 
+  // const getBudgetPercentage = (
+  //   loggedHours: number,
+  //   budgetHours: number
+  // ) => {
+  //   return budgetHours > 0
+  //     ? Math.round((loggedHours / budgetHours) * 100)
+  //     : 0;
+  // };
 
-// const getBudgetPercentage = (
-//   loggedHours: number,
-//   budgetHours: number
-// ) => {
-//   return budgetHours > 0
-//     ? Math.round((loggedHours / budgetHours) * 100)
-//     : 0;
-// };
+  // const getInitials = (name: string) => {
+  //   return name
+  //     .trim()
+  //     .split(/\s+/)
+  //     .slice(0, 2)
+  //     .map((word) => word.charAt(0))
+  //     .join("")
+  //     .toUpperCase();
+  // };
+
+  // const formatDate = (date: string) => {
+  //   return new Date(date).toLocaleDateString("en-US", {
+  //     month: "short",
+  //     day: "2-digit",
+  //     year: "numeric",
+  //     timeZone: "UTC",
+  //   });
+  // };
+
+  const exportExcel = () => {
+    const data = sortedProjects.map((project) => ({
+      "Project ID": project.id,
+      "Project Name": project.name,
+      Client: project.client,
+      Domain: project.domain,
+      "Project Lead": project.lead,
+      "Team Members": project.staff,
+      "Weekly Capacity": project.weeklyHours,
+      "Logged Hours": project.loggedHours,
+      "Budget Hours": project.budgetHours,
+      "Budget Utilization (%)":
+        project.budgetHours > 0
+          ? Math.round((project.loggedHours / project.budgetHours) * 100)
+          : 0,
+      Status: project.status,
+      "Due Date": project.dueDate,
+    }));
+
+    // Create worksheet
+    const worksheet = XLSX.utils.json_to_sheet(data);
+
+    // Set column widths
+    worksheet["!cols"] = [
+      { wch: 18 },
+      { wch: 35 },
+      { wch: 30 },
+      { wch: 25 },
+      { wch: 25 },
+      { wch: 16 },
+      { wch: 18 },
+      { wch: 16 },
+      { wch: 16 },
+      { wch: 24 },
+      { wch: 18 },
+      { wch: 16 },
+    ];
+
+    // Create workbook
+    const workbook = XLSX.utils.book_new();
+
+    // Add worksheet to workbook
+    XLSX.utils.book_append_sheet(workbook, worksheet, "iprotecs_Projects");
+
+    // Download Excel file
+    XLSX.writeFile(workbook, "iprotecs_Projects.xlsx");
+  };
 
 
-// const getInitials = (name: string) => {
-//   return name
-//     .trim()
-//     .split(/\s+/)
-//     .slice(0, 2)
-//     .map((word) => word.charAt(0))
-//     .join("")
-//     .toUpperCase();
-// };
+if (isPending && projects.length === 0) {
+  return (
+    <div className="flex justify-center items-center min-h-64">
+      <div className="flex items-center gap-3">
 
-// const formatDate = (date: string) => {
-//   return new Date(date).toLocaleDateString("en-US", {
-//     month: "short",
-//     day: "2-digit",
-//     year: "numeric",
-//     timeZone: "UTC",
-//   });
-// };
+        <div className="size-6 rounded-full border-2 border-gray-300 border-t-blue-600 animate-spin" />
 
+        <p>Loading projects...</p>
 
-
-const exportExcel = () => {
-
-  const data = sortedProjects.map((project) => ({
-    "Project ID": project.id,
-    "Project Name": project.name,
-    "Client": project.client,
-    "Domain": project.domain,
-    "Project Lead": project.lead,
-    "Team Members": project.staff,
-    "Weekly Capacity": project.weeklyHours,
-    "Logged Hours": project.loggedHours,
-    "Budget Hours": project.budgetHours,
-    "Budget Utilization (%)": project.budgetHours > 0
-      ? Math.round(
-          (project.loggedHours / project.budgetHours) * 100
-        )
-      : 0,
-    "Status": project.status,
-    "Due Date": project.dueDate,
-  }));
-
-  // Create worksheet
-  const worksheet = XLSX.utils.json_to_sheet(data);
-
-  // Set column widths
-  worksheet["!cols"] = [
-    { wch: 18 },
-    { wch: 35 },
-    { wch: 30 },
-    { wch: 25 },
-    { wch: 25 },
-    { wch: 16 },
-    { wch: 18 },
-    { wch: 16 },
-    { wch: 16 },
-    { wch: 24 },
-    { wch: 18 },
-    { wch: 16 },
-  ];
-
-  // Create workbook
-  const workbook = XLSX.utils.book_new();
-
-  // Add worksheet to workbook
-  XLSX.utils.book_append_sheet(
-    workbook,
-    worksheet,
-    "iprotecs_Projects"
+      </div>
+    </div>
   );
+}
 
-  // Download Excel file
-  XLSX.writeFile(workbook, "iprotecs_Projects.xlsx");
-};
-   
+if (isError && projects.length === 0) {
+  return (
+    <div className="flex flex-col items-center justify-center min-h-64 gap-3">
+
+      <p className="text-red-600">
+        {error.message}
+      </p>
+
+      <button
+        onClick={() => refetch()}
+        className="px-4 py-2 bg-secondary text-white rounded-md"
+      >
+        Try Again
+      </button>
+
+    </div>
+  );
+}
+
   return (
     <div className="w-full min-w-0">
-
-      
-      <div className="
+      <div
+        className="
         flex flex-col sm:flex-row
         items-start sm:items-center
         justify-between
         gap-4
         p-4
-      ">
-
-        
+      "
+      >
         <div className="flex flex-col flex-1 min-w-0 gap-1">
-
-          <h1 className="
+          <h1
+            className="
             text-2xl sm:text-3xl
             font-semibold
-          ">
+          "
+          >
             Projects
           </h1>
 
-          <p className="
+          <p
+            className="
             text-sm sm:text-base
             text-gray-500
             dark:text-gray-400
-          ">
-            Manage ongoing engagements, deliverables,
-            team allocations, and budget burn.
+          "
+          >
+            Manage ongoing engagements, deliverables, team allocations, and
+            budget burn.
           </p>
-
         </div>
 
-      
         <button
           type="button"
           className="
@@ -580,33 +649,36 @@ const exportExcel = () => {
             transition-colors duration-200
             cursor-pointer
           "
-           onClick={() =>
-    router.push("/project-management/create-project/")
-  }
+          onClick={() => {
+            clearProjectToEdit();
+            router.push("/project-management/create-project/");
+          }}
         >
           <Plus size={18} className="shrink-0" />
-
           New Project
-
         </button>
-
       </div>
 
       <div className="flex bg-white w-full min-w-0 p-2 rounded-xl justify-start items-center px-5 py-3 gap-3">
         <div className="relative w-full min-w-0 lg:max-w-xl">
-      
-        <input className=" w-full min-w-0
+          <input
+            className=" w-full min-w-0
     pl-10 pr-3 py-1.5
     border border-gray-300
     rounded-lg
     outline-none
-    focus:border-primary" placeholder="search"/>
-        <Search size={18} className="   absolute left-1
+    focus:border-primary"
+            placeholder="search"
+          />
+          <Search
+            size={18}
+            className="   absolute left-1
     top-1/2 -translate-y-1/2
     text-gray-400
-    pointer-events-none"/>
-         </div>
-         {/* <div className="  grid grid-cols-1
+    pointer-events-none"
+          />
+        </div>
+        {/* <div className="  grid grid-cols-1
   sm:grid-cols-[1fr_1.5fr]
   lg:grid-cols-[140px_200px]
   gap-2">
@@ -630,7 +702,8 @@ const exportExcel = () => {
          
          </div> */}
 
-         <div className="
+        <div
+          className="
   flex items-center ml-auto
   border border-gray-300
   bg-background
@@ -638,50 +711,54 @@ const exportExcel = () => {
   rounded-lg
   px-1 py-1 gap-1
   shrink-0
-">
-
-  <button
-    type="button"
-    aria-label="Grid view"
-    aria-pressed={view === "grid"}
-    onClick={() => setView("grid")}
-    className={`
+"
+        >
+          <button
+            type="button"
+            aria-label="Grid view"
+            aria-pressed={view === "grid"}
+            onClick={() => setView("grid")}
+            className={`
      flex gap-2 pl-3 pr-3 pt-1 pb-1 justify-center text-sm items-center rounded-xs cursor-pointer
       transition-colors
-      ${view === "grid"
-        ? "bg-white text-primary"
-        : "text-gray-500 hover:bg-gray-100 dark:hover:bg-white/10"
+      ${
+        view === "grid"
+          ? "bg-white text-primary"
+          : "text-gray-500 hover:bg-gray-100 dark:hover:bg-white/10"
       }
     `}
-  >
-    <LayoutGrid size={16} />Grid
-  </button>
+          >
+            <LayoutGrid size={16} />
+            Grid
+          </button>
 
-  <button
-    type="button"
-    aria-label="List view"
-    aria-pressed={view === "list"}
-    onClick={() => setView("list")}
-    className={`
+          <button
+            type="button"
+            aria-label="List view"
+            aria-pressed={view === "list"}
+            onClick={() => setView("list")}
+            className={`
       flex gap-2 justify-center pl-3 pr-3  pt-1 pb-1 text-sm items-center p-1 px-2 rounded-xs cursor-pointer
       transition-colors
-      ${view === "list"
-        ? "bg-white text-primary"
-        : "text-gray-500 hover:bg-gray-100 dark:hover:bg-white/10"
+      ${
+        view === "list"
+          ? "bg-white text-primary"
+          : "text-gray-500 hover:bg-gray-100 dark:hover:bg-white/10"
       }
     `}
-  >
-    <List size={16} />List
-  </button>
-
-</div>
+          >
+            <List size={16} />
+            List
+          </button>
+        </div>
       </div>
-<div className="mt-5 mb-5">
-      <DashboardKpiCards cards={projectKpiData} />
+      <div className="mt-5 mb-5">
+        <DashboardKpiCards cards={projectKpiData} />
       </div>
 
       <div>
-        <div className="
+        <div
+          className="
   flex flex-col xl:flex-row
   items-stretch xl:items-center
   justify-between
@@ -691,24 +768,20 @@ const exportExcel = () => {
   bg-white dark:bg-slate-900
   border border-gray-200
   dark:border-white/15
-">
-
-  
-
-  <div className="
+"
+        >
+          <div
+            className="
     flex flex-col sm:flex-row
     items-stretch sm:items-center
     gap-3 min-w-0
-  ">
-
-    
-
-    <div className="w-full sm:w-[200px] min-w-0">
-
-      <select
-        value={activeStatus}
-        onChange={(e) => setActiveStatus(e.target.value)}
-        className="
+  "
+          >
+            <div className="w-full sm:w-[200px] min-w-0">
+              <select
+                value={activeStatus}
+                onChange={(e) => setActiveStatus(e.target.value)}
+                className="
           w-full min-w-0
           px-3 py-2
           rounded-lg
@@ -720,84 +793,61 @@ const exportExcel = () => {
           focus:border-primary
           cursor-pointer
         "
-      >
+              >
+                {[
+                  "All Projects",
+                  "In Progress",
+                  "On Track",
+                  "At Risk",
+                  "Planning",
+                ].map((status) => {
+                  const count =
+                    status === "All Projects"
+                      ? projects.length
+                      : projects.filter((project) => project.status === status)
+                          .length;
 
-        {[
-          "All Projects",
-          "In Progress",
-          "On Track",
-          "At Risk",
-          "Planning",
-        ].map((status) => {
+                  return (
+                    <option key={status} value={status}>
+                      {status} ({count})
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
 
-          const count =
-            status === "All Projects"
-              ? projects.length
-              : projects.filter(
-                  (project) => project.status === status
-                ).length;
+            <div className="w-full sm:w-[220px] min-w-0">
+              <select
+                className={filterClass}
+                value={domain}
+                onChange={(e) => setDomain(e.target.value)}
+              >
+                <option value="">All Domains</option>
 
-          return (
-            <option key={status} value={status}>
-              {status} ({count})
-            </option>
-          );
+                {domains.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
 
-        })}
-
-      </select>
-
-    </div>
-
-
-    
-
-    <div className="w-full sm:w-[220px] min-w-0">
-
-      <select
-        className={filterClass}
-        value={domain}
-        onChange={(e) => setDomain(e.target.value)}
-      >
-
-        <option value="">All Domains</option>
-
-        {domains.map((item) => (
-
-          <option key={item} value={item}>
-            {item}
-          </option>
-
-        ))}
-
-      </select>
-
-    </div>
-
-  </div>
-
-
-
-
-  <div className="
+          <div
+            className="
     flex flex-col sm:flex-row
     items-stretch sm:items-center
     gap-3
     xl:ml-auto
     shrink-0
-  ">
-
-    
-
-    <div className="relative shrink-0">
-
-  
-
-      <button
-        type="button"
-        aria-expanded={showSort}
-        onClick={() => setShowSort((prev) => !prev)}
-        className="
+  "
+          >
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                aria-expanded={showSort}
+                onClick={() => setShowSort((prev) => !prev)}
+                className="
           flex items-center justify-center
           gap-2 px-3 py-2
           w-full sm:w-auto
@@ -812,35 +862,27 @@ const exportExcel = () => {
           cursor-pointer
           transition-colors
         "
-      >
-
-        <ArrowUpDown size={16} className="shrink-0" />
-
-        Sort:{" "}
-
-        {sortBy.startsWith("date")
-          ? "Due Date"
-          : sortBy.startsWith("name")
-            ? "Project Name"
-            : "Logged Hours"}
-
-        <ChevronDown
-          size={16}
-          className={`
+              >
+                <ArrowUpDown size={16} className="shrink-0" />
+                Sort:{" "}
+                {sortBy.startsWith("date")
+                  ? "Due Date"
+                  : sortBy.startsWith("name")
+                    ? "Project Name"
+                    : "Logged Hours"}
+                <ChevronDown
+                  size={16}
+                  className={`
             shrink-0
             transition-transform duration-200
             ${showSort ? "rotate-180" : ""}
           `}
-        />
+                />
+              </button>
 
-      </button>
-
-
-    
-
-      {showSort && (
-
-        <div className="
+              {showSort && (
+                <div
+                  className="
           absolute left-0 sm:left-auto sm:right-0
           top-full mt-2
           z-30
@@ -851,27 +893,28 @@ const exportExcel = () => {
           dark:border-white/15
           bg-white dark:bg-slate-900
           shadow-lg
-        ">
-
-          <p className="
+        "
+                >
+                  <p
+                    className="
             px-3 py-2
             text-xs font-semibold
             text-gray-500 dark:text-gray-400
             uppercase
-          ">
-            Sort Projects By
-          </p>
+          "
+                  >
+                    Sort Projects By
+                  </p>
 
-          {sortOptions.map((option) => (
-
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => {
-                setSortBy(option.value);
-                setShowSort(false);
-              }}
-              className={`
+                  {sortOptions.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => {
+                        setSortBy(option.value);
+                        setShowSort(false);
+                      }}
+                      className={`
                 flex items-center justify-between
                 gap-2 w-full
                 px-3 py-2.5
@@ -880,37 +923,29 @@ const exportExcel = () => {
                 cursor-pointer
                 transition-colors
 
-                ${sortBy === option.value
-                  ? "bg-primary/10 text-primary"
-                  : "hover:bg-gray-100 dark:hover:bg-white/10"
+                ${
+                  sortBy === option.value
+                    ? "bg-primary/10 text-primary"
+                    : "hover:bg-gray-100 dark:hover:bg-white/10"
                 }
               `}
-            >
+                    >
+                      {option.label}
 
-              {option.label}
-
-              {sortBy === option.value && (
-                <Check size={16} className="shrink-0" />
+                      {sortBy === option.value && (
+                        <Check size={16} className="shrink-0" />
+                      )}
+                    </button>
+                  ))}
+                </div>
               )}
+            </div>
 
-            </button>
-
-          ))}
-
-        </div>
-
-      )}
-
-    </div>
-
-
-   
-
-    <button
-      type="button"
-      onClick={exportExcel}
-      disabled={sortedProjects.length === 0}
-      className="
+            <button
+              type="button"
+              onClick={exportExcel}
+              disabled={sortedProjects.length === 0}
+              className="
         flex items-center justify-center
         gap-2 px-4 py-2
         w-full sm:w-auto
@@ -927,17 +962,12 @@ const exportExcel = () => {
         disabled:opacity-50
         disabled:cursor-not-allowed
       "
-    >
-
-      <ArrowDownToLine size={16} className="shrink-0" />
-
-      Export Excel
-
-    </button>
-
-  </div>
-
-</div>
+            >
+              <ArrowDownToLine size={16} className="shrink-0" />
+              Export Excel
+            </button>
+          </div>
+        </div>
         {/* <table className="w-full border-collapse ">
            
             <thead className="bg-transparent    text-left">
@@ -958,15 +988,16 @@ const exportExcel = () => {
                 </tr>
             </tbody>
         </table> */}
-<div className="
+        <div
+          className="
   flex items-center gap-1
   bg-gray-100
   dark:bg-slate-800
   rounded-lg 
   overflow-x-auto
-">
-
-  {/* {[
+"
+        >
+          {/* {[
     "All Projects",
     "In Progress",
     "On Track",
@@ -1014,26 +1045,46 @@ const exportExcel = () => {
     );
   })} */}
 
+        {view === "list" ? (
 
-
-{view === "list" ? (
-
+  // <ProjectListView
+  //   projects={sortedProjects}
+  //   totalProjects={projects.length}
+  //   onProjectClick={handleProjectClick}
+  //   onLogTime={handleLogTime}
+  // />
   <ProjectListView
-    projects={sortedProjects}
-    totalProjects={projects.length}
-  />
+  projects={sortedProjects}
+  totalProjects={projects.length}
+  onProjectClick={handleProjectClick}
+  onLogTime={handleLogTime}
+/>
 
 ) : (
 
   <ProjectGridView
     projects={sortedProjects}
     totalProjects={projects.length}
+    onProjectClick={handleProjectClick}
+    onLogTime={handleLogTime}
   />
 
 )}
-</div>
-      </div>
+        </div>
+        <ProjectDetailsDrawer
+  open={drawerOpen}
+  onOpenChange={setDrawerOpen}
+  project={selectedProject}
+  onEditProject={handleEditProject}
+  onLogTime={handleLogTime}
+/>
 
+<LogTimeDialog
+  open={logTimeOpen}
+  onOpenChange={setLogTimeOpen}
+  project={selectedProject}
+/>
+      </div>
     </div>
   );
 }

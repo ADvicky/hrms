@@ -7,6 +7,7 @@ import DashboardShell from "./components/layout/DashboardShell";
 import MuiThemeProvider from "./components/MuiThemeProvider";
 import { NotificationProvider } from "./context/NotificationContext";
 import AuthProvider from "./components/AuthProvider";
+import QueryProvider from "./provider/QueryProvider";
 
 const roboto = Roboto({
   weight: ["400", "500", "700"],
@@ -45,15 +46,16 @@ export default function RootLayout({
           <MuiThemeProvider>
             <NotificationProvider>
               <AuthProvider>
-          {/* <DashboardShell
-            role="admin"
-            name="admin"
-            email="admin@example.com"
-          > */}
-            {children}
-            </AuthProvider>
-          {/* </DashboardShell> */}
-          </NotificationProvider>
+                <QueryProvider>
+                  {/* <DashboardShell
+                    role="admin"
+                    name="admin"
+                    email="admin@example.com"
+                  > */}
+                    {children}
+                </QueryProvider>
+              </AuthProvider>
+            </NotificationProvider>
           </MuiThemeProvider>
         </ThemeProvider>
       </body>

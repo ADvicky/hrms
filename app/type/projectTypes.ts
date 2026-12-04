@@ -1,0 +1,235 @@
+// export type ProjectStatus =
+//   | "On Track"
+//   | "In Progress"
+//   | "At Risk"
+//   | "Planning"
+//   | "Draft";
+
+
+//   export interface Project {
+//   id: string;
+//   name: string;
+//   client: string;
+//   description: string;
+//   domain: string;
+//   lead: string;
+//   staff: number;
+//   weeklyHours: number;
+//   loggedHours: number;
+//   budgetHours: number;
+//   status: ProjectStatus;
+//   dueDate: string;
+
+//   // Additional project details
+
+//   startDate?: string;
+//   billingType?: "Billable" | "Non-Billable";
+//   billingRate?: number;
+//   workPackages?: WorkPackage[];
+//   teamMembers?: TeamMember[];
+//   governance?: TimesheetGovernance;
+// }
+
+// export interface Project {
+//   id: string;
+//   name: string;
+//   client: string;
+//   description: string;
+//   domain: string;
+//   lead: string;
+//   staff: number;
+//   weeklyHours: number;
+//   loggedHours: number;
+//   budgetHours: number;
+//   status: ProjectStatus;
+//   dueDate: string;
+// }
+
+// export interface ProjectViewProps {
+//   projects: Project[];
+//   totalProjects: number;
+// }
+
+// export interface ProjectViewProps {
+//   projects: Project[];
+//   totalProjects: number;
+//   onProjectClick: (project: Project) => void;
+// }
+
+// export interface ProjectViewProps {
+//   projects: Project[];
+//   totalProjects: number;
+
+//   onProjectClick: (project: Project) => void;
+
+//   onLogTime: (project: Project) => void;
+// }
+
+// export interface WorkPackage {
+//   id: string;
+//   name: string;
+//   estimatedHours: number;
+//   billing: "Billable" | "Internal";
+// }
+
+// export interface TeamMember {
+//   id: string;
+//   name: string;
+//   role: string;
+//   weeklyHours: number;
+// }
+
+// export interface TimesheetGovernance {
+//   taskLinkage: boolean;
+//   pmApproval: boolean;
+//   budgetAlert: boolean;
+//   weekendLogging: boolean;
+// }
+
+// Project Status
+
+export type ProjectStatus =
+  | "On Track"
+  | "In Progress"
+  | "At Risk"
+  | "Planning"
+  | "Draft";
+
+export type CommercialBillingModel = "time" | "fixed" | "non";
+export type ProjectPriority = "Low" | "Medium" | "High" | "Urgent";
+
+
+// Work Package
+
+export interface WorkPackage {
+  id: string;
+  name: string;
+  estimatedHours: number;
+  billing: "Billable" | "Internal";
+  taskCode?: string;
+  hours?: number;
+  billable?: boolean;
+}
+
+
+// Team Member
+
+export interface TeamMember {
+  id: string;
+  name: string;
+  role: string;
+  weeklyHours: number;
+  designation?: string;
+  hours?: number;
+}
+
+export interface ProjectFormTeamMember {
+  id: number;
+  name: string;
+  designation: string;
+  role: string;
+  hours: number | "";
+}
+
+export interface ProjectFormWorkPackage {
+  id: number;
+  taskCode: string;
+  name: string;
+  hours: number | "";
+  billable: boolean;
+}
+
+export interface ProjectCreationDefaults {
+  clients: string[];
+  domains: string[];
+  managerId: number;
+  enforceTask: boolean;
+  requirePM: boolean;
+  proactive: boolean;
+  allowWeekend: boolean;
+  teamMembers: ProjectFormTeamMember[];
+  workPackages: ProjectFormWorkPackage[];
+}
+
+export interface ProjectFormDraft {
+  editingProjectId?: string;
+  projectType: "billable" | "internal";
+  projectName: string;
+  client: string;
+  description: string;
+  domain: string;
+  startDate: string;
+  dueDate: string;
+  status: ProjectStatus;
+  priority: ProjectPriority;
+  commercialBillingModel: CommercialBillingModel;
+  managerId: number | null;
+  enforceTask: boolean;
+  requirePM: boolean;
+  proactive: boolean;
+  allowWeekend: boolean;
+  teamMembers: ProjectFormTeamMember[];
+  workPackages: ProjectFormWorkPackage[];
+  nextTaskId: number;
+  budgetHours: number | "";
+  budgetRate: number | "";
+}
+
+
+// Timesheet Governance
+
+export interface TimesheetGovernance {
+  taskLinkage: boolean;
+  pmApproval: boolean;
+  budgetAlert: boolean;
+  weekendLogging: boolean;
+}
+
+
+// Main Project Interface
+
+export interface Project {
+  id: string;
+  name: string;
+  client: string;
+  description: string;
+  domain: string;
+  lead: string;
+  staff: number;
+  weeklyHours: number;
+  loggedHours: number;
+  budgetHours: number;
+  status: ProjectStatus;
+  dueDate: string;
+  managerId?: number;
+  enforceTask?: boolean;
+  requirePM?: boolean;
+  proactive?: boolean;
+  allowWeekend?: boolean;
+
+  // Additional project details
+
+  startDate?: string;
+  billingType?: "Billable" | "Non-Billable";
+  billingRate?: number;
+  commercialBillingModel?: CommercialBillingModel;
+  workPackages?: WorkPackage[];
+  teamMembers?: TeamMember[];
+  governance?: TimesheetGovernance;
+}
+
+
+
+
+export interface ProjectViewProps {
+  projects: Project[];
+  totalProjects: number;
+  onProjectClick: (project: Project) => void;
+  onLogTime: (project: Project) => void;
+}
+
+
+export type CreateProjectInput = Omit<
+  Project,
+  "id" | "loggedHours"
+>;

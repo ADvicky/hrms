@@ -2642,12 +2642,22 @@ import {
   addDays,
 } from "@/app/utils/timesheetUtils";
 
+import type {
+  DailyTaskEntry,
+} from "@/app/type/dailyTaskTypes";
 
+import {
+  initialDailyTasks,
+} from "@/app/data/dailyTaskData";
 
 
 function TaskTimesheet() {
 
 
+
+// Actual task entries
+const [dailyTasks, setDailyTasks] =
+  useState<DailyTaskEntry[]>(initialDailyTasks);
   const [type,setType] = useState<"timesheet"|"teamapprovals"|"timelog">("timesheet")
   const [taskSheet,setTaskSheet] = useState<"weeklymatrix"|"daily">("weeklymatrix")
   const [selectedWeek, setSelectedWeek] = useState<Date>(
@@ -3349,15 +3359,14 @@ Submit for Approvel
 )}
 
 {taskSheet === "daily" && (
-
   <DailyTaskSheet
     rows={currentRows}
+    entries={dailyTasks}
+    setEntries={setDailyTasks}
     selectedWeek={selectedWeek}
     selectedDay={selectedDay}
     onDayChange={setSelectedDay}
-    onUpdateRow={handleUpdateRow}
   />
-
 )}
 
 <div className='grid grid-cols-1 grid-cols-[minmax(0,1fr)_400px] gap-4 p-4'>

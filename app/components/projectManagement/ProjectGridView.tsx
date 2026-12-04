@@ -1,47 +1,49 @@
-import React from "react";
+import React, { useState } from "react";
 
 import { FolderKanban } from "lucide-react";
 
-import type { ProjectViewProps } from "./projectTypes";
+import type {Project, ProjectViewProps } from "../../type/projectTypes";
 
-import {
-  getBudgetPercentage,
-  getInitials,
-  statusConfig,
-} from "./projectUtils";
-
+import { getBudgetPercentage, getInitials, statusConfig } from "@/app/utils/projectUtils";
+import LogTimeDialog from "./LogTimeDialog";
 
 function ProjectGridView({
   projects,
   totalProjects,
+  onProjectClick,
+  onLogTime,
 }: ProjectViewProps) {
-
+  const [logTimeOpen, setLogTimeOpen] =
+    useState(false);
+  
+  
+  
+  
+    const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   return (
-
-    <div className="
+    <div
+      className="
       w-full min-w-0
       rounded-xl
       border border-gray-200
       dark:border-white/15
       bg-white dark:bg-slate-900
-    ">
-
-     
-
-      <div className="
+    "
+    >
+      <div
+        className="
         grid grid-cols-1
         md:grid-cols-2
         xl:grid-cols-3
         gap-4 lg:gap-5
         w-full min-w-0
         p-4 lg:p-6
-      ">
-
+      "
+      >
         {projects.map((project) => {
-
           const percentage = getBudgetPercentage(
             project.loggedHours,
-            project.budgetHours
+            project.budgetHours,
           );
 
           const status = statusConfig[project.status];
@@ -51,7 +53,6 @@ function ProjectGridView({
           const isAtRisk = project.status === "At Risk";
 
           return (
-
             <div
               key={project.id}
               className="
@@ -64,29 +65,37 @@ function ProjectGridView({
                 dark:border-white/15
                 hover:border-secondary/60
                 transition-colors duration-200
+                cursor-pointer
               "
+               onClick={() => onProjectClick(project)}
             >
-
-
               <div className="flex flex-col gap-1.5">
-
-                <div className="
+                <div
+                  className="
                   flex flex-wrap
                   items-start justify-between
                   gap-2
-                ">
-
-                  <h3 className="
-                    flex-1 min-w-0
-                    text-base lg:text-lg
-                    font-semibold
-                    leading-snug
-                    break-words
-                  ">
-                    {project.name}
+                "
+                >
+                  <h3 className="flex-1 min-w-0 text-lg font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => onProjectClick(project)}
+                      className="
+      text-left
+      hover:text-primary
+      hover:underline
+      cursor-pointer
+      transition-colors
+      break-words
+    "
+                    >
+                      {project.name}
+                    </button>
                   </h3>
 
-                  <span className={`
+                  <span
+                    className={`
                     inline-flex items-center
                     gap-1.5 shrink-0
                     px-2 py-1
@@ -94,46 +103,37 @@ function ProjectGridView({
                     text-xs font-medium
                     whitespace-nowrap
                     ${status.className}
-                  `}>
-
+                  `}
+                  >
                     <StatusIcon size={14} />
 
                     {project.status}
-
                   </span>
-
                 </div>
 
-
-               
-
-                <div className="
+                <div
+                  className="
                   flex flex-wrap items-center
                   gap-x-1 gap-y-1
                   text-sm
                   text-gray-500
                   dark:text-gray-400
-                ">
-
-                  <span className="
+                "
+                >
+                  <span
+                    className="
                     font-mono font-medium
                     text-primary
-                  ">
+                  "
+                  >
                     {project.id}
                   </span>
 
                   <span>·</span>
 
-                  <span>
-                    {project.client}
-                  </span>
-
+                  <span>{project.client}</span>
                 </div>
-
               </div>
-
-
-              
 
               <p
                 title={project.description}
@@ -150,22 +150,20 @@ function ProjectGridView({
                 {project.description || "No description available."}
               </p>
 
-
-              
-
-              <div className="
+              <div
+                className="
                 flex flex-col gap-2
                 mt-auto
-              ">
-
-                <div className="
+              "
+              >
+                <div
+                  className="
                   flex items-center
                   justify-between gap-2
                   text-sm
-                ">
-
+                "
+                >
                   <span className="font-medium">
-
                     {project.loggedHours.toLocaleString()}
 
                     {" / "}
@@ -173,35 +171,28 @@ function ProjectGridView({
                     {project.budgetHours.toLocaleString()}
 
                     {" hrs"}
-
                   </span>
 
-                  <span className={`
+                  <span
+                    className={`
                     shrink-0
-                    ${isAtRisk
-                      ? "text-red-600 font-medium"
-                      : "text-gray-500 dark:text-gray-400"
+                    ${
+                      isAtRisk
+                        ? "text-red-600 font-medium"
+                        : "text-gray-500 dark:text-gray-400"
                     }
-                  `}>
-
+                  `}
+                  >
                     {percentage}%
-
                   </span>
-
                 </div>
-
-
-             
 
                 <div
                   role="progressbar"
                   aria-label="Budget utilization"
                   aria-valuemin={0}
                   aria-valuemax={100}
-                  aria-valuenow={Math.min(
-                    100,
-                    Math.max(0, percentage)
-                  )}
+                  aria-valuenow={Math.min(100, Math.max(0, percentage))}
                   aria-valuetext={`${percentage}% of budget used`}
                   className="
                     w-full h-2
@@ -210,47 +201,36 @@ function ProjectGridView({
                     overflow-hidden
                   "
                 >
-
                   <div
                     className={`
                       h-full rounded-full
                       transition-all duration-300
-                      ${isAtRisk
-                        ? "bg-red-600"
-                        : "bg-secondary"
-                      }
+                      ${isAtRisk ? "bg-red-600" : "bg-secondary"}
                     `}
                     style={{
-                      width: `${Math.min(
-                        100,
-                        Math.max(0, percentage)
-                      )}%`,
+                      width: `${Math.min(100, Math.max(0, percentage))}%`,
                     }}
                   />
-
                 </div>
-
               </div>
 
-
-             
-
-              <div className="
+              <div
+                className="
                 flex flex-wrap items-center
                 justify-between gap-3
                 pt-4
                 border-t border-gray-200
                 dark:border-white/10
-              ">
-
-              
-
-                <div className="
+              "
+              >
+                <div
+                  className="
                   flex items-center gap-2
                   min-w-0
-                ">
-
-                  <div className="
+                "
+                >
+                  <div
+                    className="
                     flex items-center
                     justify-center
                     size-8 shrink-0
@@ -258,25 +238,20 @@ function ProjectGridView({
                     bg-secondary
                     text-white
                     text-xs font-semibold
-                  ">
-
+                  "
+                  >
                     {getInitials(project.lead)}
-
                   </div>
 
-                  <span className="
+                  <span
+                    className="
                     text-sm font-medium
                     truncate
-                  ">
-
+                  "
+                  >
                     {project.lead}
-
                   </span>
-
                 </div>
-
-
-                
 
                 <button
                   type="button"
@@ -292,55 +267,41 @@ function ProjectGridView({
                     hover:bg-primary/25
                     transition-colors duration-200
                     cursor-pointer
+                    
                   "
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onLogTime(project);
+                  }}
                 >
-
                   Log Time
-
                 </button>
-
               </div>
-
             </div>
-
           );
-
         })}
-
       </div>
 
-
- 
-
       {projects.length === 0 && (
-
-        <div className="
+        <div
+          className="
           flex flex-col
           items-center justify-center
           gap-3 py-12 px-4
-        ">
+        "
+        >
+          <FolderKanban size={36} className="text-gray-400" />
 
-          <FolderKanban
-            size={36}
-            className="text-gray-400"
-          />
-
-          <h3 className="font-semibold">
-            No projects found
-          </h3>
+          <h3 className="font-semibold">No projects found</h3>
 
           <p className="text-sm text-gray-500">
             Try changing your search or filters.
           </p>
-
         </div>
-
       )}
 
-
-      
-
-      <div className="
+      <div
+        className="
         flex flex-col sm:flex-row
         items-start sm:items-center
         justify-between gap-2
@@ -350,34 +311,24 @@ function ProjectGridView({
         text-sm
         text-gray-500
         dark:text-gray-400
-      ">
-
+      "
+      >
         <p>
-
           Showing{" "}
-
-          <span className="font-semibold text-primary">
-            {projects.length}
-          </span>
-
+          <span className="font-semibold text-primary">{projects.length}</span>
           {" of "}
-
-          <span className="font-semibold text-primary">
-            {totalProjects}
-          </span>
-
+          <span className="font-semibold text-primary">{totalProjects}</span>
           {" projects"}
-
         </p>
 
-        <p>
-          Project tasks, staffing, and governance rules
-        </p>
-
+        <p>Project tasks, staffing, and governance rules</p>
       </div>
-
+            <LogTimeDialog
+        open={logTimeOpen}
+        onOpenChange={setLogTimeOpen}
+        project={selectedProject}
+      />
     </div>
-
   );
 }
 

@@ -6,21 +6,17 @@ import {
   FileText,
 } from "lucide-react";
 
-import type { ProjectStatus } from "./projectTypes";
+import type { ProjectStatus } from "@/app/type/projectTypes";
 import type { LucideIcon } from "lucide-react";
 
 
-// Calculate budget utilization
 
 export const getBudgetPercentage = (
   loggedHours: number,
-  budgetHours: number
+  budgetHours: number,
 ) => {
-  return budgetHours > 0
-    ? Math.round((loggedHours / budgetHours) * 100)
-    : 0;
+  return budgetHours > 0 ? Math.round((loggedHours / budgetHours) * 100) : 0;
 };
-
 
 // Generate employee initials
 
@@ -35,7 +31,6 @@ export const getInitials = (name: string) => {
 };
 
 
-// Format project due date
 
 export const formatDate = (date: string) => {
   return new Date(date).toLocaleDateString("en-US", {
@@ -47,7 +42,6 @@ export const formatDate = (date: string) => {
 };
 
 
-// Status configuration
 
 export const statusConfig: Record<
   ProjectStatus,

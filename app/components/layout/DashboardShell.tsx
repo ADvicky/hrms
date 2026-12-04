@@ -101,7 +101,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import Image from "next/image";
 import NavBar from "@/app/components/layout/NavBar";
 import Sidebar from "@/app/components/layout/Sidebar";
@@ -132,6 +132,9 @@ export default function DashboardShell({
         bg-background dark:bg-black
         text-slate-900 dark:text-gray-300
       "
+      style={{
+        "--dashboard-sidebar-width": sidebarHide ? "72px" : "256px",
+      } as CSSProperties}
     >
 
   

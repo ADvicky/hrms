@@ -1,73 +1,175 @@
-import type { NextAuthOptions} from "next-auth"
-import  CredentialsProvider  from "next-auth/providers/credentials"
+// import type { NextAuthOptions} from "next-auth"
+// import  CredentialsProvider  from "next-auth/providers/credentials"
 
 
 
-// export const authOptions:NextAuthOptions ={
+// // export const authOptions:NextAuthOptions ={
 
-//     session:{
-//        strategy:"jwt",
-//        maxAge:12 * 60 * 60
-//     },
+// //     session:{
+// //        strategy:"jwt",
+// //        maxAge:12 * 60 * 60
+// //     },
 
-//     providers :[
-//         CredentialsProvider({
-//             name:"Credentials",
+// //     providers :[
+// //         CredentialsProvider({
+// //             name:"Credentials",
 
 
-//             Credentials:{
-//                 email:{
-//                     label:"Email",
-//                     type:"email"
-//                 },
-//                 password:{
-//                     label:"Password",
-//                     type:"password"
-//                 }
+// //             Credentials:{
+// //                 email:{
+// //                     label:"Email",
+// //                     type:"email"
+// //                 },
+// //                 password:{
+// //                     label:"Password",
+// //                     type:"password"
+// //                 }
+// //             },
+// //             async authorize(credentials){
+// //                 if(!credentials?.email || !credentials.password){
+// //                 return null;
+// //                 }
+// //                 const response = await fetch(`${process.env.API_URL}/api/auth/login`,{
+// //                  method:"POST",
+// //                 headers:{
+// //                     "Content-Type" :"application/json"
+// //                 },
+// //                 body:JSON.stringify({
+// //                   email:credentials.email,
+// //                   password:credentials.password
+// //                 }),
+// //                 cache:"no-store"
+// //                 })
+// //                 if(!response.ok){
+// //                     return null;
+// //                 }
+// //                 const data = await response.json()
+// //                 if(!data.user?.id){
+// //                     return null
+// //                 }
+// //                 return({
+// //                     id:String(data.user?.id),
+// //                     name:data.user?.name ?? data.user?.email,
+// //                     email: data.user.email,
+// //                     role: data.user.role,
+// //                 })
+// //             }
+// //         })
+// //     ],
+// //     callbacks:{
+// //         async jwt({token ,user}){
+// //             if(!user){
+// //                 return null
+// //             }
+// //                if (user) {
+// //         token.id = user.id;
+// //         token.role = user.role;
+// //       }
+// //       return token;
+// //         }
+// //     },
+// //     async session({ session, token }) {
+
+// //       if (session.user) {
+// //         session.user.id = token.id;
+// //         session.user.role = token.role;
+// //       }
+
+// //       return session;
+// //     },
+// //     pages: {
+// //     signIn: "/signin",
+// //     error: "/signin",
+// //   },
+// //   secret: process.env.NEXTAUTH_SECRET,
+// //   }
+
+
+
+
+// export const authOptions: NextAuthOptions = {
+
+
+//   session: {
+//     strategy: "jwt",
+//     maxAge: 12 * 60 * 60,
+//   },
+
+//   providers: [
+//     CredentialsProvider({
+//       name: "Credentials",
+
+//       credentials: {
+//         email: {
+//           label: "Email",
+//           type: "email",
+//         },
+
+//         password: {
+//           label: "Password",
+//           type: "password",
+//         },
+//       },
+
+     
+//       async authorize(credentials) {
+
+//         if (!credentials?.email || !credentials?.password) {
+//           return null;
+//         }
+
+//         const response = await fetch(
+//           `${process.env.API_URL}/auth/login`,
+          
+//           {
+//             method: "POST",
+
+//             headers: {
+//               "Content-Type": "application/json",
 //             },
-//             async authorize(credentials){
-//                 if(!credentials?.email || !credentials.password){
-//                 return null;
-//                 }
-//                 const response = await fetch(`${process.env.API_URL}/api/auth/login`,{
-//                  method:"POST",
-//                 headers:{
-//                     "Content-Type" :"application/json"
-//                 },
-//                 body:JSON.stringify({
-//                   email:credentials.email,
-//                   password:credentials.password
-//                 }),
-//                 cache:"no-store"
-//                 })
-//                 if(!response.ok){
-//                     return null;
-//                 }
-//                 const data = await response.json()
-//                 if(!data.user?.id){
-//                     return null
-//                 }
-//                 return({
-//                     id:String(data.user?.id),
-//                     name:data.user?.name ?? data.user?.email,
-//                     email: data.user.email,
-//                     role: data.user.role,
-//                 })
-//             }
-//         })
-//     ],
-//     callbacks:{
-//         async jwt({token ,user}){
-//             if(!user){
-//                 return null
-//             }
-//                if (user) {
+
+//             body: JSON.stringify({
+//               email: credentials.email,
+//               password: credentials.password,
+//             }),
+
+//             cache: "no-store",
+//           }
+//         );
+
+//         if (!response.ok) {
+//           return null;
+//         }
+
+//         const data = await response.json();
+
+//         if (!data.user?.id) {
+//           return null;
+//         }
+
+//         return {
+//           id: String(data.user.id),
+//           name: data.user.name ?? data.user.email,
+//           email: data.user.email,
+//           role: data.user.role,
+//         };
+//       },
+//     }),
+//   ],
+
+ 
+//   callbacks: {
+
+//     async jwt({ token, user }) {
+
+//       if (user) {
 //         token.id = user.id;
 //         token.role = user.role;
 //       }
+
 //       return token;
-//         }
 //     },
+
 //     async session({ session, token }) {
 
 //       if (session.user) {
@@ -77,115 +179,505 @@ import  CredentialsProvider  from "next-auth/providers/credentials"
 
 //       return session;
 //     },
-//     pages: {
+//   },
+
+ 
+//   pages: {
 //     signIn: "/signin",
 //     error: "/signin",
 //   },
+
+  
 //   secret: process.env.NEXTAUTH_SECRET,
-//   }
+// };
 
 
+import "server-only";
+
+import type { NextAuthOptions } from "next-auth";
+
+import CredentialsProvider from "next-auth/providers/credentials";
+
+import axios from "axios";
+
+import { postPyApi } from "@/app/lib/api/pythonApi";
+
+import type {
+  LoginResponse,
+  LoginPayload,
+} from "@/app/type/auth";
+import { refreshTokenLogic } from "./refreshToken";
+
+import {
+  getTokenExpiry,
+  isTokenExpired,
+} from "./tokenUtils";
 
 
 export const authOptions: NextAuthOptions = {
 
 
+
   session: {
     strategy: "jwt",
-    maxAge: 12 * 60 * 60,
+    maxAge: 43200, 
   },
 
+
+  
+
+  jwt: {
+    maxAge: 43200,
+  },
+
+
+  
+
   providers: [
+
     CredentialsProvider({
+
       name: "Credentials",
 
       credentials: {
-        email: {
-          label: "Email",
-          type: "email",
+
+        username: {
+          label: "Username",
+          type: "text",
         },
 
         password: {
           label: "Password",
           type: "password",
         },
+
       },
 
-     
+
       async authorize(credentials) {
 
-        if (!credentials?.email || !credentials?.password) {
+        
+        if (
+          !credentials?.username?.trim() ||
+          !credentials?.password
+        ) {
           return null;
         }
 
-        const response = await fetch(
-          `${process.env.API_URL}/api/auth/login`,
-          {
-            method: "POST",
 
-            headers: {
-              "Content-Type": "application/json",
+       
+        const loginPayload: LoginPayload = {
+
+          email: credentials.username.trim(),
+
+          password: credentials.password,
+
+        };
+
+
+        try {
+
+          
+          const loginRes = await postPyApi<
+            LoginResponse,
+            LoginPayload
+          >(
+            "auth/login",
+            loginPayload
+          );
+
+
+         
+          const data = loginRes?.data;
+
+          if (
+            !data?.access_token ||
+            data.userDetails?.userId == null ||
+            !data.userDetails.roleName
+          ) {
+            return null;
+          }
+
+
+          
+          return {
+
+            id: String(data.userDetails.userId),
+
+            name: data.userDetails.username,
+
+            email: data.userDetails.email,
+
+            token: {
+
+              access_token: data.access_token,
+
+              refresh_token: data.refresh_token,
+
+              token_type: data.token_type,
+
+              expires_in: data.expires_in,
+
+              expires_at: data.expires_at,
+
+              userDetails: data.userDetails,
+
             },
 
-            body: JSON.stringify({
-              email: credentials.email,
-              password: credentials.password,
-            }),
+          };
 
-            cache: "no-store",
+
+        } catch (error: unknown) {
+
+          if (axios.isAxiosError(error)) {
+
+            console.error(
+              "Login API failed:",
+              error.response?.status
+            );
+
+          } else {
+
+            console.error("Unexpected login error");
+
           }
-        );
 
-        if (!response.ok) {
           return null;
+
         }
 
-        const data = await response.json();
-
-        if (!data.user?.id) {
-          return null;
-        }
-
-        return {
-          id: String(data.user.id),
-          name: data.user.name ?? data.user.email,
-          email: data.user.email,
-          role: data.user.role,
-        };
       },
+
     }),
+
   ],
 
- 
+
+
+
   callbacks: {
 
+
+    // SIGN-IN CALLBACK
+    async signIn({ user }) {
+
+      return Boolean(user.token?.access_token);
+
+    },
+
+
+    // JWT CALLBACK
+    // async jwt({ token, user }) {
+
+
+    //   // Initial login
+    //   if (user?.token) {
+
+    //     const t = user.token;
+
+
+    //     token.access_token = t.access_token;
+
+    //     token.refresh_token = t.refresh_token;
+
+    //     token.token_type = t.token_type;
+
+    //     token.expires_in = t.expires_in;
+
+
+    //     // Convert expiration to seconds
+    //     let expiresAt = Number(t.expires_at);
+
+    //     if (expiresAt > 9999999999) {
+
+    //       expiresAt = Math.floor(expiresAt / 1000);
+
+    //     }
+
+
+    //     // Calculate expiration if expires_at is missing
+    //     if (!Number.isFinite(expiresAt) || expiresAt <= 0) {
+
+    //       const expiresIn = Number(t.expires_in);
+
+    //       expiresAt =
+    //         Number.isFinite(expiresIn) && expiresIn > 0
+    //           ? Math.floor(Date.now() / 1000) + expiresIn
+    //           : 0;
+
+    //     }
+
+
+    //     token.expires_at = expiresAt;
+
+
+    //     // User information
+    //     token.userId = String(t.userDetails.userId);
+
+    //     token.username = t.userDetails.username;
+
+    //     token.email = t.userDetails.email;
+
+    //     token.role = t.userDetails.roleName;
+
+
+    //     // Organization information
+    //     token.organizationId =
+    //       t.userDetails.organizationId;
+
+    //     token.organizationName =
+    //       t.userDetails.organizationName;
+
+
+    //     // User permissions
+    //     token.permissions =
+    //       t.userDetails.permissions || {};
+
+
+    //     token.refreshError = false;
+
+    //     return token;
+
+    //   }
+
+
+    //   // Check access token expiration
+    //   const now = Math.floor(Date.now() / 1000);
+
+    //   const EXPIRY_BUFFER_SECONDS = 30;
+
+
+    //   // Access token is still valid
+    //   if (
+    //     token.expires_at &&
+    //     now < token.expires_at - EXPIRY_BUFFER_SECONDS
+    //   ) {
+
+    //     return token;
+
+    //   }
+
+
+    //   // Refresh API integration will be added next.
+    //   // Until then, expired tokens must not be used.
+    //   return {
+
+    //     ...token,
+
+    //     refreshError: true,
+
+    //   };
+
+    // },
     async jwt({ token, user }) {
 
-      if (user) {
-        token.id = user.id;
-        token.role = user.role;
-      }
+  
 
-      return token;
-    },
+  if (user?.token) {
 
-    async session({ session, token }) {
+    const t = user.token;
 
-      if (session.user) {
-        session.user.id = token.id;
-        session.user.role = token.role;
-      }
+    token.access_token = t.access_token;
 
-      return session;
-    },
-  },
+    token.refresh_token = t.refresh_token;
 
- 
-  pages: {
-    signIn: "/signin",
-    error: "/signin",
-  },
+    token.token_type = t.token_type;
+
+    token.expires_in = t.expires_in;
+
+    token.expires_at = getTokenExpiry(
+      t.expires_at,
+      t.expires_in
+    );
+
+
+   
+    token.userId = String(t.userDetails.userId);
+
+    token.username = t.userDetails.username;
+
+    token.email = t.userDetails.email;
+
+    token.role = t.userDetails.roleName;
+
+
+   
+    token.organizationId =
+      t.userDetails.organizationId;
+
+    token.organizationName =
+      t.userDetails.organizationName;
+
+
+   
+    token.permissions =
+      t.userDetails.permissions || {};
+
+
+    token.refreshError = false;
+
+    return token;
+
+  }
+
 
   
+
+  if (token.refreshError) {
+
+    return token;
+
+  }
+
+
+
+
+  if (
+    token.access_token &&
+    !isTokenExpired(token.expires_at)
+  ) {
+
+    return token;
+
+  }
+
+
+ 
+
+  return await refreshTokenLogic(token);
+
+},
+
+
+    
+    // async session({ session, token }) {
+
+    //   session.expiresAt = token.expires_at;
+
+    //   session.refreshError = token.refreshError;
+
+
+    //   if (token.refreshError) {
+
+    //     session.error = "RefreshAccessTokenError";
+
+    //   }
+
+
+    //   if (token.userId) {
+
+    //     session.user = {
+
+    //       id: token.userId,
+
+    //       userId: token.userId,
+
+    //       name: token.username,
+
+    //       username: token.username || "",
+
+    //       email: token.email,
+
+    //       role: token.role || "user",
+
+    //       organizationId: token.organizationId,
+
+    //       organizationName: token.organizationName,
+
+    //       permissions: token.permissions || {},
+
+    //     };
+
+    //   }
+
+
+    //   return session;
+
+    // },
+
+async session({ session, token }) {
+
+  session.expiresAt = token.expires_at;
+
+  session.refreshError = token.refreshError;
+
+  if (token.refreshError) {
+
+    session.error = "RefreshAccessTokenError";
+
+  }
+
+
+  if (token.userId) {
+
+    session.user = {
+
+      id: token.userId,
+
+      userId: token.userId,
+
+      name: token.username,
+
+      username: token.username || "",
+
+      email: token.email,
+
+      role: token.role || "user",
+
+      organizationId: token.organizationId,
+
+      organizationName: token.organizationName,
+
+      permissions: token.permissions || {},
+
+    };
+
+  }
+
+  return session;
+
+},
+    
+    async redirect({ url, baseUrl }) {
+
+      try {
+
+        const target = new URL(url, baseUrl);
+
+        if (
+          target.origin === new URL(baseUrl).origin
+        ) {
+
+          return target.toString();
+
+        }
+
+      } catch {
+
+       
+
+      }
+
+      return `${baseUrl}/dashboard`;
+
+    },
+
+  },
+
+
+
+
+  pages: {
+
+    signIn: "/signin",
+
+    error: "/signin",
+
+  },
+
+
+  
+
   secret: process.env.NEXTAUTH_SECRET,
+
 };
