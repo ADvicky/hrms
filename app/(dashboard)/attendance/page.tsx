@@ -25,9 +25,9 @@ const initialDate = new Date();
 
 
 const attendanceData = [
-  { name: "Present", value: 92, color: "#23834D" },
-  { name: "Absent", value: 5, color: "#FF0000" },
-  { name: "Late", value: 3, color: "#D1D5DB" },
+  { name: "Present", value: 92, color: "var(--color-secondary)" },
+  { name: "Absent", value: 5, color: "var(--color-attendance-absent)" },
+  { name: "Late", value: 3, color: "var(--color-muted-light)" },
 ];
 
 
@@ -115,7 +115,7 @@ export default function Attendence() {
     min-w-0 self-start
     rounded-md bg-white p-2
     text-gray-900 hover:shadow-md
-    dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)]
+    dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_var(--shadow-accent)]
   "
 >
   <DayPicker
@@ -180,7 +180,7 @@ export default function Attendence() {
   />
 </div>
             <div className='flex min-w-0 flex-col gap-6'>
-<div className="flex min-w-0  gap-4 rounded-md bg-white dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] p-4 xl:flex-col dark:bg-slate-800 hover:shadow-md">
+<div className="flex min-w-0  gap-4 rounded-md bg-white dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_var(--shadow-accent)] p-4 xl:flex-col dark:bg-slate-800 hover:shadow-md">
     <h1 className='text-2xl font-bold dark:text-white'>Attendence Summary</h1>
 <div className='flex justify-center items-center gap-12'>
         <div className="relative h-52 w-52 shrink-0">
@@ -265,7 +265,7 @@ export default function Attendence() {
 
             </div>
             <div className='w-full px-8 '>
-<div className="w-full overflow-x-auto rounded-md border bg-white border-gray-200 dark:!border dark:!border-white/15  dark:!text-white dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] ">
+<div className="w-full overflow-x-auto rounded-md border bg-white border-gray-200 dark:!border dark:!border-white/15  dark:!text-white dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_var(--shadow-accent)] ">
         <h1 className='text-xl font-bold py-5 px-4'>Recent Attendence</h1>
         <table className="w-full border-collapse text-left ">
             

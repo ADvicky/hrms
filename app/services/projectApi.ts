@@ -2,10 +2,12 @@ import type {
   Project,
   CreateProjectInput,
   ProjectCreationDefaults,
+  SaveProjectDraftInput,
 } from "@/app/type/projectTypes";
 
 const API_URL = "/api/projects";
 const CREATE_DEFAULTS_API_URL = "/api/projects/create-defaults";
+const DRAFTS_API_URL = `${API_URL}/drafts`;
 
 // ======================================
 // Reusable request function
@@ -78,5 +80,12 @@ export function updateProject(
   return request<Project>(`${API_URL}/${encodeURIComponent(id)}`, {
     method: "PUT",
     body: JSON.stringify(data),
+  });
+}
+
+export function saveProjectDraft(draft: SaveProjectDraftInput): Promise<Project> {
+  return request<Project>(DRAFTS_API_URL, {
+    method: "POST",
+    body: JSON.stringify(draft),
   });
 }

@@ -31,8 +31,8 @@ function ManagementModal({
       sx: (theme) => ({
         backgroundColor:
           theme.palette.mode === "dark"
-            ? "#000000"
-            : "#ffffff",
+            ? "var(--color-black)"
+            : "var(--color-white)",
 
         backgroundImage: "none",
         color: theme.palette.text.primary,

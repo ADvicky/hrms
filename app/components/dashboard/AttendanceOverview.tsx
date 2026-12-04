@@ -19,9 +19,9 @@ import PayRole from "./PayRole";
 import { useState } from "react";
 
 const attendanceData = [
-  { name: "Present", value: 92, color: "#23834D" },
-  { name: "Absent", value: 5, color: "#FF0000" },
-  { name: "Late", value: 3, color: "#D1D5DB" },
+  { name: "Present", value: 92, color: "var(--color-secondary)" },
+  { name: "Absent", value: 5, color: "var(--color-attendance-absent)" },
+  { name: "Late", value: 3, color: "var(--color-muted-light)" },
 ];
 
 const weeklyData = [
@@ -161,7 +161,7 @@ const options = ["This Month", "Last Month", "This Year"];
 //  </div>
 
 <div className="w-full min-w-0 px-2">
-  <div className="w-full rounded-md p-3 hover:shadow-md dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] pt-3 pb-3 bg-white hover:shadow-md dark:!border dark:!border-white/15 dark:!bg-slate-700/20">
+  <div className="w-full rounded-md p-3 hover:shadow-md dark:hover:shadow-[0_0_8px_var(--shadow-accent)] pt-3 pb-3 bg-white hover:shadow-md dark:!border dark:!border-white/15 dark:!bg-slate-700/20">
 
    
     <div

@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 // import { Plus, Search,LayoutGrid, List, ArrowUpDown, ArrowDownToLine } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
   Plus,
   Search,
@@ -22,7 +23,7 @@ import {
 import DashboardKpiCards, {
   type KpiCard,
 } from "@/app/components/DashboardKpiCards";
-import type { Project } from "@/app/type/projectTypes";
+import type { Project, ProjectStatus } from "@/app/type/projectTypes";
 
 import ProjectListView from "@/app/components/projectManagement/ProjectListView";
 
@@ -32,9 +33,8 @@ import * as XLSX from "xlsx";
 import ProjectDetailsDrawer from "@/app/components/projectManagement/ProjectDetailsDrawer";
 
 
-import LogTimeDialog from
-  "@/app/components/projectManagement/LogTimeDialog";
-  import { useProjects } from "@/app/hook/useProjects";
+import LogTimeDialog from "@/app/components/projectManagement/LogTimeDialog";
+import { useProjects, useUpdateProject } from "@/app/hook/useProjects";
 import { useProjectStore } from "@/app/store/projectStore";
 
 
@@ -146,6 +146,8 @@ const projectKpiData: KpiCard[] = [
     ],
   },
 ];
+
+const allowLocalDevelopmentProjects = process.env.NODE_ENV === "development";
 
 // const statusConfig = {
 //   "On Track": {
@@ -343,35 +345,34 @@ const projectKpiData: KpiCard[] = [
 function ProjectManagement() {
   const router = useRouter();
 
-const {
+  const {
     data: apiProjects = [],
     isPending,
     isError,
+    isSuccess,
     error,
-    isFetching,
     refetch,
   } = useProjects();
+  const updateProject = useUpdateProject();
+  const pendingStatusSave = useRef<Promise<Project> | null>(null);
+  const createdProjects = useProjectStore((state) => state.createdProjects);
+  const updateCreatedProject = useProjectStore((state) => state.updateCreatedProject);
 
-const createdProjects = useProjectStore(
-  (state) => state.createdProjects,
-);
-const setProjectToEdit = useProjectStore(
-  (state) => state.setProjectToEdit,
-);
-const clearProjectToEdit = useProjectStore(
-  (state) => state.clearProjectToEdit,
-);
-const clearProjectFormDraft = useProjectStore(
-  (state) => state.clearProjectFormDraft,
-);
-const apiProjectIds = new Set(apiProjects.map((project) => project.id));
-const projects = [
-  ...createdProjects.filter((project) => !apiProjectIds.has(project.id)),
-  ...apiProjects,
-];
+  useEffect(() => {
+    const persistence = useProjectStore.persist;
+    if (allowLocalDevelopmentProjects && persistence && !persistence.hasHydrated()) {
+      void persistence.rehydrate();
+    }
+  }, []);
 
-const [logTimeOpen, setLogTimeOpen] =
-  useState(false);
+  const apiProjectIds = new Set(apiProjects.map((project) => project.id));
+  const projects = allowLocalDevelopmentProjects && isSuccess
+    ? [
+        ...createdProjects.filter((project) => !apiProjectIds.has(project.id)),
+        ...apiProjects,
+      ]
+    : apiProjects;
+  const [logTimeOpen, setLogTimeOpen] = useState(false);
 
 
 
@@ -399,11 +400,38 @@ const handleLogTime = (project: Project) => {
     setDrawerOpen(true);
   };
 
-  const handleEditProject = (project: Project) => {
-    setProjectToEdit(project);
-    clearProjectFormDraft();
+  const handleEditProject = async (project: Project) => {
+    await pendingStatusSave.current?.catch(() => undefined);
     setDrawerOpen(false);
-    router.push("/project-management/create-project/");
+    router.push(`/project-management/create-project?edit=${encodeURIComponent(project.id)}`);
+  };
+
+  const handleStatusChange = (project: Project, status: ProjectStatus) => {
+    if (pendingStatusSave.current || project.status === status) return;
+
+    const { id, loggedHours, ...settings } = project;
+    const save = updateProject.mutateAsync(
+      { id, project: { ...settings, status } },
+      {
+        onSuccess: (updatedProject) => {
+          updateCreatedProject({
+            ...updatedProject,
+            loggedHours: updatedProject.loggedHours ?? loggedHours,
+          });
+          toast.success(`Project marked as ${updatedProject.status}`, {
+            description: updatedProject.name,
+          });
+        },
+      },
+    );
+    pendingStatusSave.current = save;
+    void save.catch((error: unknown) => {
+      toast.error("Could not update project status", {
+        description: error instanceof Error ? error.message : undefined,
+      });
+    }).finally(() => {
+      pendingStatusSave.current = null;
+    });
   };
 
   const [view, setView] = useState<"grid" | "list">("grid");
@@ -649,10 +677,7 @@ if (isError && projects.length === 0) {
             transition-colors duration-200
             cursor-pointer
           "
-          onClick={() => {
-            clearProjectToEdit();
-            router.push("/project-management/create-project/");
-          }}
+          onClick={() => router.push("/project-management/create-project/")}
         >
           <Plus size={18} className="shrink-0" />
           New Project
@@ -800,6 +825,7 @@ if (isError && projects.length === 0) {
                   "On Track",
                   "At Risk",
                   "Planning",
+                  "Completed",
                 ].map((status) => {
                   const count =
                     status === "All Projects"
@@ -988,6 +1014,11 @@ if (isError && projects.length === 0) {
                 </tr>
             </tbody>
         </table> */}
+        {updateProject.isError && (
+          <p role="alert" className="mb-3 text-sm text-red-600 dark:text-red-400">
+            Could not update status. {updateProject.error.message}
+          </p>
+        )}
         <div
           className="
   flex items-center gap-1
@@ -1045,45 +1076,39 @@ if (isError && projects.length === 0) {
     );
   })} */}
 
-        {view === "list" ? (
-
-  // <ProjectListView
-  //   projects={sortedProjects}
-  //   totalProjects={projects.length}
-  //   onProjectClick={handleProjectClick}
-  //   onLogTime={handleLogTime}
-  // />
-  <ProjectListView
-  projects={sortedProjects}
-  totalProjects={projects.length}
-  onProjectClick={handleProjectClick}
-  onLogTime={handleLogTime}
-/>
-
-) : (
-
-  <ProjectGridView
-    projects={sortedProjects}
-    totalProjects={projects.length}
-    onProjectClick={handleProjectClick}
-    onLogTime={handleLogTime}
-  />
-
-)}
+          {view === "list" ? (
+            <ProjectListView
+              projects={sortedProjects}
+              totalProjects={projects.length}
+              onProjectClick={handleProjectClick}
+              onLogTime={handleLogTime}
+              onEditProject={handleEditProject}
+              onStatusChange={handleStatusChange}
+              isStatusSaving={updateProject.isPending}
+            />
+          ) : (
+            <ProjectGridView
+              projects={sortedProjects}
+              totalProjects={projects.length}
+              onProjectClick={handleProjectClick}
+              onLogTime={handleLogTime}
+              onEditProject={handleEditProject}
+            />
+          )}
         </div>
         <ProjectDetailsDrawer
-  open={drawerOpen}
-  onOpenChange={setDrawerOpen}
-  project={selectedProject}
-  onEditProject={handleEditProject}
-  onLogTime={handleLogTime}
-/>
+          open={drawerOpen}
+          onOpenChange={setDrawerOpen}
+          project={selectedProject}
+          onEditProject={handleEditProject}
+          onLogTime={handleLogTime}
+        />
 
-<LogTimeDialog
-  open={logTimeOpen}
-  onOpenChange={setLogTimeOpen}
-  project={selectedProject}
-/>
+        <LogTimeDialog
+          open={logTimeOpen}
+          onOpenChange={setLogTimeOpen}
+          project={selectedProject}
+        />
       </div>
     </div>
   );

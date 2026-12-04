@@ -65,7 +65,7 @@ const emailName = displayName
   return (
     <header className="h-16 bg-background text-black dark:bg-slate-700 relative z-30 dark:text-white
                        flex items-center justify-between
-                       px-6 shadow-[0_0_10px_rgba(0,0,0,0.2)]">
+                       px-6 shadow-[0_0_10px_var(--shadow-neutral-strong)]">
                         <div className="flex justify-center items-center  relative">
 
 

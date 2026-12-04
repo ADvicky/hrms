@@ -84,7 +84,7 @@ export default function Payroll() {
           shadow-sm
           transition-shadow
           hover:shadow-md
-         dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)]
+         dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_var(--shadow-accent)]
           sm:max-w-[400px]
           sm:p-6
         "
@@ -108,12 +108,12 @@ export default function Payroll() {
           </div>
         </div>
       </div>
-       <div className="h-64 w-full min-w-0 flex-1 bg-white dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] rounded-md hover:shadow-md">
+       <div className="h-64 w-full min-w-0 flex-1 bg-white dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_var(--shadow-accent)] rounded-md hover:shadow-md">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={weeklyData}>
                   <CartesianGrid
                     // stroke="var(--attendance-grid)"
-                    stroke="#d1d5db"
+                    stroke="var(--color-muted-light)"
                     
  
                     horizontal={true}
@@ -250,7 +250,7 @@ return(
       w-full rounded-md
       bg-white 
       border border-gray-200
-     dark:!border dark:!border-white/15 dark:!text-white dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)]
+     dark:!border dark:!border-white/15 dark:!text-white dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_var(--shadow-accent)]
     "
   >
     <h1 className="text-xl font-bold p-6">

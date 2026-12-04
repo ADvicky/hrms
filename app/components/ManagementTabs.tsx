@@ -47,14 +47,14 @@ function ManagementTabs({
             fontSize: "14px",
             fontWeight: 600,
             // borderRadius: "10px",
-            color: "#64748b",
+            color: "var(--color-slate-muted)",
             padding: "5px 20px",
             
           },
 
           "& .MuiTab-root.Mui-selected": {
   // backgroundColor: "#d1fae5",
-  color: "#166534",
+  color: "var(--color-action-green)",
   position: "relative",
 
   "&::after": {
@@ -64,7 +64,7 @@ function ManagementTabs({
 
     width: "80%",
     height: "3px",
-    backgroundColor: "#166534",
+    backgroundColor: "var(--color-action-green)",
     borderRadius: "4px",
   },
 },

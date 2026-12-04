@@ -21,7 +21,7 @@ export default function SideDrawer({
   description,
   children,
   footer,
-  width = "700px",
+  width = "500px",
 }: SideDrawerProps) {
 
   return (
@@ -46,7 +46,7 @@ export default function SideDrawer({
           style={{ maxWidth: width }}
           className="
             fixed top-0 right-0 z-[60]
-            h-dvh w-full
+            h-dvh w-[550px] max-w-full
             flex flex-col
             min-h-0 min-w-0
             bg-white dark:bg-slate-900
@@ -132,7 +132,7 @@ export default function SideDrawer({
             <footer className="
               shrink-0
               px-6 py-5
-              border-t border-gray-200
+              border-t flex items-center border-gray-200
               dark:border-white/15
               bg-gray-50 dark:bg-slate-900
             ">

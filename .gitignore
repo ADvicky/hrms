@@ -17,6 +17,9 @@
 /.next/
 /out/
 
+# local development project data
+/.development-data/projects/
+
 # production
 /build
 

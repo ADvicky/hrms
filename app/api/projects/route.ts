@@ -8,11 +8,18 @@ import {
   getPyApi,
   postPyApi,
 } from "@/app/lib/api/pythonApi";
-import { developmentProjects } from "@/app/data/developmentProjects";
+import {
+  addDevelopmentProject,
+  getDevelopmentProjects,
+} from "@/app/data/developmentProjects";
 import type {
   CreateProjectInput,
   Project,
 } from "@/app/type/projectTypes";
+import {
+  projectDateOrderMessage,
+  projectDatesOutOfOrder,
+} from "@/app/utils/projectDates";
 import { isAuthBypassed } from "@/lib/auth/authConfig";
 import { withAuthApi } from "@/lib/middleware/withAuthApi";
 
@@ -31,13 +38,17 @@ const getPythonProjects = withAuthApi(async (_request, context) => {
 export const GET = isAuthBypassed
   ? async () => {
       await connection();
-      return NextResponse.json(developmentProjects);
+      return NextResponse.json(await getDevelopmentProjects());
     }
   : getPythonProjects;
 
 const createPythonProject = withAuthApi(async (request, context) => {
   const projectInput =
     (await request.json()) as CreateProjectInput;
+
+  if (projectDatesOutOfOrder(projectInput.startDate, projectInput.dueDate)) {
+    return NextResponse.json({ message: projectDateOrderMessage }, { status: 400 });
+  }
 
   const project = await postPyApi<Project, CreateProjectInput>(
     projectsEndpoint,
@@ -64,14 +75,11 @@ const createDevelopmentProject = async (request: NextRequest) => {
     );
   }
 
-  const project: Project = {
-    ...projectInput,
-    id: `PRJ-${crypto.randomUUID()}`,
-    loggedHours: 0,
-  };
+  if (projectDatesOutOfOrder(projectInput.startDate, projectInput.dueDate)) {
+    return NextResponse.json({ message: projectDateOrderMessage }, { status: 400 });
+  }
 
-  developmentProjects.unshift(project);
-
+  const project = await addDevelopmentProject(projectInput);
   return NextResponse.json(project, { status: 201 });
 };
 

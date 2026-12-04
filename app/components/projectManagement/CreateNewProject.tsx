@@ -2090,20 +2090,36 @@
 
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { toast } from "sonner";
 import Header from "@/app/components/projectManagement/Header";
 import type {
   CommercialBillingModel,
   CreateProjectInput,
+  Project,
   ProjectCreationDefaults,
+  ProjectFormDraft,
   ProjectFormTeamMember,
   ProjectFormWorkPackage,
+  ProjectPriority,
   ProjectStatus,
 } from "@/app/type/projectTypes";
-import { useCreateProject } from "@/app/hook/useProjects";
+import {
+  useCreateProject,
+  useProjects,
+  useSaveProjectDraft,
+  useUpdateProject,
+} from "@/app/hook/useProjects";
 import { getProjectCreationDefaults } from "@/app/services/projectApi";
 import { useProjectStore } from "@/app/store/projectStore";
+import {
+  projectDateOrderMessage,
+  projectDatesOutOfOrder,
+} from "@/app/utils/projectDates";
+import { getProjectForecast, statusConfig } from "@/app/utils/projectUtils";
+import { getDateKey } from "@/app/utils/timesheetUtils";
 
 import {
   IdCard,
@@ -2114,7 +2130,6 @@ import {
   AlertTriangle,
   UserRoundPlus,
   X,
-  Trash,
   ClipboardList,
   Trash2,
   Plus,
@@ -2167,59 +2182,182 @@ const projectManagers = [
   },
 ];
 
-const tasks = [{ name: "Frontend Development" }];
+const projectPriorities: ProjectPriority[] = ["Low", "Medium", "High", "Urgent"];
+const forecastWeeksFormatter = new Intl.NumberFormat("en-US", {
+  style: "unit",
+  unit: "week",
+  unitDisplay: "long",
+  maximumFractionDigits: 1,
+});
+const existingLeadValue = "existing-lead";
+const projectFormErrorToastId = "project-form-error";
+const draftToastStyle = {
+  "--success-bg": "var(--warning-bg)",
+  "--success-border": "var(--warning-border)",
+  "--success-text": "var(--warning-text)",
+} as React.CSSProperties;
+const { icon: DraftIcon, className: draftBadgeClass } = statusConfig.Draft;
+type ProjectLifecycleStatus = Exclude<ProjectStatus, "Draft">;
 
-type priorityType = "Low" | "Medium" | "High" | "Urgent";
+function nextWorkPackageId(workPackages: ProjectFormWorkPackage[]) {
+  return workPackages.reduce((highestId, { id, taskCode }) => {
+    const taskNumber = taskCode.match(/^TSK-(\d+)$/)?.[1];
+    return Math.max(highestId, Number(id) || 0, Number(taskNumber) || 0);
+  }, 103) + 1;
+}
 
 function CreateNewProject() {
+  const projectId = useSearchParams().get("edit");
+  const [storageReady, setStorageReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const store = useProjectStore.persist;
+    const hydration = store?.hasHydrated() ? undefined : store?.rehydrate();
+    void Promise.resolve(hydration).finally(() => {
+      if (active) setStorageReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!storageReady) {
+    return <p className="p-6" role="status">Loading project form…</p>;
+  }
+
+  return projectId ? <EditProject projectId={projectId} /> : <ProjectForm />;
+}
+
+function EditProject({ projectId }: { projectId: string }) {
+  const { data, isPending, error } = useProjects();
+  const createdProjects = useProjectStore((state) => state.createdProjects);
+
+  if (isPending) {
+    return <p className="p-6" role="status">Loading project…</p>;
+  }
+
+  const legacyProject = process.env.NODE_ENV === "development"
+    ? createdProjects.find(({ id }) => id === projectId)
+    : undefined;
+  const project = data?.find(({ id }) => id === projectId) ?? legacyProject;
+
+  if (!project) {
+    return (
+      <div className="space-y-3 p-6">
+        <h1 className="text-2xl font-bold">Edit Project</h1>
+        <p role="alert">{error?.message ?? "Project not found."}</p>
+        <Link href="/project-management" className="text-primary underline">
+          Back to projects
+        </Link>
+      </div>
+    );
+  }
+
+  return <ProjectForm key={project.id} project={project} />;
+}
+
+function ProjectForm({ project }: { project?: Project }) {
   const router = useRouter();
+  const isDraftProject = project?.status === "Draft";
   const createProjectMutation = useCreateProject();
+  const updateProjectMutation = useUpdateProject();
+  const saveDraftMutation = useSaveProjectDraft();
+  const saveDraftPending = saveDraftMutation.isPending;
+  const isSaving = createProjectMutation.isPending || updateProjectMutation.isPending || saveDraftPending;
+  const completionDateInput = useRef<HTMLInputElement>(null);
   const creationDefaults = useProjectStore((state) => state.creationDefaults);
   const addCreatedProject = useProjectStore((state) => state.addCreatedProject);
+  const updateCreatedProject = useProjectStore((state) => state.updateCreatedProject);
+  const setProjectFormDraft = useProjectStore((state) => state.setProjectFormDraft);
+  const clearProjectFormDraft = useProjectStore((state) => state.clearProjectFormDraft);
   const setCreationDefaults = useProjectStore(
     (state) => state.setCreationDefaults,
   );
 
-  const [projectType, setProjectType] = useState<"billable" | "internal">(
-    "billable",
-  );
-  const [projectName, setProjectName] = useState("");
-  const [client, setClient] = useState("");
-  const [description, setDescription] = useState("");
-  const [domain, setDomain] = useState("General");
-  const [startDate, setStartDate] = useState("");
-  const [dueDate, setDueDate] = useState("");
-  const [status, setStatus] = useState<ProjectStatus>("Planning");
-  const [submitError, setSubmitError] = useState("");
-  const [saveDraftPending, setSaveDraftPending] = useState(false);
-  const [defaultsError, setDefaultsError] = useState("");
-  const [isLoadingDefaults, setIsLoadingDefaults] = useState(true);
-  const [priority, setPriority] = useState<priorityType>("Medium");
-  const [commercialBillingModel, setCommercialBillingModel] =
-    useState<CommercialBillingModel>("time");
+  const [initialDraft] = useState(() => {
+    const draft = useProjectStore.getState().projectFormDraft;
+    return !project && !draft?.editingProjectId ? draft : null;
+  });
+  const previousDraft = useRef<string | null>(null);
+  const draftClosed = useRef(false);
 
-  const [managerId, setManagerId] = useState<number | null>(
-    creationDefaults?.managerId ?? null,
+  const [projectType, setProjectType] = useState<"billable" | "internal">(
+    initialDraft?.projectType ?? (project?.billingType === "Non-Billable" ? "internal" : "billable"),
   );
+  const [projectName, setProjectName] = useState(initialDraft?.projectName ?? project?.name ?? "");
+  const [client, setClient] = useState(initialDraft?.client ?? project?.client ?? "");
+  const [description, setDescription] = useState(initialDraft?.description ?? project?.description ?? "");
+  const [domain, setDomain] = useState(initialDraft?.domain ?? project?.domain ?? "General");
+  const [startDate, setStartDate] = useState(initialDraft?.startDate ?? project?.startDate?.slice(0, 10) ?? "");
+  const [minStartDate] = useState(() => project ? undefined : getDateKey(new Date()));
+  const [dueDate, setDueDate] = useState(initialDraft?.dueDate ?? project?.dueDate?.slice(0, 10) ?? "");
+  const savedStatus = initialDraft?.status ?? project?.status ?? "Planning";
+  const [status, setStatus] = useState<ProjectLifecycleStatus>(
+    savedStatus === "Draft" ? "Planning" : savedStatus,
+  );
+  const [submitError, setSubmitError] = useState("");
+  const [defaultsError, setDefaultsError] = useState("");
+  const [isLoadingDefaults, setIsLoadingDefaults] = useState(!project);
+  const [priority, setPriority] = useState<ProjectPriority | undefined>(initialDraft?.priority ?? project?.priority);
+  const [commercialBillingModel, setCommercialBillingModel] =
+    useState<CommercialBillingModel>(
+      initialDraft?.commercialBillingModel ?? project?.commercialBillingModel ??
+        (project?.billingType === "Non-Billable" ? "non" : "time"),
+    );
+
+  const projectManager = project && projectManagers.find(({ id, name }) =>
+    name === project.lead && (project.managerId == null || project.managerId === id),
+  );
+  const existingLead = projectManager ? undefined : project?.lead;
+  const [managerValue, setManagerValue] = useState(() => {
+    if (existingLead) return existingLeadValue;
+    if (initialDraft) return String(initialDraft.managerId ?? "");
+    const id = project ? projectManager?.id : creationDefaults?.managerId;
+    return String(id ?? "");
+  });
   const [enforceTask, setEnforceTask] = useState(
-    creationDefaults?.enforceTask ?? false,
+    project
+      ? project.enforceTask ?? project.governance?.taskLinkage ?? false
+      : initialDraft?.enforceTask ?? creationDefaults?.enforceTask ?? false,
   );
   const [requirePM, setRequirePM] = useState(
-    creationDefaults?.requirePM ?? false,
+    project
+      ? project.requirePM ?? project.governance?.pmApproval ?? false
+      : initialDraft?.requirePM ?? creationDefaults?.requirePM ?? false,
   );
   const [proactive, setProactive] = useState(
-    creationDefaults?.proactive ?? false,
+    project
+      ? project.proactive ?? project.governance?.budgetAlert ?? false
+      : initialDraft?.proactive ?? creationDefaults?.proactive ?? false,
   );
   const [allowWeekend, setAllowWeekend] = useState(
-    creationDefaults?.allowWeekend ?? false,
+    project
+      ? project.allowWeekend ?? project.governance?.weekendLogging ?? false
+      : initialDraft?.allowWeekend ?? creationDefaults?.allowWeekend ?? false,
   );
 
-  const [teamMembers, setTeamMembers] = useState<ProjectFormTeamMember[]>(
-    creationDefaults?.teamMembers ?? [],
-  );
-  const [workPackages, setWorkPackages] = useState<ProjectFormWorkPackage[]>(
-    creationDefaults?.workPackages ?? [],
-  );
+  const [teamMembers, setTeamMembers] = useState<ProjectFormTeamMember[]>(() => {
+    if (!project) return initialDraft?.teamMembers ?? creationDefaults?.teamMembers ?? [];
+    return (project.teamMembers ?? []).map((member) => ({
+      id: member.id,
+      name: member.name,
+      designation: member.designation ?? member.role,
+      role: member.role,
+      hours: member.hours ?? member.weeklyHours,
+    }));
+  });
+  const [workPackages, setWorkPackages] = useState<ProjectFormWorkPackage[]>(() => {
+    if (!project) return initialDraft?.workPackages ?? creationDefaults?.workPackages ?? [];
+    return (project.workPackages ?? []).map((task) => ({
+      id: task.id,
+      taskCode: task.taskCode ?? `TSK-${task.id}`,
+      name: task.name,
+      hours: task.hours ?? task.estimatedHours,
+      billable: task.billable ?? (task.billing === "Billable"),
+    }));
+  });
+  const [nextTaskId, setNextTaskId] = useState(() => initialDraft?.nextTaskId ?? nextWorkPackageId(workPackages));
 
   useEffect(() => {
     let cancelled = false;
@@ -2232,21 +2370,28 @@ function CreateNewProject() {
         if (cancelled) return;
 
         setCreationDefaults(defaults);
-        setManagerId(defaults.managerId);
-        setEnforceTask(defaults.enforceTask);
-        setRequirePM(defaults.requirePM);
-        setProactive(defaults.proactive);
-        setAllowWeekend(defaults.allowWeekend);
-        setTeamMembers(defaults.teamMembers);
-        setWorkPackages(defaults.workPackages);
+        if (!project && !initialDraft) {
+          setManagerValue(String(defaults.managerId));
+          setEnforceTask(defaults.enforceTask);
+          setRequirePM(defaults.requirePM);
+          setProactive(defaults.proactive);
+          setAllowWeekend(defaults.allowWeekend);
+          setTeamMembers(defaults.teamMembers);
+          setWorkPackages(defaults.workPackages);
+          setNextTaskId(nextWorkPackageId(defaults.workPackages));
+        }
         setDefaultsError("");
       } catch (error) {
         if (!cancelled) {
-          setDefaultsError(
+          const message =
             error instanceof Error
               ? error.message
-              : "Could not load project defaults.",
-          );
+              : "Could not load project defaults.";
+          setDefaultsError(message);
+          toast.error("Could not load project defaults", {
+            id: "project-defaults-error",
+            description: message,
+          });
         }
       } finally {
         if (!cancelled) setIsLoadingDefaults(false);
@@ -2258,16 +2403,64 @@ function CreateNewProject() {
     return () => {
       cancelled = true;
     };
-  }, [setCreationDefaults]);
+  }, [project, initialDraft, setCreationDefaults]);
 
   const selectedManager = projectManagers.find(
-    (manager) => manager.id === managerId,
+    (manager) => String(manager.id) === managerValue,
   );
+  const usingExistingLead = managerValue === existingLeadValue;
+  const leadName = usingExistingLead ? existingLead : selectedManager?.name;
+  const managerId = usingExistingLead ? project?.managerId : selectedManager?.id;
+  const clients = new Set(creationDefaults?.clients ?? []);
+  if (project?.client) clients.add(project.client);
+  if (initialDraft?.client) clients.add(initialDraft.client);
+  const domains = new Set(["General", ...(creationDefaults?.domains ?? [])]);
+  if (project?.domain) domains.add(project.domain);
+  if (initialDraft?.domain) domains.add(initialDraft.domain);
+  const hasDateOrderError = projectDatesOutOfOrder(startDate, dueDate);
+  const saveDisabled = isSaving || (!project && (isLoadingDefaults || Boolean(defaultsError)));
 
-  const [nextTaskId, setNextTaskId] = useState(104);
+  const [budgetHours, setBudgetHours] = useState<number | "">(initialDraft?.budgetHours ?? project?.budgetHours ?? 800);
+  const [budgetRate, setBudgetRate] = useState<number | "">(initialDraft?.budgetRate ?? (project ? project.billingRate ?? "" : 100));
+  const waitingForInitialDefaults = !project && !initialDraft && isLoadingDefaults;
 
-  const [budgetHours, setBudgetHours] = useState<number | "">(800);
-  const [budgetRate, setBudgetRate] = useState<number | "">(100);
+  useLayoutEffect(() => {
+    if (project || waitingForInitialDefaults || draftClosed.current) return;
+
+    const draft: ProjectFormDraft = {
+      projectType,
+      projectName,
+      client,
+      description,
+      domain,
+      startDate,
+      dueDate,
+      status,
+      priority,
+      commercialBillingModel,
+      managerId: managerId ?? null,
+      enforceTask,
+      requirePM,
+      proactive,
+      allowWeekend,
+      teamMembers,
+      workPackages,
+      nextTaskId,
+      budgetHours,
+      budgetRate,
+    };
+
+    const snapshot = JSON.stringify(draft);
+    const changed = previousDraft.current !== null && previousDraft.current !== snapshot;
+    previousDraft.current = snapshot;
+    if (changed) setProjectFormDraft(draft);
+  }, [
+    project, waitingForInitialDefaults, projectType, projectName, client,
+    description, domain, startDate, dueDate, status, priority,
+    commercialBillingModel, managerId, enforceTask, requirePM, proactive,
+    allowWeekend, teamMembers, workPackages, nextTaskId, budgetHours,
+    budgetRate, setProjectFormDraft,
+  ]);
 
   const allocatedHours = workPackages.reduce(
     (total, task) => total + Number(task.hours),
@@ -2281,13 +2474,13 @@ function CreateNewProject() {
       ? Math.round((allocatedHours / Number(budgetHours)) * 100)
       : 0;
 
-  const updateTaskName = (id: number, name: string) => {
+  const updateTaskName = (id: ProjectFormWorkPackage["id"], name: string) => {
     setWorkPackages((prev) =>
       prev.map((task) => (task.id === id ? { ...task, name } : task)),
     );
   };
 
-  const updateTaskHours = (id: number, value: string) => {
+  const updateTaskHours = (id: ProjectFormWorkPackage["id"], value: string) => {
     setWorkPackages((prev) =>
       prev.map((task) =>
         task.id === id
@@ -2300,7 +2493,7 @@ function CreateNewProject() {
     );
   };
 
-  const toggleBillable = (id: number) => {
+  const toggleBillable = (id: ProjectFormWorkPackage["id"]) => {
     setWorkPackages((prev) =>
       prev.map((task) =>
         task.id === id ? { ...task, billable: !task.billable } : task,
@@ -2320,7 +2513,7 @@ function CreateNewProject() {
     setAllowWeekend((prev) => !prev);
   };
 
-  const removeTask = (id: number) => {
+  const removeTask = (id: ProjectFormWorkPackage["id"]) => {
     setWorkPackages((prev) => prev.filter((task) => task.id !== id));
   };
 
@@ -2348,22 +2541,27 @@ function CreateNewProject() {
       .toUpperCase();
   };
 
-  const getTaskId = (index: number) => {
-    return `Task-${101 + index}`;
-  };
-
   const totalHours = teamMembers.reduce(
     (total, member) => total + Number(member.hours),
     0,
   );
+  const retainStaffingSummary = project && !project.teamMembers && teamMembers.length === 0;
+  const staffCount = retainStaffingSummary ? project.staff : teamMembers.length;
+  const weeklyHours = retainStaffingSummary ? project.weeklyHours : totalHours;
+  const { targetWeeks, projectedWeeks, runsShort } = getProjectForecast(
+    startDate,
+    dueDate,
+    budgetHours,
+    weeklyHours,
+  );
 
-  const updateRole = (id: number, role: string) => {
+  const updateRole = (id: ProjectFormTeamMember["id"], role: string) => {
     setTeamMembers((prev) =>
       prev.map((member) => (member.id === id ? { ...member, role } : member)),
     );
   };
 
-  const updateHours = (id: number, value: string) => {
+  const updateHours = (id: ProjectFormTeamMember["id"], value: string) => {
     const hours = value === "" ? "" : Math.max(0, Math.min(168, Number(value)));
 
     setTeamMembers((prev) =>
@@ -2371,7 +2569,7 @@ function CreateNewProject() {
     );
   };
 
-  const removeMember = (id: number) => {
+  const removeMember = (id: ProjectFormTeamMember["id"]) => {
     setTeamMembers((prev) => prev.filter((member) => member.id !== id));
   };
 
@@ -2380,7 +2578,7 @@ function CreateNewProject() {
   const [newMemberId, setNewMemberId] = useState("");
 
   const availableEmployees = projectManagers.filter(
-    (employee) => !teamMembers.some((member) => member.id === employee.id),
+    (employee) => !teamMembers.some((member) => String(member.id) === String(employee.id)),
   );
 
   const addMember = () => {
@@ -2405,11 +2603,32 @@ function CreateNewProject() {
     setShowAddMember(false);
   };
 
-  const handleCreateProject = async (saveAsDraft = false) => {
+  const discardCreateDraft = () => {
+    draftClosed.current = true;
+    clearProjectFormDraft();
+  };
+
+  const showSubmitError = (message: string) => {
+    setSubmitError(message);
+    toast.error(message, { id: projectFormErrorToastId });
+  };
+
+  const handleSaveProject = async (saveAsDraft = false) => {
     setSubmitError("");
 
+    if (minStartDate && startDate && startDate < minStartDate) {
+      showSubmitError("Project Start Date must be today or later.");
+      return;
+    }
+
+    if (hasDateOrderError) {
+      completionDateInput.current?.focus();
+      toast.error(projectDateOrderMessage, { id: projectFormErrorToastId });
+      return;
+    }
+
     if (!projectName.trim()) {
-      setSubmitError("Enter a project name.");
+      showSubmitError("Enter a project name.");
       return;
     }
 
@@ -2418,55 +2637,47 @@ function CreateNewProject() {
       commercialBillingModel !== "non" &&
       !client
     ) {
-      setSubmitError("Select a client for this billable project.");
+      showSubmitError("Select a client for this billable project.");
       return;
     }
 
     if (!dueDate) {
-      setSubmitError("Select an expected completion date.");
+      showSubmitError("Select an expected completion date.");
       return;
     }
 
     if (budgetHours === "") {
-      setSubmitError("Enter the budgeted hours.");
+      showSubmitError("Enter the budgeted hours.");
       return;
     }
 
-    if (managerId === null || !selectedManager) {
-      setSubmitError("Select a project lead.");
+    if (!leadName) {
+      showSubmitError("Select a project lead.");
       return;
     }
 
+    const billable = projectType === "billable" && commercialBillingModel !== "non";
     const projectInput: CreateProjectInput = {
       name: projectName.trim(),
-      client:
-        projectType === "internal" || commercialBillingModel === "non"
-          ? "Internal"
-          : client,
+      client: billable ? client : (project && client) || "Internal",
       description: description.trim(),
       domain: domain.trim() || "General",
-      lead: selectedManager.name,
-      staff: teamMembers.length,
-      weeklyHours: totalHours,
-      // budgetHours:
-      //   budgetHours === "" ? allocatedHours : Number(budgetHours),
+      lead: leadName,
+      staff: staffCount,
+      weeklyHours,
       budgetHours: Number(budgetHours),
       status: saveAsDraft ? "Draft" : status,
+      ...(priority ? { priority } : {}),
       dueDate,
       managerId,
       enforceTask,
       requirePM,
       proactive,
       allowWeekend,
-      ...(startDate ? { startDate } : {}),
-      billingType:
-        projectType === "billable" && commercialBillingModel !== "non"
-          ? "Billable"
-          : "Non-Billable",
+      ...(startDate || project?.startDate ? { startDate } : {}),
+      billingType: billable ? "Billable" : "Non-Billable",
       commercialBillingModel,
-      ...(projectType === "billable" &&
-      commercialBillingModel !== "non" &&
-      budgetRate !== ""
+      ...(billable && budgetRate !== ""
         ? { billingRate: Number(budgetRate) }
         : {}),
       workPackages: workPackages
@@ -2482,14 +2693,16 @@ function CreateNewProject() {
             ? ("Billable" as const)
             : ("Internal" as const),
         })),
-      teamMembers: teamMembers.map((member) => ({
-        id: String(member.id),
-        name: member.name,
-        designation: member.designation,
-        role: member.role,
-        hours: Number(member.hours) || 0,
-        weeklyHours: Number(member.hours) || 0,
-      })),
+      ...(retainStaffingSummary ? {} : {
+        teamMembers: teamMembers.map((member) => ({
+          id: String(member.id),
+          name: member.name,
+          designation: member.designation,
+          role: member.role,
+          hours: Number(member.hours) || 0,
+          weeklyHours: Number(member.hours) || 0,
+        })),
+      }),
       governance: {
         taskLinkage: enforceTask,
         pmApproval: requirePM,
@@ -2499,16 +2712,40 @@ function CreateNewProject() {
     };
 
     try {
-      setSaveDraftPending(saveAsDraft);
-      const project = await createProjectMutation.mutateAsync(projectInput);
-      addCreatedProject(project);
+      let savedProject: Project;
+      if (saveAsDraft) {
+        savedProject = await saveDraftMutation.mutateAsync({
+          id: project?.id,
+          project: projectInput,
+        });
+      } else if (project) {
+        savedProject = await updateProjectMutation.mutateAsync({
+          id: project.id,
+          project: projectInput,
+        });
+      } else {
+        savedProject = await createProjectMutation.mutateAsync(projectInput);
+      }
+
+      if (project) {
+        updateCreatedProject(savedProject);
+      } else {
+        addCreatedProject(savedProject);
+        discardCreateDraft();
+      }
+      toast.dismiss(projectFormErrorToastId);
+      const successMessage = saveAsDraft
+        ? "Draft saved"
+        : isDraftProject ? "Project submitted" : project ? "Project updated" : "Project created";
+      toast.success(successMessage, {
+        description: projectInput.name,
+        style: saveAsDraft ? draftToastStyle : undefined,
+      });
       router.push("/project-management");
     } catch (error) {
-      setSubmitError(
-        error instanceof Error ? error.message : "Could not create project.",
+      showSubmitError(
+        error instanceof Error ? error.message : "Could not save project.",
       );
-    } finally {
-      setSaveDraftPending(false);
     }
   };
 
@@ -2530,11 +2767,12 @@ function CreateNewProject() {
     rounded-md
     py-1.5 px-2
     text-sm sm:text-base
-    outline-none
-    focus:border-green-600
-    focus:bg-secondary/10
+    cursor-pointer transition-colors
+    hover:border-secondary/70 hover:bg-secondary/10
+    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary
     dark:border-white/15
     dark:bg-transparent
+    dark:hover:bg-secondary/20
   `;
 
   const labelClass = "text-sm font-medium";
@@ -2548,16 +2786,28 @@ function CreateNewProject() {
     dark:border-white/15
   `;
 
+  if (waitingForInitialDefaults) {
+    return <p className="p-6" role="status">Loading project form…</p>;
+  }
+
   return (
     <div
       className=" w-full min-w-0
   p-4 sm:p-6
-  pb-56 sm:pb-48 xl:pb-32 "
+  pb-56 sm:pb-48  xl:pb-32 "
     >
-      <div className="space-y-2">
-        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold">
-          Create New Project
-        </h1>
+      <div className="space-y-2 mb-6">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold">
+            {project ? "Edit Project" : "Create New Project"}
+          </h1>
+          {isDraftProject && (
+            <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ${draftBadgeClass}`}>
+              <DraftIcon size={14} aria-hidden="true" />
+              Draft
+            </span>
+          )}
+        </div>
 
         <p className="text-sm sm:text-base text-gray-500 dark:text-gray-400">
           Configure the client engagement, budget allocations, team staffing,
@@ -2671,11 +2921,12 @@ function CreateNewProject() {
                         flex items-center justify-center
                         gap-1 rounded-md
                         px-2 py-2.5 text-xs sm:text-sm
-                        transition-colors
+                        cursor-pointer transition-colors
+                        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary
                         ${
                           projectType === "billable"
-                            ? "bg-green-700 text-white"
-                            : "text-gray-600 dark:text-gray-300"
+                            ? "bg-green-700 text-white hover:bg-green-800 dark:hover:bg-green-600"
+                            : "text-gray-600 hover:bg-secondary/10 dark:text-gray-300 dark:hover:bg-secondary/20"
                         }
                       `}
                     >
@@ -2693,11 +2944,12 @@ function CreateNewProject() {
                         flex items-center justify-center
                         gap-1 rounded-md
                         px-2 py-2.5 text-xs sm:text-sm
-                        transition-colors
+                        cursor-pointer transition-colors
+                        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary
                         ${
                           projectType === "internal"
-                            ? "bg-green-700 text-white"
-                            : "text-gray-600 dark:text-gray-300"
+                            ? "bg-green-700 text-white hover:bg-green-800 dark:hover:bg-green-600"
+                            : "text-gray-600 hover:bg-secondary/10 dark:text-gray-300 dark:hover:bg-secondary/20"
                         }
                       `}
                     >
@@ -2729,13 +2981,9 @@ function CreateNewProject() {
                       Select client
                     </option>
 
-                    <option value="Apex Financial Group">
-                      Apex Financial Group
-                    </option>
-
-                    <option value="Infosys">Infosys</option>
-
-                    <option value="TCS">TCS</option>
+                    {Array.from(clients, (option) => (
+                      <option key={option} value={option}>{option}</option>
+                    ))}
                   </select>
                 </div>
 
@@ -2759,20 +3007,9 @@ function CreateNewProject() {
                     required
                     className={inputClass}
                   >
-                    <option value="" disabled>
-                      Cloud&DevOps
-                    </option>
-
-                    <option value="Apex Financial Group">
-                      Digital Banking
-                    </option>
-
-                    <option value="Infosys">CleanEnergy Infra</option>
-
-                    <option value="TCS">HealthTech Core</option>
-                    <option value="TCS">Enterprise ERP</option>
-                    <option value="TCS">Sustainable Intelliegence</option>
-                    <option value="TCS">Internal Enablement</option>
+                    {Array.from(domains, (option) => (
+                      <option key={option} value={option}>{option}</option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -2815,6 +3052,7 @@ function CreateNewProject() {
                   id="startDate"
                   type="date"
                   value={startDate}
+                  min={minStartDate}
                   onChange={(event) => setStartDate(event.target.value)}
                   className={inputClass}
                 />
@@ -2828,16 +3066,25 @@ function CreateNewProject() {
                 <input
                   id="endDate"
                   type="date"
+                  ref={completionDateInput}
                   value={dueDate}
+                  min={startDate || undefined}
                   onChange={(event) => setDueDate(event.target.value)}
+                  aria-invalid={hasDateOrderError}
+                  aria-describedby={hasDateOrderError ? "project-date-order-error" : undefined}
                   required
                   className={inputClass}
                 />
+                {hasDateOrderError && (
+                  <p id="project-date-order-error" className="text-sm text-red-600" role="alert">
+                    {projectDateOrderMessage}
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-col gap-2">
                 <label htmlFor="projectStatus" className={labelClass}>
-                  Initial Lifecycle State{" "}
+                  {project ? "Lifecycle State" : "Initial Lifecycle State"}{" "}
                   <span className="gap-1 text-red-700">*</span>
                 </label>
 
@@ -2845,7 +3092,7 @@ function CreateNewProject() {
                   id="projectStatus"
                   value={status}
                   onChange={(event) =>
-                    setStatus(event.target.value as ProjectStatus)
+                    setStatus(event.target.value as ProjectLifecycleStatus)
                   }
                   className={inputClass}
                 >
@@ -2853,14 +3100,14 @@ function CreateNewProject() {
                   <option value="On Track">On Track</option>
                   <option value="In Progress">In Progress</option>
                   <option value="At Risk">At Risk</option>
-                  <option value="Draft">Draft</option>
+                  <option value="Completed">Completed</option>
                 </select>
               </div>
 
               <div className="flex flex-col gap-2">
-                <label htmlFor="priority" className={labelClass}>
+                <p id="project-priority-label" className={labelClass}>
                   Operational Priority
-                </label>
+                </p>
 
                 {/* <select id="priority" className={inputClass}>
                   <option>Low</option>
@@ -2868,37 +3115,24 @@ function CreateNewProject() {
                   <option>High</option>
                   <option>Critical</option>
                 </select> */}
-                <div className="grid grid-cols-4 gap-2">
-                  <button
-                    className={buttonClass}
-                    onClick={() => setPriority("Low")}
-                  >
-                    Low
-                  </button>
-                  <button
-                    className={buttonClass}
-                    onClick={() => setPriority("Medium")}
-                  >
-                    Medium
-                  </button>
-                  <button
-                    className={buttonClass}
-                    onClick={() => setPriority("High")}
-                  >
-                    High
-                  </button>
-                  <button
-                    className={buttonClass}
-                    onClick={() => setPriority("Urgent")}
-                  >
-                    Urgent
-                  </button>
+                <div className="grid grid-cols-4 gap-2" role="group" aria-labelledby="project-priority-label">
+                  {projectPriorities.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      className={`${buttonClass} aria-pressed:border-green-600 aria-pressed:bg-secondary/10`}
+                      aria-pressed={priority === option}
+                      onClick={() => setPriority(option)}
+                    >
+                      {option}
+                    </button>
+                  ))}
                 </div>
               </div>
-              <div className="md:col-span-2 flex flex-col md:flex-row gap-4 w-full min-w-0">
-                {/* Commercial Billing Model */}
+              <div className="flex md:col-span-2  flex-col md:flex-row gap-4 w-full min-w-0">
+             
 
-                <div className="flex flex-1 min-w-0 flex-col gap-2">
+                <div className="flex flex-1 col-span-1 min-w-0 flex-col gap-2">
                   <label
                     htmlFor="commercialBillingModel"
                     className={labelClass}
@@ -2928,8 +3162,8 @@ function CreateNewProject() {
                   </select>
                 </div>
 
-                {/* Budgeted Hours */}
-
+              
+<div className="flex flex-1 col-span-1 min-w-0  gap-2">
                 <div className="flex flex-1 min-w-0 flex-col gap-2">
                   <label htmlFor="budgetHours" className={labelClass}>
                     Budgeted Hours
@@ -2953,7 +3187,7 @@ function CreateNewProject() {
                   />
                 </div>
 
-                {/* Default Rate */}
+                
 
                 {projectType === "billable" && (
                   <div className="flex flex-1 min-w-0 flex-col gap-2">
@@ -2977,6 +3211,7 @@ function CreateNewProject() {
                     />
                   </div>
                 )}
+              </div>
               </div>
               {/* <div className="flex flex-col gap-2">
                 <label className={labelClass}>Staffing Summary</label>
@@ -3029,7 +3264,7 @@ function CreateNewProject() {
           font-semibold
         "
                   >
-                    {selectedManager ? getInitials(selectedManager.name) : "?"}
+                    {leadName ? getInitials(leadName) : "?"}
                   </div>
 
                   {/* Manager Details */}
@@ -3038,11 +3273,14 @@ function CreateNewProject() {
                     <select
                       id="projectManager"
                       className={`${inputClass} w-full min-w-0`}
-                      value={managerId ?? 0}
-                      onChange={(e) => setManagerId(Number(e.target.value))}
+                      value={managerValue}
+                      onChange={(event) => setManagerValue(event.target.value)}
                       required
                     >
-                      <option value={0}>Select Project Manager</option>
+                      <option value="">Select Project Manager</option>
+                      {existingLead && (
+                        <option value={existingLeadValue}>{existingLead}</option>
+                      )}
 
                       {projectManagers.map((manager) => (
                         <option key={manager.id} value={manager.id}>
@@ -3060,7 +3298,7 @@ function CreateNewProject() {
                     >
                       {selectedManager
                         ? `${selectedManager.email} · ${selectedManager.department}`
-                        : "Please select a project lead"}
+                        : leadName ? null : "Please select a project lead"}
                     </p>
                   </div>
                 </div>
@@ -3256,6 +3494,7 @@ function CreateNewProject() {
                       hover:text-red-500
                       hover:bg-red-500/10
                       transition-colors
+                      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500
                       cursor-pointer
                     "
                             >
@@ -3317,6 +3556,8 @@ function CreateNewProject() {
               rounded-lg
               bg-primary text-white
               cursor-pointer
+              transition-colors enabled:hover:bg-green-700
+              focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary
               disabled:opacity-50
               disabled:cursor-not-allowed
             "
@@ -3335,7 +3576,9 @@ function CreateNewProject() {
               rounded-lg
               border border-gray-200
               dark:border-white/15
-              cursor-pointer
+              cursor-pointer transition-colors
+              hover:bg-secondary/10 dark:hover:bg-secondary/20
+              focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary
             "
                     >
                       Cancel
@@ -3355,8 +3598,10 @@ function CreateNewProject() {
             bg-primary/5
             text-primary
             text-sm font-medium
-            hover:bg-primary/10
+            enabled:hover:bg-primary/10
+            dark:border-accent/60 dark:text-accent dark:enabled:hover:bg-accent/15
             transition-colors
+            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary
             cursor-pointer
             disabled:opacity-50
             disabled:cursor-not-allowed
@@ -3542,6 +3787,7 @@ function CreateNewProject() {
                       rounded-full
                       transition-colors duration-300
                       cursor-pointer
+                      hover:ring-2 hover:ring-secondary/40
                       focus-visible:outline-2
                       focus-visible:outline-offset-2
                       focus-visible:outline-primary
@@ -3579,6 +3825,7 @@ function CreateNewProject() {
                     hover:text-red-500
                     hover:bg-red-500/10
                     transition-colors
+                    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500
                     cursor-pointer
                   "
                           >
@@ -3692,8 +3939,9 @@ function CreateNewProject() {
         self-start
         text-secondary
         text-sm font-medium
-        hover:opacity-75
-        transition-opacity
+        rounded-sm hover:underline hover:text-primary dark:hover:text-accent
+        transition-colors
+        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary
         cursor-pointer
       "
               >
@@ -3762,23 +4010,23 @@ function CreateNewProject() {
               {[
                 {
                   label: "System Reference",
-                  value: "PRJ-2026-08",
+                  value: project?.id ?? "Assigned on save",
                 },
                 {
                   label: "Target Duration",
-                  value: "28 Weeks",
+                  value: targetWeeks === null ? "—" : forecastWeeksFormatter.format(targetWeeks),
                 },
                 {
                   label: "Total Budget Cap",
-                  value: "800 hrs",
+                  value: budgetHours === "" ? "—" : `${budgetHours.toLocaleString()} hrs`,
                 },
                 {
                   label: "Team Staffing",
-                  value: "4 Members",
+                  value: `${staffCount} ${staffCount === 1 ? "member" : "members"}`,
                 },
                 {
                   label: "Projected Run Rate",
-                  value: "11.4 Weeks",
+                  value: projectedWeeks === null ? "—" : forecastWeeksFormatter.format(projectedWeeks),
                 },
                 {
                   label: "Billing Paradigm",
@@ -3804,26 +4052,18 @@ function CreateNewProject() {
               ))}
             </div>
 
-            <div
-              className="
-              flex items-start gap-3
-              bg-amber-50
-              dark:bg-amber-900/20
-              border border-amber-200
-              dark:border-amber-800
-              rounded-lg p-4 mt-4
-              text-sm text-amber-700
-              dark:text-amber-400
-            "
-            >
-              <AlertTriangle size={20} className="shrink-0" />
-
-              <p className="leading-relaxed">
-                <strong>Run Rate Alert:</strong> Projected run rate is shorter
-                than the target duration. Budget exhaustion risk under current
-                allocations.
-              </p>
-            </div>
+            {runsShort && (
+              <div
+                role="status"
+                className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 mt-4 text-sm text-amber-700 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-400"
+              >
+                <AlertTriangle size={20} className="shrink-0" aria-hidden="true" />
+                <p className="leading-relaxed">
+                  <strong>Run Rate Alert</strong>
+                  <span className="block">Projected run rate is shorter than the target duration.</span>
+                </p>
+              </div>
+            )}
 
             <div
               className="
@@ -3836,17 +4076,8 @@ function CreateNewProject() {
                 <span>Weekly Capacity Load</span>
 
                 <span className="text-green-700 dark:text-green-400 font-semibold">
-                  70 hrs / week
+                  {weeklyHours.toLocaleString()} hrs / week
                 </span>
-              </div>
-
-              <div className="w-full h-2 rounded-full bg-green-100 dark:bg-slate-700">
-                <div className="w-[65%] h-full bg-green-700 rounded-full" />
-              </div>
-
-              <div className="flex justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
-                <span>Optimal staffing range</span>
-                <span>65% Allocated</span>
               </div>
             </div>
           </aside>
@@ -3903,6 +4134,7 @@ function CreateNewProject() {
                       rounded-full
                       transition-colors duration-300
                       cursor-pointer
+                      hover:ring-2 hover:ring-secondary/40
                       focus-visible:outline-2
                       focus-visible:outline-offset-2
                       focus-visible:outline-primary
@@ -3947,6 +4179,7 @@ function CreateNewProject() {
                       rounded-full
                       transition-colors duration-300
                       cursor-pointer
+                      hover:ring-2 hover:ring-secondary/40
                       focus-visible:outline-2
                       focus-visible:outline-offset-2
                       focus-visible:outline-primary
@@ -3991,6 +4224,7 @@ function CreateNewProject() {
                       rounded-full
                       transition-colors duration-300
                       cursor-pointer
+                      hover:ring-2 hover:ring-secondary/40
                       focus-visible:outline-2
                       focus-visible:outline-offset-2
                       focus-visible:outline-primary
@@ -4035,6 +4269,7 @@ function CreateNewProject() {
                       rounded-full
                       transition-colors duration-300
                       cursor-pointer
+                      hover:ring-2 hover:ring-secondary/40
                       focus-visible:outline-2
                       focus-visible:outline-offset-2
                       focus-visible:outline-primary
@@ -4099,8 +4334,9 @@ function CreateNewProject() {
         className="
     fixed
     bottom-0
-    left-0 lg:left-[280px]
+    left-0 lg:left-[var(--dashboard-sidebar-width,0px)]
     right-0
+    lg:transition-[left] lg:duration-500 lg:ease-[cubic-bezier(0.65,0,0.35,1)]
     z-40
     bg-white dark:bg-slate-900
     border-t border-gray-200
@@ -4134,14 +4370,19 @@ function CreateNewProject() {
           >
             <button
               type="button"
-              onClick={() => router.push("/project-management")}
+              onClick={() => {
+                if (!project) discardCreateDraft();
+                router.push("/project-management");
+              }}
               className="
           rounded-lg
           border border-gray-300
           dark:border-white/20
           px-4 py-3
           text-sm font-medium
-          cursor-pointer
+          cursor-pointer transition-colors
+          hover:bg-secondary/10 dark:hover:bg-secondary/20
+          focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary
         "
             >
               Cancel
@@ -4149,12 +4390,8 @@ function CreateNewProject() {
 
             <button
               type="button"
-              onClick={() => void handleCreateProject(true)}
-              disabled={
-                isLoadingDefaults ||
-                Boolean(defaultsError) ||
-                createProjectMutation.isPending
-              }
+              onClick={() => void handleSaveProject(true)}
+              disabled={saveDisabled}
               className="
           rounded-lg
           border border-gray-300
@@ -4163,6 +4400,8 @@ function CreateNewProject() {
           text-sm font-medium
           whitespace-nowrap
           cursor-pointer
+          transition-colors enabled:hover:bg-secondary/10 dark:enabled:hover:bg-secondary/20
+          focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary
           disabled:cursor-not-allowed
           disabled:opacity-60
         "
@@ -4172,12 +4411,8 @@ function CreateNewProject() {
 
             <button
               type="button"
-              onClick={() => void handleCreateProject(false)}
-              disabled={
-                isLoadingDefaults ||
-                Boolean(defaultsError) ||
-                createProjectMutation.isPending
-              }
+              onClick={() => void handleSaveProject()}
+              disabled={saveDisabled}
               className="
           rounded-lg
           bg-green-700
@@ -4186,6 +4421,8 @@ function CreateNewProject() {
           text-white
           whitespace-nowrap
           cursor-pointer
+          transition-colors enabled:hover:bg-green-800 dark:enabled:hover:bg-green-600
+          focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary
           disabled:cursor-not-allowed
           disabled:opacity-60
         "
@@ -4194,9 +4431,9 @@ function CreateNewProject() {
                 ? "Loading defaults..."
                 : saveDraftPending
                   ? "Saving Draft..."
-                  : createProjectMutation.isPending
-                    ? "Creating..."
-                    : "Create Project"}
+                  : isSaving
+                    ? project ? "Saving..." : "Creating..."
+                    : isDraftProject ? "Save Project" : project ? "Save Changes" : "Create Project"}
             </button>
           </div>
         </div>

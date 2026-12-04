@@ -29,7 +29,7 @@ import KeyboardArrowLeft from '@mui/icons-material/KeyboardArrowLeft';
 import KeyboardArrowRight from '@mui/icons-material/KeyboardArrowRight';
 import LastPageIcon from '@mui/icons-material/LastPage';
 import { DayPicker } from 'react-day-picker';
-import TeamLeaveCalendar from '../components/TeamLeaveCalendar';
+import TeamLeaveCalendar from '@/app/components/TeamLeaveCalendar';
 
 
 interface TablePaginationActionsProps {
@@ -236,7 +236,7 @@ export default function LeaveManagement() {
           return (
               <div
               key={card.id}
-              className="flex min-h-20 min-w-0 w-full p-2 items-start  gap-1 flex-col justify-center items-center rounded-md bg-white dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] hover:shadow-md"
+              className="flex min-h-20 min-w-0 w-full p-2 items-start  gap-1 flex-col justify-center items-center rounded-md bg-white dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_var(--shadow-accent)] hover:shadow-md"
               >
          
             <div className='flex self-start gap-2'>

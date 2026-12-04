@@ -110,7 +110,7 @@ function ReportContent({ category }: ReportContentProps) {
           <CartesianGrid
             strokeDasharray="3 3"
             vertical={false}
-            stroke="#e5e7eb"
+            stroke="var(--color-gray-200)"
           />
 
           <XAxis
@@ -132,7 +132,7 @@ function ReportContent({ category }: ReportContentProps) {
 
           <Bar
             dataKey={report.dataKey}
-            fill="#22a35a"
+            fill="var(--color-chart-green)"
             radius={[5, 5, 0, 0]}
             maxBarSize={40}
           />

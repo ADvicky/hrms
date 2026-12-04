@@ -46,7 +46,7 @@ const initialRequests: LeaveRequest[] = [
 
 function ActiveProjects() {
     return ( 
-         <div className="w-full min-w-0 rounded-md dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] bg-white dark:!border dark:!border-white/15 dark:!bg-slate-700/20 p-3 hover:shadow-md mt-2 ">
+         <div className="w-full min-w-0 rounded-md dark:hover:shadow-[0_0_8px_var(--shadow-accent)] bg-white dark:!border dark:!border-white/15 dark:!bg-slate-700/20 p-3 hover:shadow-md mt-2 ">
 
   
       <div className="mb-4 flex items-center justify-between">

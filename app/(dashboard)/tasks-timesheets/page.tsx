@@ -2612,7 +2612,7 @@
 
 "use client"
 import React from 'react'
-import { useState } from "react";
+import { Suspense, use, useState } from "react";
 import { Check, Clock8, Plus, ShieldCheck, StickyNotePlus, UserRoundCheck,Clock,
   BriefcaseBusiness,
   UsersRound,
@@ -2651,7 +2651,7 @@ import {
 } from "@/app/data/dailyTaskData";
 
 
-function TaskTimesheet() {
+function TaskTimesheet({ requestedDate }: { requestedDate: Date | null }) {
 
 
 
@@ -2659,15 +2659,15 @@ function TaskTimesheet() {
 const [dailyTasks, setDailyTasks] =
   useState<DailyTaskEntry[]>(initialDailyTasks);
   const [type,setType] = useState<"timesheet"|"teamapprovals"|"timelog">("timesheet")
-  const [taskSheet,setTaskSheet] = useState<"weeklymatrix"|"daily">("weeklymatrix")
+  const [taskSheet, setTaskSheet] = useState<"weeklymatrix" | "daily">(requestedDate ? "daily" : "weeklymatrix");
   const [selectedWeek, setSelectedWeek] = useState<Date>(
-  () => getWeekStart(new Date())
+  () => getWeekStart(requestedDate ?? new Date())
 );
 
 const [weeklyData, setWeeklyData] =
   useState<WeeklyTimesheetData>(initialWeeklyData);
 
-const [selectedDay, setSelectedDay] = useState(0);
+const [selectedDay, setSelectedDay] = useState(() => requestedDate ? (requestedDate.getDay() + 6) % 7 : 0);
 
 const weekKey = getDateKey(selectedWeek);
 
@@ -3167,7 +3167,7 @@ Submit for Approvel
      
      <Clock8 size={18} />
     
-     Time Matrix
+     Week Matrix
 
         </button>
         <button type='button' aria-pressed={taskSheet === "daily"} onClick={() => {
@@ -3274,7 +3274,7 @@ Submit for Approvel
 
         <Clock8 size={18} className="shrink-0" />
 
-        <span>Time Matrix</span>
+        <span>Weekly Matrix</span>
 
       </button>
 
@@ -3359,14 +3359,16 @@ Submit for Approvel
 )}
 
 {taskSheet === "daily" && (
-  <DailyTaskSheet
-    rows={currentRows}
-    entries={dailyTasks}
-    setEntries={setDailyTasks}
-    selectedWeek={selectedWeek}
-    selectedDay={selectedDay}
-    onDayChange={setSelectedDay}
-  />
+  <div id="daily-task-sheet" className="min-w-0 scroll-mt-4">
+    <DailyTaskSheet
+      rows={currentRows}
+      entries={dailyTasks}
+      setEntries={setDailyTasks}
+      selectedWeek={selectedWeek}
+      selectedDay={selectedDay}
+      onDayChange={setSelectedDay}
+    />
+  </div>
 )}
 
 <div className='grid grid-cols-1 grid-cols-[minmax(0,1fr)_400px] gap-4 p-4'>
@@ -3434,4 +3436,24 @@ Approved
   )
 }
 
-export default TaskTimesheet
+type TaskTimesheetPageProps = {
+  searchParams: Promise<{ date?: string | string[] }>;
+};
+
+function RequestedTimesheet({ searchParams }: TaskTimesheetPageProps) {
+  const { date } = use(searchParams);
+  const parsedDate = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ? new Date(`${date}T00:00:00`)
+    : null;
+  const requestedDate = parsedDate && getDateKey(parsedDate) === date ? parsedDate : null;
+
+  return <TaskTimesheet key={requestedDate ? getDateKey(requestedDate) : "weekly"} requestedDate={requestedDate} />;
+}
+
+export default function TaskTimesheetPage(props: TaskTimesheetPageProps) {
+  return (
+    <Suspense fallback={<p role="status" className="p-4 text-sm">Loading timesheet…</p>}>
+      <RequestedTimesheet {...props} />
+    </Suspense>
+  );
+}

@@ -56,11 +56,11 @@ function SystemSettings({ onSelect }: SystemSettingsProps) {
               key={setting.id}
               type="button"
               onClick={() => onSelect?.(setting.id)}
-              className="bg-white dark:!border dark:!text-white  dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)]
+              className="bg-white dark:!border dark:!text-white  dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_var(--shadow-accent)]
               rounded-xl p-5 min-h-[120px]
               flex flex-col items-center justify-center
               gap-3 cursor-pointer
-              shadow-[0_0_10px_rgba(0,0,0,0.08)]
+              shadow-[0_0_10px_var(--shadow-neutral-soft)]
               hover:bg-emerald-50 dark:hover:bg-gray-700
               transition-colors"
             >

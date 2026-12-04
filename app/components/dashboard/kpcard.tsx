@@ -114,7 +114,7 @@ function KpCard() {
         return (
           <div
             key={card.id}
-            className="flex min-h-25 min-w-0 w-full flex-col dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] justify-between rounded-md bg-white dark:!border dark:!border-white/15 dark:!bg-slate-700/20 p-2 hover:shadow-md"
+            className="flex min-h-25 min-w-0 w-full flex-col dark:hover:shadow-[0_0_8px_var(--shadow-accent)] justify-between rounded-md bg-white dark:!border dark:!border-white/15 dark:!bg-slate-700/20 p-2 hover:shadow-md"
           >
          
             <div className="flex gap-2">
@@ -245,10 +245,10 @@ function KpCard() {
   <path
     d={`${graphPath} L 140 40 L 0 40 Z`}
     className="
-      // fill-[#DDEFE2]
+      // fill-[var(--color-light)]
       fill-green-600
       dark:fill-green-300
-      dark:drop-shadow-[0_4px_5px_rgba(0,0,0,0.4)]
+      dark:drop-shadow-[0_4px_5px_var(--shadow-neutral-deep)]
     "
     opacity="0.3"
   />
@@ -257,9 +257,9 @@ function KpCard() {
     d={graphPath}
     fill="none"
     className="
-      stroke-[#65A879]
+      stroke-[var(--color-accent)]
       dark:stroke-green-300
-      dark:drop-shadow-[0_0_4px_rgba(134,239,172,0.8)]
+      dark:drop-shadow-[0_0_4px_var(--shadow-trend-glow)]
     "
     strokeWidth="2"
     strokeLinecap="round"

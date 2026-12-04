@@ -328,8 +328,8 @@ function deleteExpense(id: string) {
 
   return (
     <div className="w-full min-w-0 p-4 md:p-8
-      flex flex-col gap-6 bg-[#f5f9f7]
-      dark:!border dark:!border-white/15 dark:!text-white dark:!bg-slate-700/5 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] min-h-screen">
+      flex flex-col gap-6 bg-[var(--color-surface-tint)]
+      dark:!border dark:!border-white/15 dark:!text-white dark:!bg-slate-700/5 dark:hover:shadow-[0_0_8px_var(--shadow-accent)] min-h-screen">
 
      
 
@@ -365,19 +365,19 @@ function deleteExpense(id: string) {
 
 
 
-      <ManagementTabs
+      {/* <ManagementTabs
         tabs={tabs}
         value={value}
         onChange={setValue}
-      />
+      /> */}
 
     
 
       {(value === 0 || value === 4) && (
 
-        <div className="bg-white dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)]
+        <div className="bg-white dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_var(--shadow-accent)]
           rounded-xl p-5 min-w-0
-          shadow-[0_0_10px_rgba(0,0,0,0.08)]">
+          shadow-[0_0_10px_var(--shadow-neutral-soft)]">
 
           <h2 className="text-lg font-semibold mb-5">
             Expenses by Category
@@ -423,21 +423,21 @@ function deleteExpense(id: string) {
     <CartesianGrid
       strokeDasharray="3 3"
       vertical={false}
-      stroke={isDark ? "#374151" : "#e5e7eb"}
+      stroke={isDark ? "var(--color-panel-hover-dark)" : "var(--color-gray-200)"}
     />
 
     <XAxis
       dataKey="category"
       tick={{
         fontSize: 11,
-        fill: isDark ? "#d1d5db" : "#374151",
+        fill: isDark ? "var(--color-muted-light)" : "var(--color-panel-hover-dark)",
       }}
       interval={0}
       angle={-25}
       textAnchor="end"
       height={65}
       axisLine={{
-        stroke: isDark ? "#4b5563" : "#d1d5db",
+        stroke: isDark ? "var(--color-chart-axis)" : "var(--color-muted-light)",
       }}
       tickLine={false}
     />
@@ -445,7 +445,7 @@ function deleteExpense(id: string) {
     <YAxis
       tick={{
         fontSize: 12,
-        fill: isDark ? "#d1d5db" : "#374151",
+        fill: isDark ? "var(--color-muted-light)" : "var(--color-panel-hover-dark)",
       }}
       axisLine={false}
       tickLine={false}
@@ -455,31 +455,31 @@ function deleteExpense(id: string) {
       cursor={false}
       formatter={(value) => [`${value}%`, "Attendance"]}
       contentStyle={{
-        backgroundColor: isDark ? "#1f2937" : "#ffffff",
+        backgroundColor: isDark ? "var(--color-panel-dark)" : "var(--color-white)",
 
         border: isDark
-          ? "1px solid rgba(255,255,255,0.15)"
-          : "1px solid #e5e7eb",
+          ? "1px solid var(--color-border-on-dark)"
+          : "1px solid var(--color-gray-200)",
 
         borderRadius: "8px",
         fontSize: "12px",
 
         boxShadow: isDark
-          ? "0 0 8px rgba(101,168,121,0.4)"
-          : "0 2px 8px rgba(0,0,0,0.1)",
+          ? "0 0 8px var(--shadow-accent)"
+          : "0 2px 8px var(--shadow-neutral)",
       }}
       labelStyle={{
-        color: isDark ? "#ffffff" : "#111827",
+        color: isDark ? "var(--color-white)" : "var(--color-ink)",
         fontWeight: 600,
       }}
       itemStyle={{
-        color: isDark ? "#d1d5db" : "#374151",
+        color: isDark ? "var(--color-muted-light)" : "var(--color-panel-hover-dark)",
       }}
     />
 
     <Bar
       dataKey="amount"
-      fill="#23834D"
+      fill="var(--color-secondary)"
       radius={[5, 5, 0, 0]}
       maxBarSize={36}
     />
@@ -499,7 +499,7 @@ function deleteExpense(id: string) {
 
         <div className="bg-white dark:!bg-slate-700/5 dark:!border dark:!border-white/15
           rounded-xl p-4 flex flex-col gap-5 min-w-0
-          shadow-[0_0_10px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)]">
+          shadow-[0_0_10px_var(--shadow-neutral-soft)] dark:hover:shadow-[0_0_8px_var(--shadow-accent)]">
 
           <div className="flex flex-wrap items-center
             justify-between gap-3">
@@ -565,7 +565,7 @@ function deleteExpense(id: string) {
           <div className="w-full overflow-x-auto">
 
             <table className="w-full min-w-[950px]
-              text-sm text-left dark:!border dark:!border-white/15 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] dark:!bg-slate-700/20">
+              text-sm text-left dark:!border dark:!border-white/15 dark:hover:shadow-[0_0_8px_var(--shadow-accent)] dark:!bg-slate-700/20">
 
               <thead className="bg-gray-100 dark:!border dark:!border-white/15  dark:!bg-slate-700/20">
 

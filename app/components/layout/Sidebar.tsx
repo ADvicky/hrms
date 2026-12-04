@@ -19,6 +19,7 @@ import {
   ChartNoAxesCombined,
   Bell,
   LayoutDashboard,
+  PanelsTopLeft,
 } from "lucide-react";
 
 
@@ -35,6 +36,11 @@ const links = [
     name: "Dashboard",
     href: "/dashboard",
     icon: LayoutDashboard,
+  },
+  {
+    name: "Project Dashboard",
+    href: "/project-timesheet-dashboard",
+    icon: PanelsTopLeft,
   },
   {
     name: "Employee Management",
@@ -246,7 +252,7 @@ export default function Sidebar({
 
                 ${
                   isActive
-                    ? "bg-white text-primary border-t border-r border-b border-[4px] border-[#8CD226]"
+                    ? "bg-white text-primary border-t border-r border-b border-[4px] border-[var(--color-sidebar-highlight)]"
                     : "text-white"
                 }
               `}

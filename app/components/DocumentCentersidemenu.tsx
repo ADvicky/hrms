@@ -159,10 +159,10 @@ function DocumentCentersidemenu({
         md:pt-10
         rounded-xl
         bg-white
-        shadow-[0_0_10px_rgba(0,0,0,0.12)]
+        shadow-[0_0_10px_var(--shadow-neutral-card)]
         dark:!bg-slate-700/20
         dark:!text-white
-        dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)]
+        dark:hover:shadow-[0_0_8px_var(--shadow-accent)]
       "
     >
       <nav className="flex w-full flex-col gap-4">
@@ -237,9 +237,9 @@ function DocumentCentersidemenu({
           bg-white
           rounded-xl
           p-4
-          shadow-[0_0_10px_rgba(0,0,0,0.12)]
+          shadow-[0_0_10px_var(--shadow-neutral-card)]
           dark:!bg-slate-700/20
-          dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)]
+          dark:hover:shadow-[0_0_8px_var(--shadow-accent)]
         `
     }
   `}

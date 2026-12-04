@@ -1,25 +1,20 @@
-import React, { useState } from "react";
+import { FolderKanban, Pencil } from "lucide-react";
 
-import { FolderKanban } from "lucide-react";
-
-import type {Project, ProjectViewProps } from "../../type/projectTypes";
+import type { Project, ProjectViewProps } from "../../type/projectTypes";
 
 import { getBudgetPercentage, getInitials, statusConfig } from "@/app/utils/projectUtils";
-import LogTimeDialog from "./LogTimeDialog";
+
+interface ProjectGridViewProps extends ProjectViewProps {
+  onEditProject: (project: Project) => void;
+}
 
 function ProjectGridView({
   projects,
   totalProjects,
   onProjectClick,
   onLogTime,
-}: ProjectViewProps) {
-  const [logTimeOpen, setLogTimeOpen] =
-    useState(false);
-  
-  
-  
-  
-    const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  onEditProject,
+}: ProjectGridViewProps) {
   return (
     <div
       className="
@@ -253,29 +248,30 @@ function ProjectGridView({
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  className="
-                    flex items-center justify-center
-                    shrink-0
-                    px-3 py-1
-                    rounded-md
-                    bg-secondary/15
-                    text-primary
-                    text-sm font-medium
-                    whitespace-nowrap
-                    hover:bg-primary/25
-                    transition-colors duration-200
-                    cursor-pointer
-                    
-                  "
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onLogTime(project);
-                  }}
-                >
-                  Log Time
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label={`Edit ${project.name}`}
+                    className="flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary/10 dark:text-emerald-300"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onEditProject(project);
+                    }}
+                  >
+                    <Pencil size={14} aria-hidden="true" />
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="cursor-pointer whitespace-nowrap rounded-md bg-secondary/15 px-3 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary/25"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onLogTime(project);
+                    }}
+                  >
+                    Log Time
+                  </button>
+                </div>
               </div>
             </div>
           );
@@ -323,11 +319,6 @@ function ProjectGridView({
 
         <p>Project tasks, staffing, and governance rules</p>
       </div>
-            <LogTimeDialog
-        open={logTimeOpen}
-        onOpenChange={setLogTimeOpen}
-        project={selectedProject}
-      />
     </div>
   );
 }

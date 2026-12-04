@@ -3,6 +3,7 @@ import { Roboto, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
 import ThemeProvider from "./components/ThemeProvider";
+import AppToaster from "./components/common/AppToaster";
 import DashboardShell from "./components/layout/DashboardShell";
 import MuiThemeProvider from "./components/MuiThemeProvider";
 import { NotificationProvider } from "./context/NotificationContext";
@@ -57,6 +58,7 @@ export default function RootLayout({
               </AuthProvider>
             </NotificationProvider>
           </MuiThemeProvider>
+          <AppToaster />
         </ThemeProvider>
       </body>
     </html>

@@ -12,7 +12,7 @@ export const projects: Project[] = [
     lead: "Maya Patel",
     remainingHours: 374.5,
     status: "In Progress",
-    color: "#217d50",
+    color: "var(--color-timesheet-project-1)",
     tasks: [
       {
         id: "TSK-101",
@@ -31,7 +31,7 @@ export const projects: Project[] = [
     lead: "Arjun Mehta",
     remainingHours: 429.5,
     status: "At Risk",
-    color: "#65a77e",
+    color: "var(--color-timesheet-project-2)",
     tasks: [
       {
         id: "TSK-301",
@@ -50,7 +50,7 @@ export const projects: Project[] = [
     lead: "Divya M",
     remainingHours: 225,
     status: "On Track",
-    color: "#91c3a5",
+    color: "var(--color-timesheet-project-3)",
     tasks: [
       {
         id: "TSK-901",
@@ -69,7 +69,7 @@ export const projects: Project[] = [
     lead: "Soren Lindqvist",
     remainingHours: 80,
     status: "On Track",
-    color: "#a8cdb6",
+    color: "var(--color-timesheet-project-4)",
     tasks: [
       {
         id: "TSK-201",
@@ -84,7 +84,7 @@ export const projects: Project[] = [
     lead: "Clara Evans",
     remainingHours: 385,
     status: "In Progress",
-    color: "#52665a",
+    color: "var(--color-timesheet-project-5)",
     tasks: [
       {
         id: "TSK-401",
@@ -99,7 +99,7 @@ export const projects: Project[] = [
     lead: "David Song",
     remainingHours: 390,
     status: "Planning",
-    color: "#389064",
+    color: "var(--color-timesheet-project-6)",
     tasks: [
       {
         id: "TSK-501",

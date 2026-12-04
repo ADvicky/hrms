@@ -232,7 +232,7 @@ function PayRole() {
 
         <CircleCheck
           size={18}
-          fill="#23834D"
+          fill="var(--color-secondary)"
           className="text-white"
         />
 

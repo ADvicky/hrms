@@ -66,14 +66,14 @@ function ReportAnalytics() {
             fontSize: "14px",
             fontWeight: 600,
             // borderRadius: "10px",
-            color: "#64748b",
+            color: "var(--color-slate-muted)",
             padding: "5px 20px",
             
           },
 
           "& .MuiTab-root.Mui-selected": {
   // backgroundColor: "#d1fae5",
-  color: "#166534",
+  color: "var(--color-action-green)",
   position: "relative",
 
   "&::after": {
@@ -83,7 +83,7 @@ function ReportAnalytics() {
 
     width: "80%",
     height: "3px",
-    backgroundColor: "#166534",
+    backgroundColor: "var(--color-action-green)",
     borderRadius: "4px",
   },
 },
@@ -122,7 +122,7 @@ function ReportAnalytics() {
             {selectedSetting && (
               <div
                 className="bg-white  rounded-xl p-6
-                shadow-[0_0_10px_rgba(0,0,0,0.08)]"
+                shadow-[0_0_10px_var(--shadow-neutral-soft)]"
               >
                 {selectedSetting === "users_roles" && (
                   <h2>Users & Roles Management</h2>

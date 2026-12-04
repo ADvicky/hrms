@@ -259,7 +259,7 @@ const handleRemovePhoto = () => {
    
 
     
-    <div className="bg-white dark:!border dark:!border-white/15 dark:!bg-slate-700/0 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] rounded-md p-6 h-[600px] min-w-0">
+    <div className="bg-white dark:!border dark:!border-white/15 dark:!bg-slate-700/0 dark:hover:shadow-[0_0_8px_var(--shadow-accent)] rounded-md p-6 h-[600px] min-w-0">
             <Tabs
         value={value}
         onChange={handleChange}
@@ -283,14 +283,14 @@ const handleRemovePhoto = () => {
             fontSize: "14px",
             fontWeight: 600,
             // borderRadius: "10px",
-            color: "#64748b",
+            color: "var(--color-slate-muted)",
             padding: "5px 20px",
             
           },
 
           "& .MuiTab-root.Mui-selected": {
   // backgroundColor: "#d1fae5",
-  color: "#166534",
+  color: "var(--color-action-green)",
   position: "relative",
 
   "&::after": {
@@ -300,7 +300,7 @@ const handleRemovePhoto = () => {
 
     width: "80%",
     height: "3px",
-    backgroundColor: "#166534",
+    backgroundColor: "var(--color-action-green)",
     borderRadius: "4px",
   },
 },

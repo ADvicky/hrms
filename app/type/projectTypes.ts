@@ -92,6 +92,7 @@ export type ProjectStatus =
   | "On Track"
   | "In Progress"
   | "At Risk"
+  | "Completed"
   | "Planning"
   | "Draft";
 
@@ -124,7 +125,7 @@ export interface TeamMember {
 }
 
 export interface ProjectFormTeamMember {
-  id: number;
+  id: number | string;
   name: string;
   designation: string;
   role: string;
@@ -132,7 +133,7 @@ export interface ProjectFormTeamMember {
 }
 
 export interface ProjectFormWorkPackage {
-  id: number;
+  id: number | string;
   taskCode: string;
   name: string;
   hours: number | "";
@@ -161,7 +162,7 @@ export interface ProjectFormDraft {
   startDate: string;
   dueDate: string;
   status: ProjectStatus;
-  priority: ProjectPriority;
+  priority?: ProjectPriority;
   commercialBillingModel: CommercialBillingModel;
   managerId: number | null;
   enforceTask: boolean;
@@ -200,6 +201,7 @@ export interface Project {
   loggedHours: number;
   budgetHours: number;
   status: ProjectStatus;
+  priority?: ProjectPriority;
   dueDate: string;
   managerId?: number;
   enforceTask?: boolean;
@@ -233,3 +235,8 @@ export type CreateProjectInput = Omit<
   Project,
   "id" | "loggedHours"
 >;
+
+export interface SaveProjectDraftInput {
+  id?: Project["id"];
+  project: CreateProjectInput;
+}

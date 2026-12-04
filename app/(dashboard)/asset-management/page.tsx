@@ -181,10 +181,10 @@ const statusStyles: Record<AssetStatus, string> = {
 };
 
 const COLORS = [
-  "#22a35a",
-  "#3b82f6",
-  "#eab308",
-  "#94a3b8",
+  "var(--color-chart-green)",
+  "var(--color-chart-blue)",
+  "var(--color-chart-yellow)",
+  "var(--color-scrollbar)",
 ];
 
 function today() {
@@ -513,7 +513,7 @@ const isDark = resolvedTheme === "dark";
 
   return (
     <div className="w-full min-w-0 p-4 md:p-8
-      flex flex-col gap-6 bg-[#f5f9f7]
+      flex flex-col gap-6 bg-[var(--color-surface-tint)]
       dark:!bg-slate-700/20 dark:!text-white min-h-screen">
 
     
@@ -563,9 +563,9 @@ const isDark = resolvedTheme === "dark";
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
-          <div className="bg-white dark:!border dark:!text-white dark:!border-white/15 dark:!bg-slate-700/0 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)]
+          <div className="bg-white dark:!border dark:!text-white dark:!border-white/15 dark:!bg-slate-700/0 dark:hover:shadow-[0_0_8px_var(--shadow-accent)]
             rounded-xl p-5 min-w-0
-            shadow-[0_0_10px_rgba(0,0,0,0.08)]">
+            shadow-[0_0_10px_var(--shadow-neutral-soft)]">
 
             <h2 className="text-lg font-semibold">
               Asset Distribution
@@ -624,25 +624,25 @@ const isDark = resolvedTheme === "dark";
     <Tooltip
       cursor={false}
       contentStyle={{
-        backgroundColor: isDark ? "#1f2937" : "#ffffff",
+        backgroundColor: isDark ? "var(--color-panel-dark)" : "var(--color-white)",
 
         border: isDark
-          ? "1px solid rgba(255,255,255,0.15)"
-          : "1px solid #e5e7eb",
+          ? "1px solid var(--color-border-on-dark)"
+          : "1px solid var(--color-gray-200)",
 
         borderRadius: "8px",
         fontSize: "12px",
 
         boxShadow: isDark
-          ? "0 0 8px rgba(101,168,121,0.4)"
-          : "0 2px 8px rgba(0,0,0,0.1)",
+          ? "0 0 8px var(--shadow-accent)"
+          : "0 2px 8px var(--shadow-neutral)",
       }}
       labelStyle={{
-        color: isDark ? "#ffffff" : "#111827",
+        color: isDark ? "var(--color-white)" : "var(--color-ink)",
         fontWeight: 600,
       }}
       itemStyle={{
-        color: isDark ? "#d1d5db" : "#374151",
+        color: isDark ? "var(--color-muted-light)" : "var(--color-panel-hover-dark)",
       }}
     />
 
@@ -652,7 +652,7 @@ const isDark = resolvedTheme === "dark";
       formatter={(value) => (
         <span
           style={{
-            color: isDark ? "#d1d5db" : "#374151",
+            color: isDark ? "var(--color-muted-light)" : "var(--color-panel-hover-dark)",
             fontSize: "12px",
           }}
         >
@@ -669,9 +669,9 @@ const isDark = resolvedTheme === "dark";
 
       
 
-          <div className="bg-white dark:!border dark:!border-white/15 dark:!bg-slate-700/0 dark:!text-white  dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)]
+          <div className="bg-white dark:!border dark:!border-white/15 dark:!bg-slate-700/0 dark:!text-white  dark:hover:shadow-[0_0_8px_var(--shadow-accent)]
             rounded-xl p-5 flex flex-col gap-5
-            shadow-[0_0_10px_rgba(0,0,0,0.08)]">
+            shadow-[0_0_10px_var(--shadow-neutral-soft)]">
 
             <h2 className="text-lg font-semibold">
               Asset Summary
@@ -744,9 +744,9 @@ const isDark = resolvedTheme === "dark";
 
       {value !== 4 && value !== 5 && (
 
-        <div className="bg-white dark:!border dark:!border-white/15 dark:!bg-slate-700/0 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)]
+        <div className="bg-white dark:!border dark:!border-white/15 dark:!bg-slate-700/0 dark:hover:shadow-[0_0_8px_var(--shadow-accent)]
           rounded-xl p-4 min-w-0 flex flex-col gap-5
-          shadow-[0_0_10px_rgba(0,0,0,0.08)]">
+          shadow-[0_0_10px_var(--shadow-neutral-soft)]">
 
           <div className="flex flex-wrap items-center
             justify-between gap-3">
@@ -973,9 +973,9 @@ const isDark = resolvedTheme === "dark";
 
       {value === 4 && (
 
-        <div className="bg-white dark:!border dark:!border-white/15 dark:!bg-slate-700/0 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)]
+        <div className="bg-white dark:!border dark:!border-white/15 dark:!bg-slate-700/0 dark:hover:shadow-[0_0_8px_var(--shadow-accent)]
           rounded-xl p-5 min-w-0
-          shadow-[0_0_10px_rgba(0,0,0,0.08)]">
+          shadow-[0_0_10px_var(--shadow-neutral-soft)]">
 
           <h2 className="text-lg font-semibold mb-5">
             Asset Return History

@@ -1242,12 +1242,12 @@ const statusStyles = {
 
 
 const colors = [
-  "#217d50",
-  "#65a879",
-  "#91c5a5",
-  "#b4dcc4",
-  "#52665b",
-  "#32845c",
+  "var(--color-timesheet-project-1)",
+  "var(--color-accent)",
+  "var(--color-timesheet-task-3)",
+  "var(--color-timesheet-task-4)",
+  "var(--color-timesheet-task-5)",
+  "var(--color-timesheet-task-6)",
 ];
 
 

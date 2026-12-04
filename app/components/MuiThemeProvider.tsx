@@ -25,27 +25,48 @@ export default function MuiThemeProvider({
   const muiTheme = useMemo(
     () =>
       createTheme({
+        cssVariables: { nativeColor: true, disableCssColorScheme: true },
         palette: {
           mode: isDark ? "dark" : "light",
+          common: {
+            black: "var(--color-black)",
+            white: "var(--color-white)",
+          },
 
           // Global background colors
           background: {
-            default: isDark ? "#111827" : "#ffffff",
-            paper: isDark ? "#1f2937" : "#ffffff",
+            default: "var(--mui-background)",
+            paper: "var(--mui-paper)",
           },
 
           // Global text colors
           text: {
-            primary: isDark ? "#ffffff" : "#111827",
-            secondary: isDark ? "#d1d5db" : "#6b7280",
+            primary: "var(--mui-text)",
+            secondary: "var(--mui-muted-text)",
+            disabled: "var(--mui-disabled-text)",
           },
 
-          divider: isDark
-            ? "rgba(255,255,255,0.15)"
-            : "#e5e7eb",
+          divider: "var(--mui-table-border)",
 
           primary: {
-            main: "#65A879",
+            main: "var(--color-accent)",
+            light: "var(--mui-primary-light)",
+            dark: "var(--mui-primary-dark)",
+            contrastText: "var(--mui-primary-contrast)",
+          },
+          error: {
+            main: "var(--mui-error-main)",
+            light: "var(--mui-error-light)",
+            dark: "var(--mui-error-dark)",
+            contrastText: "var(--color-white)",
+          },
+          action: {
+            active: "var(--mui-action-active)",
+            hover: "var(--mui-action-hover)",
+            selected: "var(--mui-action-selected)",
+            disabled: "var(--mui-action-disabled)",
+            disabledBackground: "var(--mui-action-disabled-bg)",
+            focus: "var(--mui-action-focus)",
           },
         },
 
@@ -57,15 +78,14 @@ export default function MuiThemeProvider({
                 backgroundImage: "none",
 
                 ...(isDark && {
-                  backgroundColor: "rgba(51,65,85,0.2)",
+                  backgroundColor: "var(--mui-paper-overlay)",
 
-                  border: "1px solid rgba(255,255,255,0.15)",
+                  border: "1px solid var(--mui-table-border)",
 
                   transition: "box-shadow 0.2s ease-in-out",
 
                   "&:hover": {
-                    boxShadow:
-                      "0 0 8px rgba(101,168,121,0.4)",
+                    boxShadow: "0 0 8px var(--shadow-accent)",
                   },
                 }),
               },
@@ -76,15 +96,13 @@ export default function MuiThemeProvider({
           MuiDialog: {
             styleOverrides: {
               paper: {
-                backgroundColor: isDark
-                  ? "#1f2937"
-                  : "#ffffff",
+                backgroundColor: "var(--mui-paper)",
 
                 backgroundImage: "none",
                 borderRadius: "12px",
 
                 "&:hover": {
-                  boxShadow: "0 8px 24px rgba(0,0,0,0.2)",
+                  boxShadow: "0 8px 24px var(--shadow-neutral-strong)",
                 },
               },
             },
@@ -94,9 +112,7 @@ export default function MuiThemeProvider({
           MuiDialogContent: {
             styleOverrides: {
               root: {
-                borderColor: isDark
-                  ? "rgba(255,255,255,0.15)"
-                  : "#e5e7eb",
+                borderColor: "var(--mui-table-border)",
               },
             },
           },
@@ -105,14 +121,12 @@ export default function MuiThemeProvider({
           MuiPopover: {
             styleOverrides: {
               paper: {
-                backgroundColor: isDark
-                  ? "#1f2937"
-                  : "#ffffff",
+                backgroundColor: "var(--mui-paper)",
 
                 backgroundImage: "none",
 
                 "&:hover": {
-                  boxShadow: "0 4px 12px rgba(0,0,0,0.2)",
+                  boxShadow: "0 4px 12px var(--shadow-neutral-strong)",
                 },
               },
             },
@@ -122,16 +136,12 @@ export default function MuiThemeProvider({
           MuiMenu: {
             styleOverrides: {
               paper: {
-                backgroundColor: isDark
-                  ? "#1f2937"
-                  : "#ffffff",
+                backgroundColor: "var(--mui-paper)",
 
                 backgroundImage: "none",
                 borderRadius: "8px",
 
-                border: isDark
-                  ? "1px solid rgba(255,255,255,0.15)"
-                  : "1px solid #e5e7eb",
+                border: "1px solid var(--mui-table-border)",
               },
             },
           },
@@ -142,20 +152,18 @@ export default function MuiThemeProvider({
               root: {
                 fontSize: "13px",
 
-                color: isDark ? "#ffffff" : "#111827",
+                color: "var(--mui-text)",
 
                 "&:hover": {
-                  backgroundColor: isDark
-                    ? "#374151"
-                    : "#f3f4f6",
+                  backgroundColor: "var(--mui-menu-hover)",
                 },
 
                 "&.Mui-selected": {
-                  backgroundColor: "rgba(101,168,121,0.2)",
+                  backgroundColor: "var(--mui-menu-selected)",
                 },
 
                 "&.Mui-selected:hover": {
-                  backgroundColor: "rgba(101,168,121,0.3)",
+                  backgroundColor: "var(--mui-menu-selected-hover)",
                 },
               },
             },
@@ -165,7 +173,7 @@ export default function MuiThemeProvider({
           MuiTabs: {
             styleOverrides: {
               indicator: {
-                backgroundColor: "#65A879",
+                backgroundColor: "var(--color-accent)",
               },
             },
           },
@@ -176,10 +184,10 @@ export default function MuiThemeProvider({
               root: {
                 textTransform: "none",
 
-                color: isDark ? "#ffffff" : "#6b7280",
+                color: "var(--mui-tab-text)",
 
                 "&.Mui-selected": {
-                  color: "#65A879",
+                  color: "var(--color-accent)",
                 },
               },
             },
@@ -189,17 +197,13 @@ export default function MuiThemeProvider({
           MuiTableCell: {
             styleOverrides: {
               root: {
-                borderColor: isDark
-                  ? "rgba(255,255,255,0.15)"
-                  : "#e5e7eb",
+                borderColor: "var(--mui-table-border)",
               },
 
               head: {
-                backgroundColor: isDark
-                  ? "#1f2937"
-                  : "#65A879",
+                backgroundColor: "var(--mui-column-heading)",
 
-                color: "#ffffff",
+                color: "var(--color-white)",
                 fontWeight: 600,
                 fontSize: "13px",
               },
@@ -210,7 +214,7 @@ export default function MuiThemeProvider({
           MuiTablePagination: {
             styleOverrides: {
               root: {
-                color: isDark ? "#ffffff" : "#111827",
+                color: "var(--mui-text)",
               },
             },
           },
@@ -224,7 +228,7 @@ export default function MuiThemeProvider({
   }
 
   return (
-    <ThemeProvider theme={muiTheme}>
+    <ThemeProvider theme={muiTheme} storageManager={null}>
       {children}
     </ThemeProvider>
   );

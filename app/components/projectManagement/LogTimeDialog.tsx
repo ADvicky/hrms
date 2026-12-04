@@ -33,6 +33,13 @@ export default function LogTimeDialog({
   const [activeTab, setActiveTab] =
     useState<ActiveTab>("log");
 
+  function handleOpenChange(nextOpen: boolean) {
+    if (!nextOpen) setActiveTab("log");
+    onOpenChange(nextOpen);
+  }
+
+  const closeDialog = () => handleOpenChange(false);
+
   const tabClass = `
     flex items-center justify-center
     gap-2 px-3 py-3
@@ -58,7 +65,7 @@ export default function LogTimeDialog({
 
     <ModalDialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={handleOpenChange}
       width="920px"
 
       title={
@@ -135,7 +142,7 @@ export default function LogTimeDialog({
 
             <button
               type="button"
-              onClick={() => onOpenChange(false)}
+              onClick={closeDialog}
               className="
                 px-4 py-3 text-sm
                 font-medium cursor-pointer
@@ -200,14 +207,14 @@ export default function LogTimeDialog({
 
         <LogTimeEntry
           project={project}
-          onSuccess={() => onOpenChange(false)}
+          onSuccess={closeDialog}
         />
 
       ) : (
 
         <CreateWeeklyTimesheet
           project={project}
-          onSuccess={() => onOpenChange(false)}
+          onSuccess={closeDialog}
         />
 
       )}

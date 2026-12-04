@@ -124,7 +124,7 @@ export default function TeamLeaveCalendar() {
   const availableEmployees = totalEmployees - employeesOnLeave;
 
   return (
-    <div className="w-full min-w-0 space-y-6 rounded-xl bg-white p-4 shadow-sm dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] sm:p-6">
+    <div className="w-full min-w-0 space-y-6 rounded-xl bg-white p-4 shadow-sm dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_var(--shadow-accent)] sm:p-6">
 
       
       <div>
@@ -140,7 +140,7 @@ export default function TeamLeaveCalendar() {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
 
   {/* Team Members */}
-  <div className="rounded-lg bg-gray-100 p-4 dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] dark:!text-white">
+  <div className="rounded-lg bg-gray-100 p-4 dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_var(--shadow-accent)] dark:!text-white">
 
     <div className="mb-2 flex size-8 items-center justify-center rounded-md bg-blue-100 dark:!bg-gray-800">
       <Users
@@ -159,7 +159,7 @@ export default function TeamLeaveCalendar() {
   </div>
 
 
-  <div className="rounded-md bg-gray-100 p-4 dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] dark:!text-white">
+  <div className="rounded-md bg-gray-100 p-4 dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_var(--shadow-accent)] dark:!text-white">
 
     <div className="mb-2 flex size-8 items-center justify-center rounded-md bg-orange-100 dark:!bg-gray-800">
       <CalendarDays
@@ -178,7 +178,7 @@ export default function TeamLeaveCalendar() {
   </div>
 
   
-  <div className="rounded-lg bg-gray-100 p-4 dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] dark:!text-white">
+  <div className="rounded-lg bg-gray-100 p-4 dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_var(--shadow-accent)] dark:!text-white">
 
     <div className="mb-2 flex size-8 items-center justify-center rounded-md bg-green-100 dark:!bg-gray-800">
       <UserCheck
@@ -200,7 +200,7 @@ export default function TeamLeaveCalendar() {
 
   
       
-<div className="w-full min-w-0 rounded-lg border border-gray-200 bg-white p-3 dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)]">
+<div className="w-full min-w-0 rounded-lg border border-gray-200 bg-white p-3 dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_var(--shadow-accent)]">
 
   <DayPicker
     mode="single"
@@ -311,14 +311,14 @@ export default function TeamLeaveCalendar() {
         </h3>
 
         {selectedLeaves.length === 0 ? (
-          <p className="rounded-lg bg-gray-100 p-4 text-sm text-gray-500 dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] dark:!text-white">
+          <p className="rounded-lg bg-gray-100 p-4 text-sm text-gray-500 dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_var(--shadow-accent)] dark:!text-white">
             No leave requests on this date.
           </p>
         ) : (
           selectedLeaves.map((leave) => (
             <div
               key={leave.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gray-100 p-4 dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] dark:!text-white"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gray-100 p-4 dark:!border dark:!border-white/15 dark:!bg-slate-700/20 dark:hover:shadow-[0_0_8px_var(--shadow-accent)] dark:!text-white"
             >
               <div>
                 <p className="font-semibold text-gray-900 dark:text-white">

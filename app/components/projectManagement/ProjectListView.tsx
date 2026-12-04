@@ -1,7 +1,18 @@
-import React, { useState } from "react";
-import { CalendarDays } from "lucide-react";
+import { useRef } from "react";
+import {
+  CalendarDays,
+  CircleCheck,
+  Clock,
+  Ellipsis,
+  PencilLine,
+} from "lucide-react";
+import { DropdownMenu } from "radix-ui";
 
-import type {Project, ProjectViewProps } from "@/app/type/projectTypes";
+import type {
+  Project,
+  ProjectStatus,
+  ProjectViewProps,
+} from "@/app/type/projectTypes";
 
 import {
   getBudgetPercentage,
@@ -10,27 +21,137 @@ import {
   statusConfig,
 } from "@/app/utils/projectUtils";
 
-import LogTimeDialog from "./LogTimeDialog";
+interface ProjectListViewProps extends ProjectViewProps {
+  onEditProject: (project: Project) => void;
+  onStatusChange: (project: Project, status: ProjectStatus) => void;
+  isStatusSaving?: boolean;
+}
 
+type ProjectMenuProps = Pick<
+  ProjectListViewProps,
+  "onEditProject" | "onLogTime" | "onStatusChange" | "isStatusSaving"
+> & { project: Project };
 
+const statusOptions = [
+  "On Track",
+  "In Progress",
+  "At Risk",
+  "Completed",
+] as const satisfies readonly ProjectStatus[];
+
+const menuItemClass = `
+  flex cursor-pointer select-none items-center gap-2.5 rounded-md px-3 py-2
+  outline-none data-[highlighted]:bg-primary/10 dark:data-[highlighted]:bg-white/10
+  data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50
+`;
+
+function ProjectMenu({
+  project,
+  onEditProject,
+  onLogTime,
+  onStatusChange,
+  isStatusSaving,
+}: ProjectMenuProps) {
+  const movesFocus = useRef(false);
+
+  return (
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger asChild>
+        <button
+          type="button"
+          aria-label={`Actions for ${project.name}`}
+          className="
+            inline-flex size-8 shrink-0 cursor-pointer items-center justify-center
+            rounded-md text-gray-600 hover:bg-primary/10 focus-visible:outline-2
+            focus-visible:outline-primary data-[state=open]:bg-primary/10
+            dark:text-gray-300 dark:hover:bg-white/10 dark:data-[state=open]:bg-white/10
+          "
+        >
+          <Ellipsis size={18} aria-hidden />
+        </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="end"
+          sideOffset={4}
+          collisionPadding={8}
+          className="
+            z-50 max-h-[var(--radix-dropdown-menu-content-available-height)]
+            w-60 overflow-y-auto rounded-xl border border-primary/15 bg-white p-1
+            text-sm text-gray-900 shadow-lg dark:border-white/15 dark:bg-slate-900
+            dark:text-gray-100
+          "
+          onCloseAutoFocus={(event) => {
+            if (movesFocus.current) {
+              event.preventDefault();
+              movesFocus.current = false;
+            }
+          }}
+        >
+          <DropdownMenu.Item
+            className={menuItemClass}
+            onSelect={() => {
+              movesFocus.current = true;
+              onEditProject(project);
+            }}
+          >
+            <PencilLine size={16} aria-hidden />
+            Edit Project Settings
+          </DropdownMenu.Item>
+          <DropdownMenu.Item
+            className={menuItemClass}
+            onSelect={() => {
+              movesFocus.current = true;
+              onLogTime(project);
+            }}
+          >
+            <Clock
+              size={16}
+              className="text-primary dark:text-emerald-300"
+              aria-hidden
+            />
+            Log Time Entry
+          </DropdownMenu.Item>
+
+          <DropdownMenu.Separator className="my-1 border-t border-primary/15 dark:border-white/15" />
+
+          <DropdownMenu.RadioGroup value={project.status} aria-label="Project status">
+            {statusOptions.map((status) => (
+              <DropdownMenu.RadioItem
+                key={status}
+                value={status}
+                disabled={isStatusSaving}
+                className={`${menuItemClass} justify-between text-gray-600 dark:text-gray-300`}
+                onSelect={() => {
+                  if (status !== project.status) onStatusChange(project, status);
+                }}
+              >
+                Mark as {status}
+                <DropdownMenu.ItemIndicator>
+                  <CircleCheck
+                    size={14}
+                    className="text-primary dark:text-emerald-300"
+                    aria-hidden
+                  />
+                </DropdownMenu.ItemIndicator>
+              </DropdownMenu.RadioItem>
+            ))}
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
 
 function ProjectListView({
   projects,
   totalProjects,
   onProjectClick,
   onLogTime,
-}: ProjectViewProps) {
-
-  const [logTimeOpen, setLogTimeOpen] =
-    useState(false);
-  
-  
-  
-  
-    const [selectedProject, setSelectedProject] = useState<Project | null>(null);
-
-
-
+  onEditProject,
+  onStatusChange,
+  isStatusSaving,
+}: ProjectListViewProps) {
   return (
     <div
       className="
@@ -288,50 +409,31 @@ function ProjectListView({
 
                   
 
-                  {/* <td className="px-5 py-5 text-right">
-                    <button
-                      type="button"
-                      className="
-                        px-3 py-1.5
-                        border border-gray-200
-                        dark:border-white/15
-                        rounded-md
-                        text-primary text-sm
-                        font-medium whitespace-nowrap
-                        hover:bg-primary/10
-                        transition-colors
-                        cursor-pointer
-                      "
-                      onClick={() => <ModalDialog />}
-                    >
-                      Log Time
-                    </button>
-                  </td> */}
-                  <td className="px-5 py-5 text-right">
-
-
- <button
-                      type="button"
-                      className="
-                        px-3 py-1.5
-                        border border-gray-200
-                        dark:border-white/15
-                        rounded-md
-                        text-primary text-sm
-                        font-medium whitespace-nowrap
-                        hover:bg-primary/10
-                        transition-colors
-                        cursor-pointer
-                      "
-                        onClick={(e) => {
-    e.stopPropagation();
-    onLogTime(project);
-  }}
-                    >
-                      Log Time
-                    </button>
-
-</td>
+                  <td
+                    className="px-5 py-5"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        className="
+                          cursor-pointer whitespace-nowrap rounded-md border border-gray-200
+                          px-3 py-1.5 text-sm font-medium text-primary transition-colors
+                          hover:bg-primary/10 dark:border-white/15 dark:text-emerald-300
+                        "
+                        onClick={() => onLogTime(project)}
+                      >
+                        Log Time
+                      </button>
+                      <ProjectMenu
+                        project={project}
+                        onEditProject={onEditProject}
+                        onLogTime={onLogTime}
+                        onStatusChange={onStatusChange}
+                        isStatusSaving={isStatusSaving}
+                      />
+                    </div>
+                  </td>
                 </tr>
               );
             })}
@@ -377,11 +479,6 @@ function ProjectListView({
 
         <p>Project tasks, staffing, and governance</p>
       </div>
-      <LogTimeDialog
-  open={logTimeOpen}
-  onOpenChange={setLogTimeOpen}
-  project={selectedProject}
-/>
     </div>
   );
 }

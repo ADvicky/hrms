@@ -49,7 +49,7 @@ const finalmonth = monthName.slice(0,3)
   }, []);
 
   return (
-  <div className="font-sans text-lg bg-secondary/60 w-full hover:shadow-md dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] h-auto flex rounded-md justify-center hover:shadow-[0px_0px_1px_1px_rgba(0,0,0,0.2)] items-center flex-col">
+  <div className="font-sans text-lg bg-secondary/60 w-full hover:shadow-md dark:hover:shadow-[0_0_8px_var(--shadow-accent)] h-auto flex rounded-md justify-center hover:shadow-[0px_0px_1px_1px_var(--shadow-neutral-strong)] items-center flex-col">
   <div className="flex gap-2 py-4 text-white self-start px-2">
     <h4 className="text-md">Time Today</h4>
     <span>-</span>

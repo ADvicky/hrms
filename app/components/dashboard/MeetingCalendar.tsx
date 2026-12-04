@@ -53,7 +53,7 @@ export default function MeetingCalendar() {
   className="
     w-full max-w-sm rounded-md p-3  hover:shadow-md
     bg-white text-gray-900
-    dark:!border dark:!border-white/15 dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] dark:!bg-slate-700/20
+    dark:!border dark:!border-white/15 dark:hover:shadow-[0_0_8px_var(--shadow-accent)] dark:!bg-slate-700/20
   "
 >
   {/* <DayPicker

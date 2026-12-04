@@ -133,7 +133,7 @@ function DashboardKpiCards({
               dark:text-white
               rounded-xl p-5
               shadow-sm
-              hover:shadow-[0_10px_8px_rgba(101,168,121,0.2)]
+              hover:shadow-[0_10px_8px_var(--shadow-accent-soft)]
               transition-shadow duration-300
             "
           >
@@ -478,8 +478,8 @@ function DashboardKpiCards({
                       <Area
                         type="monotone"
                         dataKey="value"
-                        stroke="#238356"
-                        fill="#238356"
+                        stroke="var(--color-chart-trend)"
+                        fill="var(--color-chart-trend)"
                         fillOpacity={0.1}
                         strokeWidth={2}
                       />

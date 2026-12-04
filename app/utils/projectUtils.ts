@@ -9,6 +9,30 @@ import {
 import type { ProjectStatus } from "@/app/type/projectTypes";
 import type { LucideIcon } from "lucide-react";
 
+const millisecondsPerWeek = 7 * 24 * 60 * 60 * 1000;
+
+export function getProjectForecast(
+  startDate: string,
+  dueDate: string,
+  budgetHours: number | "",
+  weeklyHours: number,
+) {
+  const duration = Date.parse(`${dueDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`);
+  const targetWeeks = Number.isFinite(duration) && duration >= 0
+    ? duration / millisecondsPerWeek
+    : null;
+  const projectedWeeks =
+    typeof budgetHours === "number" && Number.isFinite(budgetHours) && budgetHours >= 0 &&
+    Number.isFinite(weeklyHours) && weeklyHours > 0
+      ? budgetHours / weeklyHours
+      : null;
+
+  return {
+    targetWeeks,
+    projectedWeeks,
+    runsShort: targetWeeks !== null && projectedWeeks !== null && projectedWeeks < targetWeeks,
+  };
+}
 
 
 export const getBudgetPercentage = (
@@ -63,6 +87,11 @@ export const statusConfig: Record<
   "At Risk": {
     icon: TriangleAlert,
     className: "bg-red-100 text-red-700",
+  },
+
+  Completed: {
+    icon: CircleCheck,
+    className: "bg-teal-100 text-teal-700",
   },
 
   Planning: {

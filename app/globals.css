@@ -1,125 +1,238 @@
 @import "tailwindcss";
 
-/* ========================================
-   DARK MODE CONFIGURATION
-======================================== */
-
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Edit these colors to update the matching utilities and components. */
+@theme static {
+  /* Brand */
+  --color-primary: #173f32;
+  --color-secondary: #23834d;
+  --color-accent: #65a879;
+  --color-light: #ddefe2;
 
-/* ========================================
-   TAILWIND THEME COLORS
-======================================== */
+  /* Shared Tailwind palette */
+  --color-red-50: oklch(97.1% 0.013 17.38);
+  --color-red-100: oklch(93.6% 0.032 17.717);
+  --color-red-200: oklch(88.5% 0.062 18.334);
+  --color-red-300: oklch(80.8% 0.114 19.571);
+  --color-red-400: oklch(70.4% 0.191 22.216);
+  --color-red-500: oklch(63.7% 0.237 25.331);
+  --color-red-600: oklch(57.7% 0.245 27.325);
+  --color-red-700: oklch(50.5% 0.213 27.518);
+  --color-red-800: oklch(44.4% 0.177 26.899);
+  --color-red-900: oklch(39.6% 0.141 25.723);
+  --color-red-950: oklch(25.8% 0.092 26.042);
+  --color-orange-100: oklch(95.4% 0.038 75.164);
+  --color-orange-200: oklch(90.1% 0.076 70.697);
+  --color-orange-300: oklch(83.7% 0.128 66.29);
+  --color-orange-400: oklch(75% 0.183 55.934);
+  --color-orange-500: oklch(70.5% 0.213 47.604);
+  --color-orange-600: oklch(64.6% 0.222 41.116);
+  --color-orange-700: oklch(55.3% 0.195 38.402);
+  --color-amber-50: oklch(98.7% 0.022 95.277);
+  --color-amber-100: oklch(96.2% 0.059 95.617);
+  --color-amber-200: oklch(92.4% 0.12 95.746);
+  --color-amber-400: oklch(82.8% 0.189 84.429);
+  --color-amber-500: oklch(76.9% 0.188 70.08);
+  --color-amber-600: oklch(66.6% 0.179 58.318);
+  --color-amber-700: oklch(55.5% 0.163 48.998);
+  --color-amber-800: oklch(47.3% 0.137 46.201);
+  --color-amber-900: oklch(41.4% 0.112 45.904);
+  --color-yellow-100: oklch(97.3% 0.071 103.193);
+  --color-yellow-300: oklch(90.5% 0.182 98.111);
+  --color-yellow-500: oklch(79.5% 0.184 86.047);
+  --color-yellow-600: oklch(68.1% 0.162 75.834);
+  --color-yellow-700: oklch(55.4% 0.135 66.442);
+  --color-yellow-800: oklch(47.6% 0.114 61.907);
+  --color-yellow-900: oklch(42.1% 0.095 57.708);
+  --color-green-50: oklch(98.2% 0.018 155.826);
+  --color-green-100: oklch(96.2% 0.044 156.743);
+  --color-green-200: oklch(92.5% 0.084 155.995);
+  --color-green-300: oklch(87.1% 0.15 154.449);
+  --color-green-400: oklch(79.2% 0.209 151.711);
+  --color-green-500: oklch(72.3% 0.219 149.579);
+  --color-green-600: oklch(62.7% 0.194 149.214);
+  --color-green-700: oklch(52.7% 0.154 150.069);
+  --color-green-800: oklch(44.8% 0.119 151.328);
+  --color-green-900: oklch(39.3% 0.095 152.535);
+  --color-emerald-50: oklch(97.9% 0.021 166.113);
+  --color-emerald-100: oklch(95% 0.052 163.051);
+  --color-emerald-200: oklch(90.5% 0.093 164.15);
+  --color-emerald-300: oklch(84.5% 0.143 164.978);
+  --color-emerald-400: oklch(76.5% 0.177 163.223);
+  --color-emerald-500: oklch(69.6% 0.17 162.48);
+  --color-emerald-600: oklch(59.6% 0.145 163.225);
+  --color-emerald-700: oklch(50.8% 0.118 165.612);
+  --color-emerald-800: oklch(43.2% 0.095 166.913);
+  --color-emerald-900: oklch(37.8% 0.077 168.94);
+  --color-teal-100: oklch(95.3% 0.051 180.801);
+  --color-teal-700: oklch(51.1% 0.096 186.391);
+  --color-cyan-100: oklch(95.6% 0.045 203.388);
+  --color-cyan-400: oklch(78.9% 0.154 211.53);
+  --color-cyan-500: oklch(71.5% 0.143 215.221);
+  --color-cyan-600: oklch(60.9% 0.126 221.723);
+  --color-blue-50: oklch(97% 0.014 254.604);
+  --color-blue-100: oklch(93.2% 0.032 255.585);
+  --color-blue-200: oklch(88.2% 0.059 254.128);
+  --color-blue-400: oklch(70.7% 0.165 254.624);
+  --color-blue-500: oklch(62.3% 0.214 259.815);
+  --color-blue-600: oklch(54.6% 0.245 262.881);
+  --color-blue-700: oklch(48.8% 0.243 264.376);
+  --color-blue-900: oklch(37.9% 0.146 265.522);
+  --color-indigo-100: oklch(93% 0.034 272.788);
+  --color-indigo-400: oklch(67.3% 0.182 276.935);
+  --color-indigo-500: oklch(58.5% 0.233 277.117);
+  --color-indigo-600: oklch(51.1% 0.262 276.966);
+  --color-purple-100: oklch(94.6% 0.033 307.174);
+  --color-purple-400: oklch(71.4% 0.203 305.504);
+  --color-purple-500: oklch(62.7% 0.265 303.9);
+  --color-purple-600: oklch(55.8% 0.288 302.321);
+  --color-pink-100: oklch(94.8% 0.028 342.258);
+  --color-pink-400: oklch(71.8% 0.202 349.761);
+  --color-pink-500: oklch(65.6% 0.241 354.308);
+  --color-pink-600: oklch(59.2% 0.249 0.584);
+  --color-slate-50: oklch(98.4% 0.003 247.858);
+  --color-slate-100: oklch(96.8% 0.007 247.896);
+  --color-slate-200: oklch(92.9% 0.013 255.508);
+  --color-slate-300: oklch(86.9% 0.022 252.894);
+  --color-slate-500: oklch(55.4% 0.046 257.417);
+  --color-slate-600: oklch(44.6% 0.043 257.281);
+  --color-slate-700: oklch(37.2% 0.044 257.287);
+  --color-slate-800: oklch(27.9% 0.041 260.031);
+  --color-slate-900: oklch(20.8% 0.042 265.755);
+  --color-gray-50: oklch(98.5% 0.002 247.839);
+  --color-gray-100: oklch(96.7% 0.003 264.542);
+  --color-gray-200: oklch(92.8% 0.006 264.531);
+  --color-gray-300: oklch(87.2% 0.01 258.338);
+  --color-gray-400: oklch(70.7% 0.022 261.325);
+  --color-gray-500: oklch(55.1% 0.027 264.364);
+  --color-gray-600: oklch(44.6% 0.03 256.802);
+  --color-gray-700: oklch(37.3% 0.034 259.733);
+  --color-gray-800: oklch(27.8% 0.033 256.848);
+  --color-gray-900: oklch(21% 0.034 264.665);
+  --color-black: #000;
+  --color-white: #fff;
 
-@theme {
-  --color-primary: #173F32;
-  --color-secondary: #23834D;
-  --color-accent: #65A879;
-  --color-light: #DDEFE2;
+  /* App-specific palette */
+  --color-ink: #111827;
+  --color-panel-dark: #1f2937;
+  --color-action-green: #166534;
+  --color-panel-hover-dark: #374151;
+  --color-chart-axis: #4b5563;
+  --color-slate-muted: #64748b;
+  --color-muted-light: #d1d5db;
+  --color-scrollbar: #94a3b8;
+  --color-chart-green: #22a35a;
+  --color-chart-trend: #238356;
+  --color-chart-blue: #3b82f6;
+  --color-chart-yellow: #eab308;
+  --color-attendance-absent: #ff0000;
+  --color-sidebar-highlight: #8cd226;
+  --color-surface-tint: #f5f9f7;
+  --color-timesheet-project-1: #217d50;
+  --color-timesheet-project-2: #65a77e;
+  --color-timesheet-project-3: #91c3a5;
+  --color-timesheet-project-4: #a8cdb6;
+  --color-timesheet-project-5: #52665a;
+  --color-timesheet-project-6: #389064;
+  --color-timesheet-task-3: #91c5a5;
+  --color-timesheet-task-4: #b4dcc4;
+  --color-timesheet-task-5: #52665b;
+  --color-timesheet-task-6: #32845c;
+  --color-text-muted: #6b7280;
+  --color-slate-border-dark: #475569;
+  --color-table-header-dark: #334155;
+  --color-border-on-dark: color-mix(in srgb, var(--color-white) 15%, transparent);
 }
 
-
-/* ========================================
-   LIGHT THEME VARIABLES
-======================================== */
-
+/* Application, charts, and component colors */
 :root {
-
-  /* Application colors */
-
-  --background: #F4F8F4;
+  --background: #f4f8f4;
   --foreground: #171717;
-
-
-  /* Status colors */
 
   --destructive: 0 69% 67%;
   --destructive-foreground: 0 0% 15%;
-
   --success: 174 39% 52%;
   --success-foreground: 0 0% 15%;
-
   --warning: 32 74% 63%;
   --warning-foreground: 0 0% 15%;
 
+  --shadow-neutral-soft: color-mix(in srgb, var(--color-black) 8%, transparent);
+  --shadow-neutral: color-mix(in srgb, var(--color-black) 10%, transparent);
+  --shadow-neutral-card: color-mix(in srgb, var(--color-black) 12%, transparent);
+  --shadow-neutral-strong: color-mix(in srgb, var(--color-black) 20%, transparent);
+  --shadow-neutral-deep: color-mix(in srgb, var(--color-black) 40%, transparent);
+  --shadow-accent-soft: color-mix(in srgb, var(--color-accent) 20%, transparent);
+  --shadow-accent: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  --shadow-trend-glow: color-mix(in srgb, #86efac 80%, transparent);
 
-  /* Payroll chart */
+  --payroll-chart-color: var(--color-secondary);
+  --payroll-tooltip-bg: var(--color-white);
+  --payroll-tooltip-text: var(--color-ink);
+  --payroll-tooltip-border: var(--color-gray-200);
+  --payroll-grid: var(--color-gray-200);
+  --payroll-axis: var(--color-chart-axis);
+  --attendance-grid: var(--payroll-grid);
+  --attendance-axis: var(--payroll-axis);
 
-  --payroll-chart-color: #23834d;
-  --payroll-tooltip-bg: #ffffff;
-  --payroll-tooltip-text: #111827;
-  --payroll-tooltip-border: #e5e7eb;
-  --payroll-grid: #e5e7eb;
-  --payroll-axis: #4b5563;
-
-
-  /* Attendance chart */
-
-  --attendance-grid: #e5e7eb;
-  --attendance-axis: #4b5563;
-
-
-  /* Attendance bar colors */
-
-  --bar-1: #23834d;
-  --bar-2: #3b82f6;
+  --bar-1: var(--color-secondary);
+  --bar-2: var(--color-chart-blue);
   --bar-3: #f59e0b;
   --bar-4: #8b5cf6;
   --bar-5: #ef4444;
   --bar-6: #06b6d4;
   --bar-7: #ec4899;
 
-
-  /* MUI table colors */
-
-  --mui-table-bg: #ffffff;
-  --mui-table-header: #f1f5f9;
-  --mui-table-text: #111827;
-  --mui-table-hover: #f8fafc;
-  --mui-table-border: #e5e7eb;
-
+  --mui-background: var(--color-white);
+  --mui-paper: var(--color-white);
+  --mui-text: var(--color-ink);
+  --mui-muted-text: var(--color-text-muted);
+  --mui-disabled-text: color-mix(in srgb, var(--color-black) 38%, transparent);
+  --mui-primary-light: color-mix(in srgb, var(--color-accent), var(--color-white) 20%);
+  --mui-primary-dark: color-mix(in srgb, var(--color-accent), var(--color-black) 30%);
+  --mui-primary-contrast: color-mix(in srgb, var(--color-black) 87%, transparent);
+  --mui-error-main: #d32f2f;
+  --mui-error-light: #ef5350;
+  --mui-error-dark: #c62828;
+  --mui-menu-selected: color-mix(in srgb, var(--color-accent) 20%, transparent);
+  --mui-menu-selected-hover: color-mix(in srgb, var(--color-accent) 30%, transparent);
+  --mui-action-active: color-mix(in srgb, var(--color-black) 54%, transparent);
+  --mui-action-hover: color-mix(in srgb, var(--color-black) 4%, transparent);
+  --mui-action-selected: color-mix(in srgb, var(--color-black) 8%, transparent);
+  --mui-action-disabled: color-mix(in srgb, var(--color-black) 26%, transparent);
+  --mui-action-disabled-bg: color-mix(in srgb, var(--color-black) 12%, transparent);
+  --mui-action-focus: color-mix(in srgb, var(--color-black) 12%, transparent);
+  --mui-menu-hover: var(--color-gray-100);
+  --mui-tab-text: var(--mui-muted-text);
+  --mui-column-heading: var(--color-accent);
+  --mui-paper-overlay: color-mix(in srgb, var(--color-table-header-dark) 20%, transparent);
+  --mui-table-bg: var(--mui-paper);
+  --mui-table-header: var(--color-slate-100);
+  --mui-table-text: var(--mui-text);
+  --mui-table-hover: var(--color-slate-50);
+  --mui-table-border: var(--color-gray-200);
 }
 
-
-
-
 .dark {
-
-
-
   --background: #0f172a;
-  --foreground: #e2e8f0;
-
-
- 
+  --foreground: var(--color-slate-200);
 
   --destructive: 0 75% 72%;
   --destructive-foreground: 0 0% 10%;
-
   --success: 174 50% 65%;
   --success-foreground: 0 0% 10%;
-
-   --warning: 32 74% 63%;
   --warning-foreground: 0 0% 10%;
 
+  --payroll-chart-color: var(--color-accent);
+  --payroll-tooltip-bg: var(--color-panel-dark);
+  --payroll-tooltip-text: var(--color-gray-50);
+  --payroll-tooltip-border: var(--color-chart-axis);
+  --payroll-grid: var(--color-slate-border-dark);
+  --payroll-axis: var(--color-slate-200);
+  --attendance-grid: var(--payroll-grid);
+  --attendance-axis: var(--payroll-axis);
 
-
-
-  --payroll-chart-color: #65a879;
-  --payroll-tooltip-bg: #1f2937;
-  --payroll-tooltip-text: #f9fafb;
-  --payroll-tooltip-border: #4b5563;
-  --payroll-grid: #475569;
-  --payroll-axis: #e2e8f0;
-
-
- 
-
-  --attendance-grid: #475569;
-  --attendance-axis: #e2e8f0;
-
-
-  --bar-1: #65a879;
+  --bar-1: var(--color-accent);
   --bar-2: #60a5fa;
   --bar-3: #fbbf24;
   --bar-4: #a78bfa;
@@ -127,55 +240,116 @@
   --bar-6: #22d3ee;
   --bar-7: #f472b6;
 
-
-
-
+  --mui-background: var(--color-ink);
+  --mui-paper: var(--color-panel-dark);
+  --mui-text: var(--color-white);
+  --mui-muted-text: var(--color-muted-light);
+  --mui-disabled-text: color-mix(in srgb, var(--color-white) 50%, transparent);
+  --mui-error-main: #f44336;
+  --mui-error-light: #e57373;
+  --mui-error-dark: #d32f2f;
+  --mui-action-active: var(--color-white);
+  --mui-action-hover: color-mix(in srgb, var(--color-white) 8%, transparent);
+  --mui-action-selected: color-mix(in srgb, var(--color-white) 16%, transparent);
+  --mui-action-disabled: color-mix(in srgb, var(--color-white) 30%, transparent);
+  --mui-action-disabled-bg: color-mix(in srgb, var(--color-white) 12%, transparent);
+  --mui-action-focus: color-mix(in srgb, var(--color-white) 12%, transparent);
+  --mui-menu-hover: var(--color-panel-hover-dark);
+  --mui-tab-text: var(--mui-text);
+  --mui-column-heading: var(--mui-paper);
   --mui-table-bg: #1e293b;
-  --mui-table-header: #334155;
-  --mui-table-text: #e2e8f0;
-  --mui-table-hover: #334155;
-  --mui-table-border: rgba(255, 255, 255, 0.15);
-
+  --mui-table-header: var(--color-table-header-dark);
+  --mui-table-text: var(--color-slate-200);
+  --mui-table-hover: var(--color-table-header-dark);
+  --mui-table-border: var(--color-border-on-dark);
 }
 
-
-
-
 @theme inline {
-
-  /* Application colors */
-
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-
-
-  /* Warning */
-
   --color-warning: hsl(var(--warning));
   --color-warning-foreground: hsl(var(--warning-foreground));
-
-
-  /* Success */
-
   --color-success: hsl(var(--success));
   --color-success-foreground: hsl(var(--success-foreground));
-
-
-  /* Destructive */
-
   --color-destructive: hsl(var(--destructive));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
 
-
-  /* Fonts */
-
   --font-sans: var(--font-roboto), Arial, sans-serif;
   --font-mono: var(--font-geist-mono), monospace;
-
 }
 
+/* Sonner toast colors */
+.app-toaster[data-sonner-toaster] {
+  --gray1: hsl(0, 0%, 99%);
+  --gray2: hsl(0, 0%, 97.3%);
+  --gray3: hsl(0, 0%, 95.1%);
+  --gray4: hsl(0, 0%, 93%);
+  --gray5: hsl(0, 0%, 90.9%);
+  --gray6: hsl(0, 0%, 88.7%);
+  --gray7: hsl(0, 0%, 85.8%);
+  --gray8: hsl(0, 0%, 78%);
+  --gray9: hsl(0, 0%, 56.1%);
+  --gray10: hsl(0, 0%, 52.3%);
+  --gray11: hsl(0, 0%, 43.5%);
+  --gray12: hsl(0, 0%, 9%);
+}
 
+.app-toaster[data-sonner-toaster][data-sonner-theme="light"] {
+  --normal-bg: var(--color-white);
+  --normal-border: var(--gray4);
+  --normal-text: var(--gray12);
+  --description-color: #3f3f3f;
+  --success-bg: hsl(143, 85%, 96%);
+  --success-border: hsl(145, 92%, 87%);
+  --success-text: hsl(140, 100%, 27%);
+  --info-bg: hsl(208, 100%, 97%);
+  --info-border: hsl(221, 91%, 93%);
+  --info-text: hsl(210, 92%, 45%);
+  --warning-bg: hsl(49, 100%, 97%);
+  --warning-border: hsl(49, 91%, 84%);
+  --warning-text: hsl(31, 92%, 45%);
+  --error-bg: hsl(359, 100%, 97%);
+  --error-border: hsl(359, 100%, 94%);
+  --error-text: hsl(360, 100%, 45%);
+}
 
+.app-toaster[data-sonner-toaster][data-sonner-theme="dark"] {
+  --normal-bg: var(--color-black);
+  --normal-bg-hover: hsl(0, 0%, 12%);
+  --normal-border: hsl(0, 0%, 20%);
+  --normal-border-hover: hsl(0, 0%, 25%);
+  --normal-text: var(--gray1);
+  --description-color: #e8e8e8;
+  --success-bg: hsl(150, 100%, 6%);
+  --success-border: hsl(147, 100%, 12%);
+  --success-text: hsl(150, 86%, 65%);
+  --info-bg: hsl(215, 100%, 6%);
+  --info-border: hsl(223, 43%, 17%);
+  --info-text: hsl(216, 87%, 65%);
+  --warning-bg: hsl(64, 100%, 6%);
+  --warning-border: hsl(60, 100%, 9%);
+  --warning-text: hsl(46, 87%, 65%);
+  --error-bg: hsl(358, 76%, 10%);
+  --error-border: hsl(357, 89%, 16%);
+  --error-text: hsl(358, 100%, 81%);
+}
+
+.app-toaster [data-sonner-toast][data-styled="true"] {
+  box-shadow: 0 4px 12px var(--shadow-neutral);
+}
+
+.app-toaster [data-sonner-toast][data-styled="true"]:focus-visible,
+.app-toaster [data-sonner-toast][data-styled="true"] [data-close-button]:focus-visible {
+  box-shadow: 0 4px 12px var(--shadow-neutral), 0 0 0 2px var(--shadow-neutral-strong);
+}
+
+.app-toaster [data-sonner-toast][data-styled="true"] [data-description] {
+  color: var(--description-color);
+}
+
+.app-toaster [data-sonner-toast][data-styled="true"][data-rich-colors="true"] [data-description] {
+  color: inherit;
+}
 
 @layer base {
 
@@ -221,7 +395,7 @@
   }
 
   .sidebar-scroll:hover::-webkit-scrollbar-thumb {
-    background: #65A879;
+    background: var(--color-accent);
   }
 
 }
@@ -237,7 +411,7 @@
   }
 
   .sidebar-scroll:hover {
-    scrollbar-color: #65A879 transparent;
+    scrollbar-color: var(--color-accent) transparent;
   }
 
 }
@@ -246,7 +420,7 @@
 
 .datagrid-scroll .MuiDataGrid-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: #94a3b8 transparent;
+  scrollbar-color: var(--color-scrollbar) transparent;
 }
 
 /* Horizontal scrollbar */
@@ -270,25 +444,25 @@
 }
 
 .datagrid-scroll .MuiDataGrid-scrollbar::-webkit-scrollbar-thumb {
-  background-color: #94a3b8;
+  background-color: var(--color-scrollbar);
   border-radius: 10px;
 }
 
 .datagrid-scroll .MuiDataGrid-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: #64748b;
+  background-color: var(--color-slate-muted);
 }
 
 /* Dark mode */
 .dark .datagrid-scroll .MuiDataGrid-scrollbar {
-  scrollbar-color: #475569 transparent;
+  scrollbar-color: var(--color-slate-border-dark) transparent;
 }
 
 .dark .datagrid-scroll .MuiDataGrid-scrollbar::-webkit-scrollbar-thumb {
-  background-color: #475569;
+  background-color: var(--color-slate-border-dark);
 }
 
 .dark .datagrid-scroll .MuiDataGrid-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: #64748b;
+  background-color: var(--color-slate-muted);
 }
 
 

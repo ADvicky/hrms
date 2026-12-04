@@ -28,7 +28,7 @@ const activities = [
 
 export default function RecentActivities() {
   return (
-    <div className="w-full rounded-md bg-white dark:!border dark:hover:shadow-[0_0_8px_rgba(101,168,121,0.4)] dark:!border-white/15 dark:!bg-slate-700/20
+    <div className="w-full rounded-md bg-white dark:!border dark:hover:shadow-[0_0_8px_var(--shadow-accent)] dark:!border-white/15 dark:!bg-slate-700/20
     dark:!text-gray-300 p-5 hover:shadow-md ">
 
     

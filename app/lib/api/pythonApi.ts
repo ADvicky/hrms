@@ -117,15 +117,19 @@ const pythonAPIBaseURL =
 const pythonAPIDefaultURL =
   process.env.PYTHON_API_DEFAULT_URL;
 
+const pythonAPIURL = pythonAPIBaseURL && pythonAPIDefaultURL
+  ? `${pythonAPIBaseURL}${pythonAPIDefaultURL}`
+  : undefined;
+const missingPythonAPIURLMessage = "Python API URL is not configured";
 
-if (!pythonAPIBaseURL || !pythonAPIDefaultURL) {
-  throw new Error("Python API URL is not configured");
+if (!pythonAPIURL && process.env.NODE_ENV !== "development") {
+  throw new Error(missingPythonAPIURLMessage);
 }
 
 
 const pythonApi = axios.create({
 
-  baseURL: `${pythonAPIBaseURL}${pythonAPIDefaultURL}`,
+  baseURL: pythonAPIURL,
 
   timeout: 15000,
 
@@ -140,6 +144,12 @@ const pythonApi = axios.create({
 
 });
 
+
+if (!pythonAPIURL) {
+  pythonApi.interceptors.request.use(() => {
+    throw new Error(missingPythonAPIURLMessage);
+  });
+}
 
 // GET API
 export async function getPyApi<T>(

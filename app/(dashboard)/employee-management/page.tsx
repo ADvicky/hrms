@@ -29,7 +29,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import DashboardKpiCards from "../components/DashboardKpiCards";
+import DashboardKpiCards from "@/app/components/DashboardKpiCards";
 // import EmployeeDataPage from "../employee-data/page";
 import {
   MoreVertical,

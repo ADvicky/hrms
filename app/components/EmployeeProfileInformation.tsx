@@ -179,7 +179,7 @@ const displayEmployee = edit ? draft : employee;
   bg-white
   rounded-md
   p-4 md:p-6
-  shadow-[0_0_10px_rgba(0,0,0,0.12)]
+  shadow-[0_0_10px_var(--shadow-neutral-card)]
   dark:!border
   dark:!border-white/15
   dark:!bg-slate-700/50
@@ -262,7 +262,7 @@ const displayEmployee = edit ? draft : employee;
   bg-white
   rounded-md
   p-4 md:p-6
-  shadow-[0_0_10px_rgba(0,0,0,0.12)]
+  shadow-[0_0_10px_var(--shadow-neutral-card)]
   dark:!border
   dark:!border-white/15
   dark:!bg-slate-700/50
