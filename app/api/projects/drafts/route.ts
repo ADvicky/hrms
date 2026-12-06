@@ -4,8 +4,7 @@ import { addDevelopmentProject, updateDevelopmentProject } from "@/app/data/deve
 import { postPyApi, putPyApi } from "@/app/lib/api/pythonApi";
 import type { CreateProjectInput, Project, SaveProjectDraftInput } from "@/app/type/projectTypes";
 import { projectDateOrderMessage, projectDatesOutOfOrder } from "@/app/utils/projectDates";
-import { isAuthBypassed } from "@/lib/auth/authConfig";
-import { withAuthApi } from "@/lib/middleware/withAuthApi";
+import { withProjectWriteAccess } from "@/lib/auth/projectWriteAccess";
 
 const projectsEndpoint = process.env.PYTHON_PROJECTS_ENDPOINT || "projects";
 const draftsEndpoint = process.env.PYTHON_PROJECT_DRAFTS_ENDPOINT?.trim();
@@ -50,7 +49,7 @@ const saveMockDraft = (request: NextRequest) =>
     id ? updateDevelopmentProject(id, project) : addDevelopmentProject(project),
   );
 
-const savePythonDraft = withAuthApi((request, { accessToken }) =>
+export const POST = withProjectWriteAccess((request, { accessToken }) =>
   saveDraft(request, (draft) => {
     if (draftsEndpoint) {
       return postPyApi<Project, SaveProjectDraftInput>(draftsEndpoint, draft, accessToken);
@@ -65,7 +64,5 @@ const savePythonDraft = withAuthApi((request, { accessToken }) =>
       );
     }
     return postPyApi<Project, CreateProjectInput>(projectsEndpoint, project, accessToken);
-  }),
+  }), saveMockDraft,
 );
-
-export const POST = isAuthBypassed ? saveMockDraft : savePythonDraft;

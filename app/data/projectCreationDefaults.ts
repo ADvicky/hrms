@@ -1,4 +1,15 @@
-import type { ProjectCreationDefaults } from "@/app/type/projectTypes";
+import type { ProjectCreationDefaults, ProjectStaffMember } from "@/app/type/projectTypes";
+
+export const developmentProjectStaff: ProjectStaffMember[] = [
+  { id: 1, name: "Divya M", designation: "HR Manager", department: "Human Resources", email: "divya@example.test" },
+  { id: 2, name: "Clara Evans", designation: "Full-Stack Engineer", department: "Engineering", email: "clara@example.test" },
+  { id: 3, name: "David Song", designation: "DevOps Specialist", department: "IT", email: "david@example.test" },
+  { id: 4, name: "Arun Kumar", designation: "Project Manager", department: "Operations", email: "arun@example.test" },
+  { id: 5, name: "Priya Sharma", designation: "UI/UX Designer", department: "Design", email: "priya@example.test" },
+  { id: 6, name: "Karthik R", designation: "Backend Developer", department: "Engineering", email: "karthik@example.test" },
+  { id: 7, name: "Maya Patel", designation: "Project Manager", department: "Engineering", email: "maya@example.test" },
+  { id: 8, name: "Soren Lindqvist", designation: "Cloud Architect", department: "Engineering", email: "soren@example.test" },
+];
 
 export const projectCreationDefaults: ProjectCreationDefaults = {
   clients: [

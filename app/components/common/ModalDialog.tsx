@@ -13,6 +13,7 @@ interface ModalDialogProps {
   headerContent?: ReactNode;
   footer?: ReactNode;
   width?: string;
+  widthClassName?: string;
 }
 
 export default function ModalDialog({
@@ -24,6 +25,7 @@ export default function ModalDialog({
   headerContent,
   footer,
   width = "520px",
+  widthClassName = "w-[calc(50%-1rem)]",
 }: ModalDialogProps) {
 
   return (
@@ -42,11 +44,11 @@ export default function ModalDialog({
 
         <Dialog.Content
           style={{ maxWidth: width }}
-          className="
+          className={`
             fixed top-1/2 left-1/2
             -translate-x-1/2 -translate-y-1/2
             z-[80]
-            w-[calc(50%-1rem)]
+            ${widthClassName}
             max-h-[95dvh]
             flex flex-col min-h-0
             rounded-2xl
@@ -54,7 +56,7 @@ export default function ModalDialog({
             text-gray-900 dark:text-gray-200
             shadow-2xl
             outline-none overflow-hidden
-          "
+          `}
         >
 
           {/* FIXED HEADER */}

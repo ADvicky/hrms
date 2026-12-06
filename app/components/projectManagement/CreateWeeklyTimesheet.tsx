@@ -11,13 +11,31 @@ import {
 } from "lucide-react";
 
 import type { Project } from "@/app/type/projectTypes";
+import { addDays, getDateKey, getWeekStart } from "@/app/utils/timesheetUtils";
 
+export type InitializeMode = "auto" | "copy" | "blank";
+export type WeeklyInitialization = { date: Date; mode: InitializeMode; note: string };
 interface CreateWeeklyTimesheetProps {
   project: Project;
   onSuccess: () => void;
+  onCreate?: (sheet: WeeklyInitialization) => void;
+  memberName?: string;
+  existingWeeks?: readonly string[];
 }
 
-type InitializeMode = "auto" | "copy" | "blank";
+const weekStartLabel = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
+const weekEndLabel = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+
+function mondayFromKey(key: string) {
+  const date = new Date(`${key}T00:00:00`);
+  return date.getDay() === 1 && getDateKey(date) === key ? date : null;
+}
+
+function formatWeek(start: Date) {
+  const end = addDays(start, 6);
+  const startLabel = start.getFullYear() === end.getFullYear() ? weekStartLabel : weekEndLabel;
+  return `${startLabel.format(start)} – ${weekEndLabel.format(end)}`;
+}
 
 const initializeOptions = [
   {
@@ -47,11 +65,21 @@ const initializeOptions = [
 export default function CreateWeeklyTimesheet({
   project,
   onSuccess,
+  onCreate,
+  memberName,
+  existingWeeks,
 }: CreateWeeklyTimesheetProps) {
 
-  const [member, setMember] = useState(project.lead);
+  const [member, setMember] = useState(memberName ?? project.lead);
 
-  const [weekStart, setWeekStart] = useState("");
+  const [currentWeek] = useState(() => getWeekStart(new Date()));
+  const [period, setPeriod] = useState(() => getDateKey(addDays(currentWeek, 7)));
+  const [customWeek, setCustomWeek] = useState("");
+  const knownWeeks = new Set(existingWeeks?.filter(mondayFromKey));
+  const periodOptions = [...new Set([
+    ...Array.from({ length: 7 }, (_, index) => getDateKey(addDays(currentWeek, (index - 2) * 7))),
+    ...knownWeeks,
+  ])].sort();
 
   const [initializeMode, setInitializeMode] =
     useState<InitializeMode>("auto");
@@ -61,8 +89,8 @@ export default function CreateWeeklyTimesheet({
   const [error, setError] = useState("");
 
   const inputClass = `
-    w-full px-3 py-3
-    rounded-lg
+    min-h-12 w-full min-w-0 px-3 py-3 text-base
+    rounded-xl
     border border-gray-200
     dark:border-white/15
     bg-white dark:bg-slate-800
@@ -75,9 +103,10 @@ export default function CreateWeeklyTimesheet({
 
     e.preventDefault();
 
-    const start = new Date(`${weekStart}T00:00:00`);
+    const weekStart = period === "custom" ? customWeek : period;
+    const start = mondayFromKey(weekStart);
 
-    if (start.getDay() !== 1) {
+    if (!start) {
       setError("Please select a Monday as the week start.");
       return;
     }
@@ -90,8 +119,8 @@ export default function CreateWeeklyTimesheet({
       note,
     };
 
-    // Replace with your backend API request
-    console.log("Weekly Timesheet:", timesheet);
+    if (onCreate) onCreate({ date: start, mode: initializeMode, note });
+    else console.log("Weekly Timesheet:", timesheet);
 
     onSuccess();
 
@@ -114,16 +143,17 @@ export default function CreateWeeklyTimesheet({
           </label>
 
           <select
+            aria-label="Team member"
             value={member}
             onChange={(e) => setMember(e.target.value)}
             className={inputClass}
           >
 
-            <option value={project.lead}>
-              {project.lead} (Project Lead)
+            <option value={memberName ?? project.lead}>
+              {memberName ?? `${project.lead} (Project Lead)`}
             </option>
 
-            {project.teamMembers
+            {!memberName && project.teamMembers
               ?.filter((item) => item.name !== project.lead)
               .map((item) => (
 
@@ -140,17 +170,40 @@ export default function CreateWeeklyTimesheet({
 
         <div className="flex flex-col gap-2">
 
-          <label className="text-sm font-medium">
-            Timesheet Period (Monday Start) *
+          <label htmlFor="weekly-period" className="text-base font-medium">
+            Timesheet Period (Mon–Sun) *
           </label>
 
-          <input
-            type="date"
+          <select
+            id="weekly-period"
             required
-            value={weekStart}
-            onChange={(e) => setWeekStart(e.target.value)}
+            value={period}
+            onChange={(event) => {
+              setPeriod(event.target.value);
+              setError("");
+            }}
             className={inputClass}
-          />
+          >
+            {periodOptions.map((key) => {
+              const start = mondayFromKey(key);
+              if (!start) return null;
+              return (
+                <option key={key} value={key}>
+                  {formatWeek(start)}{existingWeeks ? (knownWeeks.has(key) ? " (Existing Sheet)" : " (New)") : ""}
+                </option>
+              );
+            })}
+            <option value="custom">Choose another week…</option>
+          </select>
+          {period === "custom" && (
+            <label className="flex flex-col gap-2 text-sm font-medium">
+              Week start (Monday)
+              <input type="date" required value={customWeek} onChange={(event) => {
+                setCustomWeek(event.target.value);
+                setError("");
+              }} className={inputClass} />
+            </label>
+          )}
 
         </div>
 

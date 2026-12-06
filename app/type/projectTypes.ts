@@ -140,6 +140,14 @@ export interface ProjectFormWorkPackage {
   billable: boolean;
 }
 
+export interface ProjectStaffMember {
+  id: number;
+  name: string;
+  designation: string;
+  email: string;
+  department: string;
+}
+
 export interface ProjectCreationDefaults {
   clients: string[];
   domains: string[];

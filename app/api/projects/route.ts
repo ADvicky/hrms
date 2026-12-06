@@ -1,8 +1,8 @@
 import {
-  connection,
   NextResponse,
   type NextRequest,
 } from "next/server";
+import { getServerSession } from "next-auth";
 
 import {
   getPyApi,
@@ -21,6 +21,9 @@ import {
   projectDatesOutOfOrder,
 } from "@/app/utils/projectDates";
 import { isAuthBypassed } from "@/lib/auth/authConfig";
+import { authOptions } from "@/lib/auth/auth";
+import { canViewDemoProject } from "@/lib/auth/demoAccounts";
+import { withProjectWriteAccess } from "@/lib/auth/projectWriteAccess";
 import { withAuthApi } from "@/lib/middleware/withAuthApi";
 
 const projectsEndpoint =
@@ -37,12 +40,16 @@ const getPythonProjects = withAuthApi(async (_request, context) => {
 
 export const GET = isAuthBypassed
   ? async () => {
-      await connection();
-      return NextResponse.json(await getDevelopmentProjects());
+      const session = await getServerSession(authOptions);
+      if (!session?.user?.id || session.refreshError) {
+        return NextResponse.json({ message: "Sign in to view projects." }, { status: 401 });
+      }
+      const projects = await getDevelopmentProjects();
+      return NextResponse.json(session.demo ? projects.filter(project => canViewDemoProject(session.user.id, project)) : projects);
     }
   : getPythonProjects;
 
-const createPythonProject = withAuthApi(async (request, context) => {
+export const POST = withProjectWriteAccess(async (request, context) => {
   const projectInput =
     (await request.json()) as CreateProjectInput;
 
@@ -57,9 +64,7 @@ const createPythonProject = withAuthApi(async (request, context) => {
   );
 
   return NextResponse.json(project, { status: 201 });
-});
-
-const createDevelopmentProject = async (request: NextRequest) => {
+}, async (request: NextRequest) => {
   const projectInput =
     (await request.json()) as CreateProjectInput;
 
@@ -81,8 +86,4 @@ const createDevelopmentProject = async (request: NextRequest) => {
 
   const project = await addDevelopmentProject(projectInput);
   return NextResponse.json(project, { status: 201 });
-};
-
-export const POST = isAuthBypassed
-  ? createDevelopmentProject
-  : createPythonProject;
+});

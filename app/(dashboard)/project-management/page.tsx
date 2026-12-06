@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 // import { Plus, Search,LayoutGrid, List, ArrowUpDown, ArrowDownToLine } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 import {
   Plus,
@@ -36,6 +37,7 @@ import ProjectDetailsDrawer from "@/app/components/projectManagement/ProjectDeta
 import LogTimeDialog from "@/app/components/projectManagement/LogTimeDialog";
 import { useProjects, useUpdateProject } from "@/app/hook/useProjects";
 import { useProjectStore } from "@/app/store/projectStore";
+import { canManageProjects, getTimesheetRole } from "@/lib/auth/timesheetRoles";
 
 
 
@@ -77,77 +79,36 @@ const sortOptions: {
   },
 ];
 
-const projectKpiData: KpiCard[] = [
-  {
-    id: 1,
-    title: "Active Projects",
-    value: 6,
-    unit: "",
-    subtitle: "6 total in workspace",
-    icon: FolderKanban,
-    footerLabel: "Portfolio Staffing",
-    footerValue: "7 assigned leads",
-    type: "summary",
-  },
-  {
-    id: 2,
-    title: "Team Utilization",
-    value: 69.6,
-    unit: "%",
-    subtitle: "Target: 85%",
-    icon: UsersRound,
-    footerLabel: "Capacity Load",
-    footerValue: "Available Bandwidth",
-    progress: 69.6,
-    target: 85,
-    type: "progress",
-  },
-  {
-    id: 3,
-    title: "Logged Hours",
-    value: 3930,
-    unit: "hrs",
-    subtitle: "",
-    icon: Clock,
-    footerLabel: "Budget: 5,810 hrs",
-    footerValue: "67.6% burned",
-    budget: 5810,
-    progress: 67.6,
-    chartData: [15, 24, 32, 34, 45, 56, 67.6],
-    type: "chart",
-  },
-  {
-    id: 4,
-    title: "On-Schedule Rate",
-    value: 83.3,
-    unit: "%",
-    subtitle: "1 Needs Attention",
-    icon: CircleCheck,
-    type: "status",
-    statusData: [
-      {
-        id: 1,
-        label: "On Track",
-        value: 4,
-        color: "text-green-600",
-      },
-      {
-        id: 2,
-        label: "At Risk",
-        value: 1,
-        color: "text-red-600",
-      },
-      {
-        id: 3,
-        label: "Planning",
-        value: 1,
-        color: "text-gray-500",
-      },
-    ],
-  },
-];
-
-const allowLocalDevelopmentProjects = process.env.NODE_ENV === "development";
+function getProjectKpis(projects: Project[]): KpiCard[] {
+  const active = projects.filter(project => project.status !== "Draft" && project.status !== "Completed");
+  const logged = projects.reduce((sum, project) => sum + project.loggedHours, 0);
+  const budget = projects.reduce((sum, project) => sum + project.budgetHours, 0);
+  const utilization = budget > 0 ? (logged / budget) * 100 : 0;
+  const atRisk = active.filter(project => project.status === "At Risk").length;
+  return [
+    {
+      title: "Active Projects", value: active.length, subtitle: projects.length + " visible projects",
+      icon: FolderKanban, type: "summary", footerLabel: "Portfolio Staffing",
+      footerValue: new Set(active.map(project => project.lead).filter(Boolean)).size + " assigned leads",
+    },
+    {
+      title: "Weekly Allocation", value: active.reduce((sum, project) => sum + project.weeklyHours, 0),
+      unit: "hrs", icon: UsersRound, type: "summary", footerLabel: "Across active projects",
+    },
+    {
+      title: "Logged Hours", value: logged, unit: "hrs", icon: Clock, type: "progress", progress: utilization,
+      footerLabel: "Budget " + budget.toLocaleString() + " hrs", footerValue: utilization.toFixed(1) + "% used",
+    },
+    {
+      title: "Projects at Risk", value: atRisk, icon: CircleCheck, type: "status",
+      statusData: [
+        { id: 1, label: "On Track", value: active.filter(project => project.status === "On Track").length, color: "text-green-600" },
+        { id: 2, label: "In Progress", value: active.filter(project => project.status === "In Progress").length, color: "text-secondary" },
+        { id: 3, label: "Planning", value: active.filter(project => project.status === "Planning").length, color: "text-gray-500" },
+      ],
+    },
+  ];
+}
 
 // const statusConfig = {
 //   "On Track": {
@@ -344,6 +305,10 @@ const allowLocalDevelopmentProjects = process.env.NODE_ENV === "development";
 
 function ProjectManagement() {
   const router = useRouter();
+  const { data: session } = useSession();
+  const allowLocalDevelopmentProjects = session?.demo === true;
+  const role = getTimesheetRole(session?.user?.role);
+  const projectManagementAllowed = canManageProjects(session?.user?.role);
 
   const {
     data: apiProjects = [],
@@ -363,10 +328,10 @@ function ProjectManagement() {
     if (allowLocalDevelopmentProjects && persistence && !persistence.hasHydrated()) {
       void persistence.rehydrate();
     }
-  }, []);
+  }, [allowLocalDevelopmentProjects]);
 
   const apiProjectIds = new Set(apiProjects.map((project) => project.id));
-  const projects = allowLocalDevelopmentProjects && isSuccess
+  const projects = allowLocalDevelopmentProjects && isSuccess && projectManagementAllowed
     ? [
         ...createdProjects.filter((project) => !apiProjectIds.has(project.id)),
         ...apiProjects,
@@ -401,13 +366,14 @@ const handleLogTime = (project: Project) => {
   };
 
   const handleEditProject = async (project: Project) => {
+    if (!projectManagementAllowed) return;
     await pendingStatusSave.current?.catch(() => undefined);
     setDrawerOpen(false);
     router.push(`/project-management/create-project?edit=${encodeURIComponent(project.id)}`);
   };
 
   const handleStatusChange = (project: Project, status: ProjectStatus) => {
-    if (pendingStatusSave.current || project.status === status) return;
+    if (!projectManagementAllowed || pendingStatusSave.current || project.status === status) return;
 
     const { id, loggedHours, ...settings } = project;
     const save = updateProject.mutateAsync(
@@ -657,12 +623,13 @@ if (isError && projects.length === 0) {
             dark:text-gray-400
           "
           >
-            Manage ongoing engagements, deliverables, team allocations, and
-            budget burn.
+            {role === "employee"
+              ? "View your assigned projects and log time."
+              : "View project delivery, team allocations, and budget usage."}
           </p>
         </div>
 
-        <button
+        {projectManagementAllowed && <button
           type="button"
           className="
             flex items-center justify-center
@@ -681,7 +648,7 @@ if (isError && projects.length === 0) {
         >
           <Plus size={18} className="shrink-0" />
           New Project
-        </button>
+        </button>}
       </div>
 
       <div className="flex bg-white w-full min-w-0 p-2 rounded-xl justify-start items-center px-5 py-3 gap-3">
@@ -778,7 +745,7 @@ if (isError && projects.length === 0) {
         </div>
       </div>
       <div className="mt-5 mb-5">
-        <DashboardKpiCards cards={projectKpiData} />
+        <DashboardKpiCards cards={getProjectKpis(projects)} />
       </div>
 
       <div>
@@ -1082,8 +1049,8 @@ if (isError && projects.length === 0) {
               totalProjects={projects.length}
               onProjectClick={handleProjectClick}
               onLogTime={handleLogTime}
-              onEditProject={handleEditProject}
-              onStatusChange={handleStatusChange}
+              onEditProject={projectManagementAllowed ? handleEditProject : undefined}
+              onStatusChange={projectManagementAllowed ? handleStatusChange : undefined}
               isStatusSaving={updateProject.isPending}
             />
           ) : (
@@ -1092,7 +1059,7 @@ if (isError && projects.length === 0) {
               totalProjects={projects.length}
               onProjectClick={handleProjectClick}
               onLogTime={handleLogTime}
-              onEditProject={handleEditProject}
+              onEditProject={projectManagementAllowed ? handleEditProject : undefined}
             />
           )}
         </div>
@@ -1100,7 +1067,7 @@ if (isError && projects.length === 0) {
           open={drawerOpen}
           onOpenChange={setDrawerOpen}
           project={selectedProject}
-          onEditProject={handleEditProject}
+          onEditProject={projectManagementAllowed ? handleEditProject : undefined}
           onLogTime={handleLogTime}
         />
 

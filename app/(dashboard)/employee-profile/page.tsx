@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import Tabs from "@mui/material/Tabs";
 import Tab from "@mui/material/Tab";
 import DocumentCentersidemenu from "@/app/components/DocumentCentersidemenu";
-import EmployeeProfileInformation from '../components/EmployeeProfileInformation';
+import EmployeeProfileInformation from "@/app/components/EmployeeProfileInformation";
 import { Camera, Trash2, X } from 'lucide-react';
 import Dialog from "@mui/material/Dialog";
 import DialogTitle from "@mui/material/DialogTitle";

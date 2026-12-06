@@ -13,6 +13,7 @@ import { useProjects } from "@/app/hook/useProjects";
 import type { Project } from "@/app/type/projectTypes";
 import { getBudgetPercentage, getInitials } from "@/app/utils/projectUtils";
 import { getDateKey, getRowTotal } from "@/app/utils/timesheetUtils";
+import { canManageProjects } from "@/lib/auth/timesheetRoles";
 import DashboardClockButton from "./DashboardClockButton";
 import { dailyGoal, dailySheetHref, getDashboardWeek, getOfficeDate, sampleDepartments, weeklyGoal } from "./dashboard-data";
 import { CumulativeHoursChart, ProjectAllocation, WeeklyCadence, WorkforcePresence } from "./dashboard-charts";
@@ -58,6 +59,7 @@ export default function ProjectTimesheetDashboard() {
   const [loggingProject, setLoggingProject] = useState<Project | null>(null);
 
   const user = session?.user;
+  const projectManagementAllowed = canManageProjects(user?.role);
   const name = user?.name?.trim() || user?.username?.trim() || "Admin";
   const role = user?.role?.replace(/[-_]/g, " ") || "Admin";
   const clockScope = JSON.stringify([user?.organizationId, user?.userId || user?.id || user?.email || "workspace"]);
@@ -110,7 +112,7 @@ export default function ProjectTimesheetDashboard() {
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-2.5">
             <DashboardClockButton key={clockScope} scope={clockScope} loading={sessionStatus === "loading"} className={clockAction} />
-            <Link href="/project-management/create-project" prefetch={false} className={primaryAction}><Plus size={16} aria-hidden="true" /> New Project</Link>
+            {projectManagementAllowed && <Link href="/project-management/create-project" prefetch={false} className={primaryAction}><Plus size={16} aria-hidden="true" /> New Project</Link>}
             <Link href={dailySheetHref(dateKey)} prefetch={false} className={quietAction}><Clock3 size={16} aria-hidden="true" /> My Daily Sheet</Link>
             <button type="button" className={quietAction} onClick={() => setChoosingProject(true)}>
               <Clock3 size={16} aria-hidden="true" /> Quick Log Time
@@ -186,7 +188,9 @@ export default function ProjectTimesheetDashboard() {
                 return (
                   <li key={project.id}>
                     <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
-                      <Link href={`/project-management/create-project?edit=${encodeURIComponent(project.id)}`} prefetch={false} className="font-medium hover:text-secondary hover:underline">{project.name}</Link>
+                      {projectManagementAllowed
+                        ? <Link href={`/project-management/create-project?edit=${encodeURIComponent(project.id)}`} prefetch={false} className="font-medium hover:text-secondary hover:underline">{project.name}</Link>
+                        : <span className="font-medium">{project.name}</span>}
                       <span className="font-mono text-xs text-gray-600 dark:text-gray-400">{formatNumber.format(project.loggedHours)} / {formatNumber.format(project.budgetHours)}h</span>
                     </div>
                     <progress

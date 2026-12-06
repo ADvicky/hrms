@@ -2093,6 +2093,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 import Header from "@/app/components/projectManagement/Header";
 import type {
@@ -2110,6 +2111,7 @@ import {
   useCreateProject,
   useProjects,
   useSaveProjectDraft,
+  useProjectStaff,
   useUpdateProject,
 } from "@/app/hook/useProjects";
 import { getProjectCreationDefaults } from "@/app/services/projectApi";
@@ -2136,51 +2138,6 @@ import {
   ShieldCheck,
   Shield,
 } from "lucide-react";
-
-const projectManagers = [
-  {
-    id: 1,
-    name: "Divya M",
-    designation: "HR Manager",
-    email: "divya.m@iprotecs.com",
-    department: "Human Resources",
-  },
-  {
-    id: 2,
-    name: "Clara Evans",
-    designation: "Full-Stack Engineer",
-    email: "clara@iprotecs.com",
-    department: "Engineering",
-  },
-  {
-    id: 3,
-    name: "David Song",
-    designation: "DevOps Specialist",
-    email: "david@iprotecs.com",
-    department: "IT",
-  },
-  {
-    id: 4,
-    name: "Arun Kumar",
-    designation: "Project Manager",
-    email: "arun@iprotecs.com",
-    department: "Operations",
-  },
-  {
-    id: 5,
-    name: "Priya Sharma",
-    designation: "UI/UX Designer",
-    email: "priya@iprotecs.com",
-    department: "Design",
-  },
-  {
-    id: 6,
-    name: "Karthik R",
-    designation: "Backend Developer",
-    email: "karthik@iprotecs.com",
-    department: "Engineering",
-  },
-];
 
 const projectPriorities: ProjectPriority[] = ["Low", "Medium", "High", "Urgent"];
 const forecastWeeksFormatter = new Intl.NumberFormat("en-US", {
@@ -2231,13 +2188,14 @@ function CreateNewProject() {
 
 function EditProject({ projectId }: { projectId: string }) {
   const { data, isPending, error } = useProjects();
+  const { data: session } = useSession();
   const createdProjects = useProjectStore((state) => state.createdProjects);
 
   if (isPending) {
     return <p className="p-6" role="status">Loading project…</p>;
   }
 
-  const legacyProject = process.env.NODE_ENV === "development"
+  const legacyProject = session?.demo === true
     ? createdProjects.find(({ id }) => id === projectId)
     : undefined;
   const project = data?.find(({ id }) => id === projectId) ?? legacyProject;
@@ -2259,6 +2217,8 @@ function EditProject({ projectId }: { projectId: string }) {
 
 function ProjectForm({ project }: { project?: Project }) {
   const router = useRouter();
+  const staffQuery = useProjectStaff();
+  const projectManagers = staffQuery.data ?? [];
   const isDraftProject = project?.status === "Draft";
   const createProjectMutation = useCreateProject();
   const updateProjectMutation = useUpdateProject();
@@ -2306,15 +2266,11 @@ function ProjectForm({ project }: { project?: Project }) {
         (project?.billingType === "Non-Billable" ? "non" : "time"),
     );
 
-  const projectManager = project && projectManagers.find(({ id, name }) =>
-    name === project.lead && (project.managerId == null || project.managerId === id),
-  );
-  const existingLead = projectManager ? undefined : project?.lead;
+  const existingLead = project?.lead;
   const [managerValue, setManagerValue] = useState(() => {
     if (existingLead) return existingLeadValue;
     if (initialDraft) return String(initialDraft.managerId ?? "");
-    const id = project ? projectManager?.id : creationDefaults?.managerId;
-    return String(id ?? "");
+    return String(project ? "" : creationDefaults?.managerId ?? "");
   });
   const [enforceTask, setEnforceTask] = useState(
     project
@@ -2405,12 +2361,12 @@ function ProjectForm({ project }: { project?: Project }) {
     };
   }, [project, initialDraft, setCreationDefaults]);
 
-  const selectedManager = projectManagers.find(
-    (manager) => String(manager.id) === managerValue,
-  );
   const usingExistingLead = managerValue === existingLeadValue;
+  const selectedManager = projectManagers.find(manager => usingExistingLead
+    ? manager.name === existingLead && (project?.managerId == null || manager.id === project.managerId)
+    : String(manager.id) === managerValue);
   const leadName = usingExistingLead ? existingLead : selectedManager?.name;
-  const managerId = usingExistingLead ? project?.managerId : selectedManager?.id;
+  const managerId = usingExistingLead ? project?.managerId ?? selectedManager?.id : selectedManager?.id;
   const clients = new Set(creationDefaults?.clients ?? []);
   if (project?.client) clients.add(project.client);
   if (initialDraft?.client) clients.add(initialDraft.client);
@@ -3277,7 +3233,7 @@ function ProjectForm({ project }: { project?: Project }) {
                       onChange={(event) => setManagerValue(event.target.value)}
                       required
                     >
-                      <option value="">Select Project Manager</option>
+                      <option value="">{staffQuery.isPending ? "Loading project staff…" : "Select Project Manager"}</option>
                       {existingLead && (
                         <option value={existingLeadValue}>{existingLead}</option>
                       )}
@@ -3298,8 +3254,14 @@ function ProjectForm({ project }: { project?: Project }) {
                     >
                       {selectedManager
                         ? `${selectedManager.email} · ${selectedManager.department}`
-                        : leadName ? null : "Please select a project lead"}
+                        : leadName || staffQuery.isPending || staffQuery.isError ? null : "Please select a project lead"}
                     </p>
+                    {staffQuery.isError && (
+                      <p role="alert" className="text-sm text-destructive">
+                        {staffQuery.error.message}{" "}
+                        <button type="button" className="underline" onClick={() => void staffQuery.refetch()}>Retry</button>
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>

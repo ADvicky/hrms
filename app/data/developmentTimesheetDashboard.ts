@@ -1,29 +1,10 @@
-import { initialDailyTasks } from "@/app/data/dailyTaskData";
-import { initialWeeklyData } from "@/app/data/timesheetData";
-import { calculateTaskHours } from "@/app/utils/dailyTaskUtils";
+import "server-only";
+
+import type { TimesheetActivity } from "@/app/type/timesheetActivity";
+import { defaultDailyGoal as dailyGoal, defaultWeeklyGoal as weeklyGoal, type CumulativeDay, type TimesheetDashboard } from "@/app/type/timesheetDashboard";
 import { addDays, getDateKey, getWeekDays, getWeekStart } from "@/app/utils/timesheetUtils";
 
-export const dailyGoal = 8;
-export const weeklyGoal = 40;
-
-export function dailySheetHref(date: string) {
-  return `/tasks-timesheets?date=${encodeURIComponent(date)}#daily-task-sheet`;
-}
-
-export type CumulativeDay = {
-  day: string;
-  current: number;
-  prior: number;
-  target: number;
-};
-
-const sampleLoggedHours = new Map<string, number>();
-for (const task of initialDailyTasks) {
-  const logged = calculateTaskHours(task.login, task.logout);
-  sampleLoggedHours.set(task.date, (sampleLoggedHours.get(task.date) ?? 0) + logged);
-}
-
-export const sampleDepartments = [
+const departments = [
   { name: "Cloud & DevOps", onSite: 1, remote: 1, allocatedHours: 90 },
   { name: "Engineering", onSite: 1, remote: 1, allocatedHours: 64 },
   { name: "Operations", onSite: 1, remote: 0, allocatedHours: 33 },
@@ -35,25 +16,23 @@ export const sampleDepartments = [
   return { ...department, headcount, capacityHours: headcount * weeklyGoal };
 });
 
-export function getOfficeDate(now = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-  }).formatToParts(now);
-  const part = (name: string) => Number(parts.find(({ type }) => type === name)?.value);
-
-  return new Date(part("year"), part("month") - 1, part("day"));
-}
-
 const dateLabel = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
 const weekdayLabel = new Intl.DateTimeFormat("en", { weekday: "short" });
 
-export function getDashboardWeek(today: Date) {
+export function getDevelopmentTimesheetDashboard(today: Date, activity: TimesheetActivity): TimesheetDashboard {
   const weekStart = getWeekStart(today);
-  const rows = initialWeeklyData[getDateKey(weekStart)] ?? [];
+  const rows = activity.drafts.find(draft => draft.week === getDateKey(weekStart))?.rows ?? [];
   const todayKey = getDateKey(today);
+  const loggedByDate = new Map<string, { billable: number; internal: number }>();
+  for (const log of activity.logs) {
+    const hours = loggedByDate.get(log.date) ?? { billable: 0, internal: 0 };
+    hours[log.billable ? "billable" : "internal"] += log.hours;
+    loggedByDate.set(log.date, hours);
+  }
+  const loggedHours = (date: string) => {
+    const hours = loggedByDate.get(date);
+    return hours ? hours.billable + hours.internal : 0;
+  };
 
   const weekDays = getWeekDays(today);
   const days = weekDays.map((day, index) => {
@@ -69,15 +48,15 @@ export function getDashboardWeek(today: Date) {
       dateLabel: String(day.getDate()).padStart(2, "0"),
       dateKey,
       isToday: dateKey === todayKey,
-      ...hours,
+      ...(rows.length ? hours : loggedByDate.get(dateKey) ?? hours),
     };
   });
 
   let current = 0;
   let prior = 0;
   const cadence = days.map((day, index): CumulativeDay => {
-    if (day.dateKey <= todayKey) current += sampleLoggedHours.get(day.dateKey) ?? 0;
-    prior += sampleLoggedHours.get(getDateKey(addDays(weekDays[index], -7))) ?? 0;
+    if (day.dateKey <= todayKey) current += loggedHours(day.dateKey);
+    prior += loggedHours(getDateKey(addDays(weekDays[index], -7)));
 
     return {
       day: day.label,
@@ -88,10 +67,13 @@ export function getDashboardWeek(today: Date) {
   });
 
   return {
+    dailyGoal,
+    weeklyGoal,
+    departments,
     days,
     cadence,
     weekLabel: `${dateLabel.format(weekStart)} – ${dateLabel.format(addDays(weekStart, 6))}`,
-    todayHours: sampleLoggedHours.get(todayKey) ?? 0,
+    todayHours: loggedHours(todayKey),
     weeklyHours: days.reduce((total, day) => total + day.billable + day.internal, 0),
     reviewRows: rows.filter((row) => row.status === "In Review"),
   };

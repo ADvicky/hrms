@@ -2612,7 +2612,18 @@
 
 "use client"
 import React from 'react'
-import { Suspense, use, useState } from "react";
+import { Suspense, use, useState, type SetStateAction } from "react";
+import { useSession } from "next-auth/react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { canReviewTimesheets, getTimesheetRole } from "@/lib/auth/timesheetRoles";
+import { useProjects } from "@/app/hook/useProjects";
+import LogTimeDialog from "@/app/components/projectManagement/LogTimeDialog";
+import type { WeeklyInitialization } from "@/app/components/projectManagement/CreateWeeklyTimesheet";
+import { TeamApprovalsView, TimeLogsView } from "@/app/components/timesheet/TimesheetActivityViews";
+import { getTimesheetActivity, saveTimesheetActivity, type ActivityAction } from "@/app/services/timesheetActivity";
+import { formatTimesheetReviewer, isTimesheetLocked, type TimesheetActivity } from "@/app/type/timesheetActivity";
+import { calculateTaskHours } from "@/app/utils/dailyTaskUtils";
 import { Check, Clock8, Plus, ShieldCheck, StickyNotePlus, UserRoundCheck,Clock,
   BriefcaseBusiness,
   UsersRound,
@@ -2623,11 +2634,6 @@ import DashboardKpiCards from '../../components/DashboardKpiCards';
 import WeeklyAllocationMatrix from "@/app/components/timesheet/WeeklyAllocationMatrix";
 
 import DailyTaskSheet from "@/app/components/timesheet/DailyTaskSheet";
-
-import {
-  initialWeeklyData,
-  projects,
-} from "@/app/data/timesheetData";
 
 import type {
   TimesheetRow,
@@ -2646,33 +2652,149 @@ import type {
   DailyTaskEntry,
 } from "@/app/type/dailyTaskTypes";
 
-import {
-  initialDailyTasks,
-} from "@/app/data/dailyTaskData";
-
 
 function TaskTimesheet({ requestedDate }: { requestedDate: Date | null }) {
+  const { data: session } = useSession();
+  const reviewAllowed = Boolean(session?.user?.role && canReviewTimesheets(session.user.role));
+  const role = getTimesheetRole(session?.user?.role);
+  const { data: portfolio = [], isPending: loadingProjects, isError: projectError } = useProjects();
+  const activePortfolio = portfolio.filter(project => project.status !== "Draft" && project.status !== "Completed");
+  const projects = activePortfolio.map((project, index) => ({
+    id: project.id,
+    name: project.name,
+    client: project.client,
+    lead: project.lead,
+    status: project.status,
+    remainingHours: project.budgetHours - project.loggedHours,
+    color: `var(--color-timesheet-project-${index % 6 + 1})`,
+    billable: project.billingType !== "Non-Billable",
+    assignees: [...new Set([project.lead, ...(project.teamMembers ?? []).map(member => member.name)].filter(Boolean))],
+    tasks: (project.workPackages ?? []).map(task => ({ id: String(task.id), name: task.name })),
+  }));
+  const [dialog, setDialog] = useState<"log" | "weekly" | null>(null);
+  const activityKey = ["timesheet-activity", session?.user?.id] as const;
+  const activity = useQuery({
+    queryKey: activityKey,
+    queryFn: getTimesheetActivity,
+    enabled: Boolean(session?.user?.id),
+    retry: false,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
+    refetchInterval: query =>
+      query.state.data?.ownSubmissions.some(sheet => sheet.status === "Pending") ? 10_000 : false,
+  });
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: saveTimesheetActivity,
+    onSuccess: (_result, action) => {
+      if ((action.action === "saveDraft" || action.action === "submit") && action.draft) {
+        const saved = action.draft;
+        queryClient.setQueryData<TimesheetActivity>(activityKey, data => data && ({
+          ...data,
+          drafts: [...data.drafts.filter(entry => entry.week !== saved.week), saved],
+        }));
+        setWeeklyEdits(previous => {
+          const next = { ...previous };
+          delete next[saved.week];
+          return next;
+        });
+        setDailyEdits(previous => {
+          const next = { ...previous };
+          delete next[saved.week];
+          return next;
+        });
+      }
+      return queryClient.invalidateQueries({ queryKey: ["timesheet-activity"] });
+    },
+  });
+  const manageActivity = (action: ActivityAction, message: string) => mutation.mutate(action, {
+    onSuccess: () => action.action === "saveDraft" ? toast.warning(message) : toast.success(message),
+    onError: (error) => toast.error(error.message),
+  });
+  const pendingApprovals = activity.data?.approvals.filter(approval => approval.status === "Pending").length ?? 0;
+
+  function openDialog(tab: "log" | "weekly") {
+    if (!activePortfolio.length) {
+      toast.error(projectError ? "Could not load projects." : loadingProjects ? "Projects are still loading." : "There are no active projects.");
+      return;
+    }
+    setDialog(tab);
+  }
 
 
 
-// Actual task entries
-const [dailyTasks, setDailyTasks] =
-  useState<DailyTaskEntry[]>(initialDailyTasks);
+const [dailyEdits, setDailyEdits] = useState<Record<string, DailyTaskEntry[]>>({});
   const [type,setType] = useState<"timesheet"|"teamapprovals"|"timelog">("timesheet")
   const [taskSheet, setTaskSheet] = useState<"weeklymatrix" | "daily">(requestedDate ? "daily" : "weeklymatrix");
   const [selectedWeek, setSelectedWeek] = useState<Date>(
   () => getWeekStart(requestedDate ?? new Date())
 );
 
-const [weeklyData, setWeeklyData] =
-  useState<WeeklyTimesheetData>(initialWeeklyData);
+const [weeklyEdits, setWeeklyEdits] = useState<WeeklyTimesheetData>({});
 
 const [selectedDay, setSelectedDay] = useState(() => requestedDate ? (requestedDate.getDay() + 6) % 7 : 0);
 
 const weekKey = getDateKey(selectedWeek);
-
+const weekEnd = getDateKey(addDays(selectedWeek, 6));
+const submissions = activity.data?.ownSubmissions ?? [];
+const submission = submissions.find(sheet => sheet.week === weekKey);
+const reviewer = submission && formatTimesheetReviewer(submission);
+const lockedWeeks = new Set(submissions.filter(sheet => isTimesheetLocked(sheet.status)).map(sheet => sheet.week));
+const weekLocked = lockedWeeks.has(weekKey);
+const editingDisabled = weekLocked || activity.isPending || activity.isError || mutation.isPending;
+const savedRows: WeeklyTimesheetData = {};
+const savedEntries: Record<string, DailyTaskEntry[]> = {};
+for (const draft of activity.data?.drafts ?? []) {
+  savedRows[draft.week] = draft.rows;
+  savedEntries[draft.week] = draft.entries;
+}
+const weeklyData = { ...savedRows, ...weeklyEdits };
+const dailyByWeek = { ...savedEntries, ...dailyEdits };
+for (const week of lockedWeeks) {
+  weeklyData[week] = savedRows[week] ?? [];
+  dailyByWeek[week] = savedEntries[week] ?? [];
+}
 const currentRows = weeklyData[weekKey] ?? [];
+const dailyTasks = Object.values(dailyByWeek).flat();
+const draft = { week: weekKey, rows: currentRows, entries: dailyByWeek[weekKey] ?? [] };
 
+function updateWeeklyRows(update: (rows: TimesheetRow[]) => TimesheetRow[]) {
+  if (editingDisabled) return;
+  setWeeklyEdits(previous => ({
+    ...previous,
+    [weekKey]: update(previous[weekKey] ?? currentRows),
+  }));
+}
+
+function updateDailyTasks(update: SetStateAction<DailyTaskEntry[]>) {
+  if (editingDisabled) return;
+  setDailyEdits(previous => {
+    const entries = typeof update === "function"
+      ? update(Object.values({ ...dailyByWeek, ...previous }).flat())
+      : update;
+    return { ...previous, [weekKey]: entries.filter(entry => entry.date >= weekKey && entry.date <= weekEnd) };
+  });
+}
+
+function openNewWeek({ date, mode }: WeeklyInitialization) {
+  const key = getDateKey(date);
+  setWeeklyEdits(previous => {
+    if (lockedWeeks.has(key) || Object.hasOwn(weeklyData, key) || Object.hasOwn(previous, key)) return previous;
+    const previousRows = weeklyData[getDateKey(addDays(date, -7))] ?? [];
+    const rows: TimesheetRow[] = mode === "blank" ? [] : mode === "copy"
+      ? previousRows.map(row => ({ ...row, id: crypto.randomUUID(), hours: [...row.hours] }))
+      : activePortfolio.map(project => ({
+        id: crypto.randomUUID(), projectId: project.id, taskId: "",
+        description: "", status: "In Progress", mode: "On-Site",
+        billable: project.billingType !== "Non-Billable", hours: Array(7).fill(0),
+      }));
+    return { ...previous, [key]: rows };
+  });
+  setSelectedWeek(date);
+  setTaskSheet("weeklymatrix");
+  setType("timesheet");
+  toast.success(`Opened timesheet for the week of ${date.toLocaleDateString("en-IN")}.`);
+}
 
 const statusCounts = [
   {
@@ -2706,6 +2828,7 @@ const statusCounts = [
 ];
 
 function handleCopyLastWeek() {
+  if (editingDisabled) return;
 
   const previousWeek = addDays(selectedWeek, -7);
 
@@ -2740,13 +2863,7 @@ function handleCopyLastWeek() {
 
     }));
 
-  setWeeklyData((previous) => ({
-
-    ...previous,
-
-    [weekKey]: copiedRows,
-
-  }));
+  updateWeeklyRows(() => copiedRows);
 
 }
 
@@ -2784,23 +2901,23 @@ function handleCopyLastWeek() {
 const weeklyTarget = 40;
 
 // Total hours for the selected week
-const totalHours = getWeeklyTotal(currentRows);
+const matrixHours = getWeeklyTotal(currentRows);
+const activityHours = (activity.data?.logs ?? []).filter(log => log.date >= weekKey && log.date <= weekEnd);
+const entryHours = draft.entries.map(entry => ({ billable: entry.billable, hours: calculateTaskHours(entry.login, entry.logout) }));
+const fallbackHours = entryHours.some(entry => entry.hours > 0) ? entryHours : activityHours;
+const totalHours = weekLocked && submission
+  ? submission.projects.reduce((total, project) => total + project.hours, 0)
+  : matrixHours || fallbackHours.reduce((total, entry) => total + entry.hours, 0);
 
 // Calculate billable hours
-const billableHours = currentRows
-  .filter((row) => row.billable)
-  .reduce(
-    (total, row) => total + getRowTotal(row),
-    0
-  );
+const billableHours = weekLocked && submission
+  ? submission.projects.reduce((total, project) => total + project.billable, 0)
+  : matrixHours > 0
+    ? currentRows.reduce((total, row) => total + (row.billable ? getRowTotal(row) : 0), 0)
+    : fallbackHours.reduce((total, entry) => total + (entry.billable ? entry.hours : 0), 0);
 
 // Calculate internal hours
-const internalHours = currentRows
-  .filter((row) => !row.billable)
-  .reduce(
-    (total, row) => total + getRowTotal(row),
-    0
-  );
+const internalHours = Math.max(0, totalHours - billableHours);
 
 // Remaining weekly hours
 const remainingHours = Math.max(
@@ -2831,23 +2948,18 @@ function handleUpdateRow(
   changes: Partial<TimesheetRow>
 ) {
 
-  setWeeklyData((previous) => ({
-
-    ...previous,
-
-    [weekKey]: (previous[weekKey] ?? []).map(
+  updateWeeklyRows(rows => rows.map(
       (row) =>
         row.id === id
           ? { ...row, ...changes }
           : row
-    ),
-
-  }));
+    ));
 
 }
 function handleAddRow() {
 
-  const defaultProject = projects[0];
+  const defaultProject = projects.find(project => project.billable) ?? projects[0];
+  if (!defaultProject) return;
 
   const newRow: TimesheetRow = {
     id: crypto.randomUUID(),
@@ -2856,33 +2968,16 @@ function handleAddRow() {
     description: "",
     status: "In Progress",
     mode: "Remote",
-    billable: true,
+    billable: defaultProject.billable,
     hours: [0, 0, 0, 0, 0, 0, 0],
   };
 
-  setWeeklyData((previous) => ({
-
-    ...previous,
-
-    [weekKey]: [
-      ...(previous[weekKey] ?? []),
-      newRow,
-    ],
-
-  }));
+  updateWeeklyRows(rows => [...rows, newRow]);
 
 }
 function handleDeleteRow(id: string) {
 
-  setWeeklyData((previous) => ({
-
-    ...previous,
-
-    [weekKey]: (previous[weekKey] ?? []).filter(
-      (row) => row.id !== id
-    ),
-
-  }));
+  updateWeeklyRows(rows => rows.filter(row => row.id !== id));
 
 }
 
@@ -2952,85 +3047,65 @@ function handleSelectDay(dayIndex: number) {
   items-center justify-center
   gap-1
   border border-secondary
-  px-3 py-2
+  min-h-11 px-3 py-2
   text-sm rounded-md
   whitespace-nowrap
   bg-white dark:bg-slate-900
   hover:bg-secondary/30
   cursor-pointer
+  disabled:cursor-not-allowed disabled:opacity-50
   transition-colors
 `;
 
 
 
   return (
-    <div className='w-full min-w-0 flex flex-col gap-6'>
-      <div className='flex flex-col
-    xl:flex-row
-    items-start xl:items-center
-    justify-between
-    gap-4 mt-5'>
-      <div className='flex w-full max-w-md min-w-0 items-center gap-1 p-1 min-h-10 h-full py-1.5 px-2 rounded-lg dark:bg-slate-200 bg-white'>
-        <button type='button' aria-pressed={type === "timesheet"} onClick={() => {
-          setType("timesheet")
-        }} className={`flex-1 min-w-0 flex items-center justify-center gap-2 px-2 py-1.5 rounded-md text-sm font-medium cursor-pointer transition-colors duration-200 ${ type === "timesheet" ? "bg-secondary/20 border border-secondary  text-secondary shadow-sm"
-            : "text-gray-600 dark:text-gray-300"
-        }`}>
-       
-     
-     <Clock8 size={18} />
-    
-     Time Sheet
-
-        </button>
-        <button type='button' aria-pressed={type === "timelog"} onClick={() => {
-          setType("timelog")
-        }} className={`flex-1 min-w-0 flex items-center rounded-md justify-center gap-2 px-2 py-1.5 text-sm font-medium cursor-pointer transition-colors duration-200 ${ type === "timelog" ? "bg-secondary/20 border border-secondary  text-secondary shadow-sm"
-            : "text-gray-600 dark:text-gray-300"
-        }`}>
-       
-     
-     <UserRoundCheck size={18} />
-   
-     Time Logs
-        </button>
-        <button type='button' aria-pressed={type === "teamapprovals"} onClick={() => {
-          setType("teamapprovals")
-        }} className={`flex-1 min-w-0 flex rounded-md items-center justify-center text-nowrap gap-2 px-2 py-1.5 text-sm font-medium cursor-pointer transition-colors duration-200 ${ type === "teamapprovals" ? "bg-secondary/20 border border-secondary  text-secondary shadow-sm"
-            : "text-gray-600 dark:text-gray-300"
-        }`}>
-       
-     
-     <ShieldCheck size={18} />
-    
-     Team Approvals
-
-        </button>
-
+    <div className="flex w-full min-w-0 flex-col gap-4 px-3 sm:gap-6 sm:px-4">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 pt-4">
+      <div role="group" aria-label="Timesheet views" className="flex min-w-0 flex-wrap items-center gap-1 rounded-lg border border-secondary/15 bg-white p-1 dark:border-white/10 dark:bg-slate-900">
+        {([
+          { value: "timesheet", label: "My Timesheet", icon: Clock8 },
+          ...(reviewAllowed ? [{ value: "teamapprovals" as const, label: "Team Approvals", icon: ShieldCheck }] : []),
+          { value: "timelog", label: "Time Logs", icon: UserRoundCheck },
+        ] as const).map(({ value, label, icon: Icon }) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={type === value}
+            onClick={() => {
+              if (value === type) return;
+              setType(value);
+              if (value === "teamapprovals") void activity.refetch();
+            }}
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors ${type === value ? "bg-secondary/12 text-secondary dark:text-green-300" : "text-foreground hover:bg-secondary/8"}`}
+          >
+            <Icon size={16} className="shrink-0" aria-hidden />
+            {label}
+            {value === "teamapprovals" && pendingApprovals > 0 && <span className="rounded-full bg-secondary px-1.5 text-xs text-white">{pendingApprovals}</span>}
+            {value === "timelog" && activity.data && <span className="rounded-full bg-secondary/10 px-1.5 text-xs">{activity.data.logs.length}</span>}
+          </button>
+        ))}
       </div>
-      <div className=' flex flex-col
-  sm:flex-row
-  items-start sm:items-center
-  gap-3
-  sm:ml-auto'>
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
         
       <p className="text-sm">
   Weekly Payroll Cycle
   <span className="mx-2">·</span>
   Due Fri, Dec 4
 </p>
-      <div className='flex gap-2'>
-      <button className='flex shrink-0  justify-center gap-1 border px-3 py-2 text-sm rounded-md whitespace-nowrap border-secondary items-center  hover:bg-secondary/30  bg-white cursor-pointer
-        
-        transition-colors'><StickyNotePlus size={18} className="shrink-0"/>New Sheet</button>
-      <button type='button' className='flex shrink-0 gap-1 justify-center border  text-nowrap px-3 py-2 text-sm rounded-md whitespace-nowrap border-secondary items-center bg-secondary text-white hover:bg-green-800  cursor-pointer
-        
-        transition-colors'><Plus size={18} className="shrink-0"/>Log Time Entry</button>
+      <div className="flex min-w-0 flex-wrap gap-2">
+      <button type="button" onClick={() => openDialog("weekly")} className={buttonClass}><StickyNotePlus size={18} className="shrink-0" aria-hidden />New Sheet</button>
+      <button type="button" onClick={() => openDialog("log")} className="inline-flex min-h-11 items-center gap-1 rounded-md border border-secondary bg-secondary px-3 py-2 text-sm whitespace-nowrap text-white transition-colors hover:bg-green-800"><Plus size={18} className="shrink-0" aria-hidden />Log Time Entry</button>
       </div>
       </div>
       </div>
 
+      {type === "timelog" && <TimeLogsView logs={activity.data?.logs ?? []} projects={portfolio} onLog={() => openDialog("log")} onAction={manageActivity} busy={mutation.isPending} lockedWeeks={lockedWeeks} />}
+      {type === "teamapprovals" && reviewAllowed && <TeamApprovalsView role={role} approvals={activity.data?.approvals ?? []} projects={portfolio} onAction={manageActivity} busy={mutation.isPending} />}
+      {activity.isError && <p role="alert" className="rounded-lg border border-red-200 px-4 py-3 text-sm text-red-700">{activity.error.message} <button type="button" className="underline" onClick={() => void activity.refetch()}>Retry</button></p>}
+      {dialog && <LogTimeDialog key={dialog} project={activePortfolio[0] ?? null} projects={activePortfolio} initialTab={dialog} memberName={session?.user?.name ?? "Me"} existingWeeks={[...new Set([...Object.keys(weeklyData), ...lockedWeeks])]} open onOpenChange={open => { if (!open) setDialog(null); }} onCreateWeek={openNewWeek} />}
 
+      {type === "timesheet" && <>
       {/* <div className='flex bg-white w-full mt-2 rounded-2xl p-4'>
  <div className='flex w-full items-center justify-between'>
   
@@ -3070,14 +3145,14 @@ Submit for Approvel
   flex flex-wrap
   items-center justify-between
   w-full min-w-0
-  mt-10 mb-10 p-4 gap-4
+  gap-3 p-3 sm:p-4
   bg-white dark:bg-slate-900
   rounded-2xl
 ">
 
  
 
-  <div className="flex flex-wrap items-center gap-4">
+  <div className="flex min-w-0 flex-wrap items-center gap-2">
     {/* <WeekSelector /> */}
     <WeekSelector
   selectedWeek={selectedWeek}
@@ -3086,40 +3161,57 @@ Submit for Approvel
 
    
 
-    <p
-      
-      className='flex shrink-0  justify-center  border px-3 py-2 text-sm rounded-md whitespace-nowrap border-secondary items-center    bg-white '
-    >
-      Draft
+    <p role="status" className={submission?.status === "Approved"
+      ? "rounded-md border border-secondary/20 bg-secondary/10 px-3 py-2 text-sm font-medium text-secondary dark:text-green-300"
+      : "rounded-md border border-secondary px-3 py-2 text-sm dark:border-white/20"}>
+      {submission?.status ?? (activity.isPending ? "Loading status…" : activity.isError ? "Status unavailable" : "Draft")}
     </p>
 
   </div>
 
  
 
-  <div className="flex flex-wrap items-center gap-4">
+  <div className="flex min-w-0 flex-wrap items-center gap-2">
 
     
      <button
   type="button"
   className={buttonClass}
+  disabled={editingDisabled}
   onClick={handleCopyLastWeek}
 >
   Copy Last Week
 </button>
-  <button    type="button"
+  <button type="button" disabled={editingDisabled} className={buttonClass}
+      onClick={() => manageActivity({ action: "saveDraft", draft }, "Timesheet draft saved.")}>
+    Save Draft
+  </button>
+  <button type="button"
+      disabled={editingDisabled || totalHours <= 0}
+      onClick={() => manageActivity({ action: "submit", week: weekKey, draft }, "Timesheet submitted for review.")}
       className={buttonClass}>
-Save Draft
-  </button >
-  <button    type="button"
-      className={buttonClass}>
-Submit for Approvel
+Submit for Approval
   </button >
 
   </div>
 
 </div>
+{weekLocked && (
+  <p role="status" className="flex items-start gap-2 rounded-xl border border-secondary/20 bg-secondary/5 px-4 py-3 text-sm dark:border-white/15">
+    <ShieldCheck size={19} className="mt-0.5 shrink-0 text-secondary dark:text-green-300" aria-hidden />
+    <span>
+      {submission?.status === "Approved" ? <>
+        <strong>Approved &amp; locked.</strong>{" "}
+        {reviewer && <>Verified by {reviewer}.{" "}</>}
+        Edits are disabled to protect payroll figures.
+      </> : <>
+        <strong>Submitted for approval.</strong> Edits are disabled while this timesheet is under review.
+      </>}
+    </span>
+  </p>
+)}
 <DashboardKpiCards cards={timesheetKpiData} />
+{submission?.note && <p className="rounded-lg border border-secondary/15 bg-white px-4 py-3 text-sm dark:bg-slate-900">Reviewer note: {submission.note}</p>}
 
 
 {/* <div className='flex flex-col xl:flex-row
@@ -3259,7 +3351,7 @@ Submit for Approvel
         className={`
           flex items-center justify-center
           gap-2 px-3 py-1.5
-          min-w-0
+          min-h-11 min-w-0
           border rounded-md
           text-sm font-medium
           cursor-pointer
@@ -3288,7 +3380,7 @@ Submit for Approvel
         className={`
           flex items-center justify-center
           gap-2 px-3 py-1.5
-          min-w-0
+          min-h-11 min-w-0
           border rounded-md
           text-sm font-medium
           cursor-pointer
@@ -3349,7 +3441,9 @@ Submit for Approvel
 
   <WeeklyAllocationMatrix
     rows={currentRows}
+    projects={projects}
     selectedWeek={selectedWeek}
+    readOnly={editingDisabled}
     onUpdateRow={handleUpdateRow}
     onDeleteRow={handleDeleteRow}
     onAddRow={handleAddRow}
@@ -3362,8 +3456,10 @@ Submit for Approvel
   <div id="daily-task-sheet" className="min-w-0 scroll-mt-4">
     <DailyTaskSheet
       rows={currentRows}
+      projects={projects}
       entries={dailyTasks}
-      setEntries={setDailyTasks}
+      setEntries={updateDailyTasks}
+      readOnly={editingDisabled}
       selectedWeek={selectedWeek}
       selectedDay={selectedDay}
       onDayChange={setSelectedDay}
@@ -3371,60 +3467,61 @@ Submit for Approvel
   </div>
 )}
 
-<div className='grid grid-cols-1 grid-cols-[minmax(0,1fr)_400px] gap-4 p-4'>
+<div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
 
-  <div className='bg-white flex flex-col w-full min-w-0 p-4 gap-3 rounded-2xl'>
-    <div className='flex justify-between'>
+  <div className="flex min-w-0 flex-col gap-3 rounded-2xl bg-white p-4 dark:bg-slate-900">
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
       <h2 className='text-md font-semibold'>Reviewer & Submission History</h2>
-      <p className='text-sm text-gray-400'>1 cycle tracked</p>
+      <p className="text-sm text-gray-600 dark:text-gray-300">{submissions.length} {submissions.length === 1 ? "cycle" : "cycles"} tracked</p>
     </div>
-    <div className='border border-secondary bg-secondary/8 flex flex-col min-w-0 w-full px-4 gap-4 p-4 rounded-md '>
-    <div className='flex gap-2  justify-between items-center'>
-      <div className='flex gap-2 justify-center items-center'><CircleCheck size={18} className='shrink-0'/> <h1 className='text-md font-semibold'>Week of Mon, Nov 23 – Sun, Nov 29, 2026
-</h1>
-<p  className={`bg-secondary/10 px-2 rounded-md py-1 text-sm text-secondary `}>
-Approved
-</p>
-</div>
-<p className='text-sm flex gap-3'>40.0h <span>·</span> Nov 27, 2026 <span>·</span> 05:10 PM</p>
-    </div>
-    <p className='text-sm text-slate-800'>“All 40 hours verified against Apex Cloud client statement. High billable efficiency.”</p>
-    <p className='text-sm text-secondary'>Approved by Maya Patel (Lead PM)</p>
-   
-    </div>
-     <div className='flex justify-between items-center mt-3'>
+    {!submissions.length && <p className="text-sm text-gray-600 dark:text-gray-300">No timesheets have been submitted yet.</p>}
+    {[...submissions].sort((a, b) => b.week.localeCompare(a.week)).map(sheet => {
+      const reviewerName = formatTimesheetReviewer(sheet);
+      return (
+        <article key={sheet.id} className="flex min-w-0 flex-col gap-2 rounded-md border border-secondary/20 bg-secondary/8 p-4 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold">Week of {new Date(`${sheet.week}T00:00:00`).toLocaleDateString("en-IN", { dateStyle: "medium" })}</h3>
+            <span className="rounded-md bg-secondary/10 px-2 py-1 text-secondary dark:text-green-300">{sheet.status}</span>
+          </div>
+          <p>{sheet.projects.reduce((hours, project) => hours + project.hours, 0).toFixed(1)}h</p>
+          {reviewerName && <p>{sheet.status === "Approved" ? "Approved by" : "Reviewed by"} {reviewerName}</p>}
+          {sheet.note && <p>{sheet.note}</p>}
+        </article>
+      );
+    })}
+     <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
       <h4>Weekly Timesheet Notes for Reviewer</h4>
       <p>Optional</p>
     </div>
-    <button className={`${buttonClass} bg-white flex ml-auto cursor-none `}>
+    <button type="button" disabled={editingDisabled} className={`${buttonClass} self-end`}>
      Attach Notes
     </button>
 
   </div>
-  <div className='flex flex-col w-full min-w-0 bg-white rounded-2xl p-4 px-6'>
+  <div className="flex min-w-0 flex-col rounded-2xl bg-white p-4 sm:px-6 dark:bg-slate-900">
     <h1 className='text-md font-semibold'>Timesheet Guidelines</h1>
-      <div className='flex flex-col gap-6  justify-between items-center pt-5'>
-      <div className='flex gap-3 justify-center items-center'><CircleCheck size={18} className='shrink-0 text-secondary'/> <h2 className='text-sm '>Standard workday target is 8.0 hours. Bind client hours to approved work packages.
+      <div className="flex flex-col gap-4 pt-5">
+      <div className="flex items-start gap-3"><CircleCheck size={18} className="mt-0.5 shrink-0 text-secondary dark:text-green-300" aria-hidden /> <h2 className='text-sm '>Standard workday target is 8.0 hours. Bind client hours to approved work packages.
 </h2>
 
 </div>
-      <div className='flex gap-3 justify-center items-center'><CircleCheck size={18} className='shrink-0 text-secondary'/> <h2 className='text-sm '>Weekly submissions close Friday at 5:00 PM for payroll synchronization.
+      <div className="flex items-start gap-3"><CircleCheck size={18} className="mt-0.5 shrink-0 text-secondary dark:text-green-300" aria-hidden /> <h2 className='text-sm '>Weekly submissions close Friday at 5:00 PM for payroll synchronization.
 </h2>
 
 </div>
-      <div className='flex gap-3 justify-center items-center leading-loose'><CircleCheck size={18} className='shrink-0 text-secondary'/> <h2 className='text-sm '>Overtime beyond 40.0 hours/week requires project lead pre-authorization.
+      <div className="flex items-start gap-3"><CircleCheck size={18} className="mt-0.5 shrink-0 text-secondary dark:text-green-300" aria-hidden /> <h2 className='text-sm '>Overtime beyond 40.0 hours/week requires project lead pre-authorization.
 </h2>
 
 </div>
   </div>
-  <div className='bg-secondary/8 flex  justify-between  items-center px-3 p-4 rounded-md mt-4'>
+  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md bg-secondary/8 p-3">
   <div className='flex flex-col gap-2'>
     <h5 className='text-sm font-semibold'>Time Off Balance</h5>
-    <p className='text-md text-secondary'>14.5 PTO Days</p>
+    <p className="text-md text-secondary dark:text-green-300">14.5 PTO Days</p>
   </div>
    <div className='flex flex-col gap-2'>
-    <button className='hover:underline hover:underline-1 text-secondary cursor-pointer'>Manage Leave</button>
-    <p className='text-md text-slate-700'>Available</p>
+    <button type="button" className="cursor-pointer text-secondary hover:underline dark:text-green-300">Manage Leave</button>
+    <p className="text-md text-slate-700 dark:text-gray-300">Available</p>
   </div>
 
   </div>
@@ -3432,6 +3529,7 @@ Approved
 
 </div>
 
+      </>}
     </div>
   )
 }
@@ -3441,13 +3539,15 @@ type TaskTimesheetPageProps = {
 };
 
 function RequestedTimesheet({ searchParams }: TaskTimesheetPageProps) {
+  const { data: session, status } = useSession();
   const { date } = use(searchParams);
   const parsedDate = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)
     ? new Date(`${date}T00:00:00`)
     : null;
   const requestedDate = parsedDate && getDateKey(parsedDate) === date ? parsedDate : null;
 
-  return <TaskTimesheet key={requestedDate ? getDateKey(requestedDate) : "weekly"} requestedDate={requestedDate} />;
+  if (status === "loading") return <p role="status" className="p-4 text-sm">Loading timesheet…</p>;
+  return <TaskTimesheet key={`${session?.user?.id}:${requestedDate ? getDateKey(requestedDate) : "weekly"}`} requestedDate={requestedDate} />;
 }
 
 export default function TaskTimesheetPage(props: TaskTimesheetPageProps) {

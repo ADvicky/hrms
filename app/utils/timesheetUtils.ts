@@ -1,6 +1,16 @@
 
 import type { TimesheetRow } from "@/app/type/timesheetTypes";
 
+export function getOfficeDate(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+  }).formatToParts(now);
+  const part = (name: string) => Number(parts.find(({ type }) => type === name)?.value);
+  return new Date(part("year"), part("month") - 1, part("day"));
+}
 
 // Get Monday of the selected week
 

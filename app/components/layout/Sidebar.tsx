@@ -29,6 +29,7 @@ type SidebarProps = {
   role: string;
   email: string;
   sidebarHide:boolean;
+  onNavigate?: () => void;
 };
 
 const links = [
@@ -169,9 +170,8 @@ const links = [
 
 
 export default function Sidebar({
-  role,
-  email,
   sidebarHide,
+  onNavigate,
 }: SidebarProps) {
   const pathname = usePathname();
 
@@ -221,7 +221,7 @@ export default function Sidebar({
       </div>
 
  
-      <nav className="flex flex-col shrink-0 gap-2 px-2 pt-2">
+      <nav aria-label="Dashboard navigation" className="flex flex-col shrink-0 gap-2 px-2 pt-2">
 
         {links.map((link) => {
           const isActive = pathname === link.href;
@@ -231,6 +231,7 @@ export default function Sidebar({
             <Link
               key={link.href}
               href={link.href}
+              onNavigate={onNavigate}
               title={sidebarHide ? link.name : undefined}
               aria-label={link.name}
               aria-current={isActive ? "page" : undefined}

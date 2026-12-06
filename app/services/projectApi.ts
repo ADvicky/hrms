@@ -2,11 +2,13 @@ import type {
   Project,
   CreateProjectInput,
   ProjectCreationDefaults,
+  ProjectStaffMember,
   SaveProjectDraftInput,
 } from "@/app/type/projectTypes";
 
 const API_URL = "/api/projects";
 const CREATE_DEFAULTS_API_URL = "/api/projects/create-defaults";
+const STAFF_API_URL = "/api/projects/staff";
 const DRAFTS_API_URL = `${API_URL}/drafts`;
 
 // ======================================
@@ -50,6 +52,7 @@ async function request<T>(
 export function getProjects(): Promise<Project[]> {
   return request<Project[]>(API_URL, {
     method: "GET",
+    cache: "no-store",
   });
 }
 
@@ -57,6 +60,10 @@ export function getProjectCreationDefaults(): Promise<ProjectCreationDefaults> {
   return request<ProjectCreationDefaults>(CREATE_DEFAULTS_API_URL, {
     method: "GET",
   });
+}
+
+export function getProjectStaff(): Promise<ProjectStaffMember[]> {
+  return request<ProjectStaffMember[]>(STAFF_API_URL, { cache: "no-store" });
 }
 
 // ======================================

@@ -1,240 +1,84 @@
 "use client";
 
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import ThemeToggle from "@/app/components/ThemeToggle";
-import Image from "next/image";
-import {  Search ,ChevronDown, Bell, CircleQuestionMark}  from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, CircleQuestionMark, Search } from "lucide-react";
+import { signOut, useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import ThemeToggle from "@/app/components/ThemeToggle";
+import { getTimesheetRole, timesheetRoles } from "@/lib/auth/timesheetRoles";
 import NotificationBell from "../notifications/NotificationBell";
- 
 
-type NavBarProps = {
-  role:string,
-  name:string;
-  email:string;
-};
-export default function Navbar({
-  role,
-  name,
-  email
-}: NavBarProps) {
+type NavBarProps = { role: string; name: string; email: string; navigation?: ReactNode };
 
-  const [popup,setPopup]= useState(false)
- const pop = useRef<HTMLDivElement>(null);
+const profileAction = "w-full rounded-md px-3 py-2.5 text-left text-sm hover:bg-secondary/10 focus-visible:outline-2 focus-visible:outline-secondary";
 
-const router = useRouter();
-
-    // const session = await auth()
+export default function NavBar({ role: fallbackRole, name: fallbackName, email: fallbackEmail, navigation }: NavBarProps) {
+  const { data: session } = useSession();
+  const role = session?.demo ? timesheetRoles[getTimesheetRole(session.user.role)] : session?.user?.role ?? fallbackRole;
+  const name = session?.user?.name || fallbackName || (session?.user?.email ?? fallbackEmail).split("@")[0] || "User";
+  const router = useRouter();
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profile = useRef<HTMLDivElement>(null);
+  const profileButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-
-  const handleClickOutside = (event: MouseEvent) => {
-
-    if (
-      pop.current &&
-      !pop.current.contains(event.target as Node)
-    ) {
-      setPopup(false);
+    if (!profileOpen) return;
+    function closeOutside(event: PointerEvent) {
+      if (!profile.current?.contains(event.target as Node)) setProfileOpen(false);
     }
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [profileOpen]);
 
-  };
-
-  document.addEventListener("mousedown", handleClickOutside);
-
-  return () => {
-    document.removeEventListener("mousedown", handleClickOutside);
-  };
-
-}, []);
-
-
-const navname = 
-name?.[0] ??
-email?.[0] ??
-  "U"
-  
-
-    console.log("name",email);
-
-   const displayName = name || email?.split("@")[0] || "";
-
-const emailName = displayName
-  ? displayName.charAt(0).toUpperCase() + displayName.slice(1)
-  : "User";
-    
   return (
-    <header className="h-16 bg-background text-black dark:bg-slate-700 relative z-30 dark:text-white
-                       flex items-center justify-between
-                       px-6 shadow-[0_0_10px_var(--shadow-neutral-strong)]">
-                        <div className="flex justify-center items-center  relative">
-
-
-      <input type="text"
-          className="max-w-full w-[500px] border-gray-300 border-2 px-13 py-2 bg-gray-300/20 dark:bg-gray-100 dark:text-black rounded-xl"
-          placeholder="Search employees, projects, or anything..." />
-          <Search className="absolute left-4 dark:text-gray-800"/>
-
+    <header className="relative z-30 flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 bg-background px-3 py-2 text-foreground shadow-[0_0_10px_var(--shadow-neutral-strong)] sm:flex-nowrap sm:px-4 dark:bg-slate-900">
+      {navigation && <div className="flex shrink-0 items-center">{navigation}</div>}
+      <div className="relative order-last min-w-0 basis-full sm:order-none sm:grow sm:shrink sm:basis-0">
+        <Search size={19} aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-500 dark:text-gray-400" />
+        <input
+          type="search"
+          aria-label="Search employees and projects"
+          placeholder="Search employees, projects, or anything..."
+          className="min-h-11 w-full min-w-0 max-w-[500px] rounded-xl border border-gray-300 bg-white py-2 pr-3 pl-10 text-sm focus-visible:outline-2 focus-visible:outline-secondary dark:border-white/15 dark:bg-slate-800"
+        />
       </div>
-
-      <div className="flex text-black  dark:text-white items-center gap-8">
+      <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3 xl:gap-5">
         <ThemeToggle />
-        
-{/* <div className="flex justify-center items-center gap-5">
-    <div className="relative">
-        <div className="w-4.5 h-4.5 rounded-full
-                        bg-red-600  text-white
-                        flex items-center justify-center text-[12px] absolute -right-1 -top-2">3</div>
-    <Bell className="text-black w-8 h-8"/>
-    </div>
-    <CircleQuestionMark className="text-black"/>
-    <div className="flex gap-2">
-        <div className="w-9 h-9 rounded-full
-                        bg-blue-600  text-white
-                        flex items-center justify-center">
-          {(navname).toUpperCase()}
+        <NotificationBell />
+        <CircleQuestionMark size={23} aria-hidden className="hidden text-foreground lg:block" />
+        <div ref={profile} className="relative" onKeyDown={event => {
+          if (event.key === "Escape" && profileOpen) {
+            setProfileOpen(false);
+            profileButton.current?.focus();
+          }
+        }}>
+          <button
+            ref={profileButton}
+            type="button"
+            aria-label={`Profile options for ${name}`}
+            aria-expanded={profileOpen}
+            onClick={() => setProfileOpen(value => !value)}
+            className="flex min-h-11 items-center gap-2 rounded-full bg-gray-200 px-1.5 py-1 text-left focus-visible:outline-2 focus-visible:outline-secondary dark:bg-slate-800 xl:px-2"
+          >
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary font-medium text-white">{name.charAt(0).toUpperCase()}</span>
+            <span className="hidden min-w-0 max-w-28 flex-col xl:flex">
+              <span className="truncate text-sm font-medium">{name}</span>
+              <span className="truncate text-xs capitalize text-gray-600 dark:text-gray-300">{role}</span>
+            </span>
+            <ChevronDown size={15} aria-hidden className="hidden shrink-0 xl:block" />
+          </button>
+          {profileOpen && (
+            <div className="absolute top-full right-0 z-50 mt-2 w-52 max-w-[calc(100vw-1.5rem)] rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-white/15 dark:bg-slate-800">
+              <div className="mb-1 border-b border-gray-200 px-3 py-2 xl:hidden dark:border-white/15">
+                <p className="break-words text-sm font-medium">{name}</p>
+                <p className="break-words text-xs capitalize text-gray-600 dark:text-gray-300">{role}</p>
+              </div>
+              <button type="button" className={profileAction} onClick={() => { setProfileOpen(false); router.replace("/employee-profile"); }}>My profile</button>
+              <button type="button" className={profileAction} onClick={() => setProfileOpen(false)}>My preference</button>
+              <button type="button" className={profileAction} onClick={() => { setProfileOpen(false); void signOut({ callbackUrl: "/signin" }); }}>Logout</button>
+            </div>
+          )}
         </div>
-        <div className="flex flex-col ">
-        <span className="text-black">{emailName}</span>
-        <span className="text-black text-[12px] leading-tighter capitalize">{role }</span>
-        </div>
-        <ChevronDown className="text-black flex justify-center items-center mt-2"/>
-        </div>
-      </div> */}
-      <div className="flex justify-center items-center gap-5">
-  {/* <div className="relative">
-    <div className="w-4 h-4 rounded-full bg-red-600 text-white flex items-center justify-center text-[10px] absolute -right-1 -top-1">
-      3
-    </div>
-    <Bell className="text-black dark:text-white w-7 h-7 cursor-pointer" onClick={() =>{{setPopup(false),router.replace("/notification");}}}/>
-  </div> */}
-   <NotificationBell />
-
-  <CircleQuestionMark className="text-black dark:text-white w-6 h-6" />
-
-  {/* <div className="flex items-center gap-2" onClick={() => setPopup((prev) => !prev)} >
-    <div className="w-9 h-9 rounded-full bg-secondary text-white flex items-center justify-center font-medium">
-      {navname?.toUpperCase()}
-    </div>
-    
-    <div className="flex flex-col">
-      <span className="text-black text-sm dark:text-gray-300 leading-none">{emailName}</span>
-      <span className="text-gray-600 dark:text-gray-300 text-[12px] leading-tight capitalize">
-        {role}
-      </span>
-    </div>
-<div className="relative" ref={pop}>
-
-  <button onClick={() => setPopup((prev) => !prev)} className="cursor-pointer transition-transform duration-1000 ease-[cubic-bezier(0.65,1,0.85,1,0.45,1)]">
-    <ChevronDown
-    className={`text-black dark:text-white w-4 h-4
-      transition-transform duration-500
-      ease-[cubic-bezier(0.65,1,0.85,1)]
-      ${popup ? "rotate-180" : "rotate-0"}
-    `}
-  />
-  </button>
-
-  {popup && (
-    <div className="absolute z-50 flex flex-col
-      bg-white dark:bg-gray-800
-      w-[180px] right-0 top-full mt-4
-      gap-1 p-2 rounded-lg shadow-lg border border-gray-200">
-
-      <button
-        className="w-full text-left px-3 py-2 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
-        onClick={() => {setPopup(false),router.replace("/employee-profile");}}
-      >
-        My profile
-      </button>
-
-      <button className="w-full text-left px-3 py-2 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700" onClick={() => {setPopup(false)}}>
-        My preference
-      </button>
-
-      <button className="w-full text-left px-3 py-2 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"onClick={() => {setPopup(false)}}>
-        Logout
-      </button>
-
-    </div>
-  )}
-
-</div>
-  </div> */}
-  <div className="relative bg-gray-200 dark:!bg-gray-800 px-2 py-1.5 rounded-full" ref={pop}>
-
- 
-  <button
-    type="button"
-    onClick={() => setPopup((prev) => !prev)}
-    aria-expanded={popup}
-    className="flex items-center gap-2 cursor-pointer text-left"
-  >
-   
-    <span className="w-9 h-9 rounded-full bg-secondary text-white flex items-center justify-center font-medium">
-      {navname?.toUpperCase()}
-    </span>
-
-    
-    <span className="flex flex-col">
-      <span className="text-black text-sm dark:text-gray-300 leading-none">
-        {emailName}
-      </span>
-
-      <span className="text-gray-600 dark:text-gray-300 text-[12px] leading-tight capitalize">
-        {role}
-      </span>
-    </span>
-
-   
-    <ChevronDown
-      className={`text-black dark:text-white w-4 h-4
-        transition-transform duration-500
-        ease-[cubic-bezier(0.65,1,0.85,1)]
-        ${popup ? "rotate-180" : "rotate-0"}
-      `}
-    />
-  </button>
-
- 
-  {popup && (
-    <div
-      className="absolute z-50 flex flex-col
-        bg-white dark:bg-gray-800
-        w-[180px] right-0 top-full mt-4
-        gap-1 p-2 rounded-lg shadow-lg border border-gray-200"
-    >
-      <button
-        type="button"
-        className="w-full text-left px-3 py-2 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
-        onClick={() => {
-          setPopup(false);
-          router.replace("/employee-profile");
-        }}
-      >
-        My profile
-      </button>
-
-      <button
-        type="button"
-        className="w-full text-left px-3 py-2 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
-        onClick={() => setPopup(false)}
-      >
-        My preference
-      </button>
-
-      <button
-        type="button"
-        className="w-full text-left px-3 py-2 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
-        onClick={() => setPopup(false)}
-      >
-        Logout
-      </button>
-    </div>
-  )}
-</div>
- 
-</div>
-
       </div>
     </header>
   );

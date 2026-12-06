@@ -28,10 +28,10 @@ export default function WeekSelector({
   const weekEnd = addDays(weekStart, 6);
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
 
       <div className="
-        flex items-center
+        flex min-w-0 max-w-full items-stretch
         border border-gray-300
         dark:border-white/15
         rounded-md overflow-hidden
@@ -44,9 +44,10 @@ export default function WeekSelector({
             onWeekChange(addDays(weekStart, -7))
           }
           className="
-            p-2 border-r border-gray-300
+            grid min-h-11 w-11 shrink-0 place-items-center border-r border-gray-300
             dark:border-white/15
             hover:bg-secondary/20
+            focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-secondary
             cursor-pointer
           "
         >
@@ -55,10 +56,10 @@ export default function WeekSelector({
 
         <div className="
           flex items-center justify-center
-          gap-2 px-3 py-2
-          text-sm font-medium
+          min-w-0 gap-2 px-2 py-2 sm:px-3
+          text-center text-sm font-medium
         ">
-          <CalendarDays size={16} />
+          <CalendarDays size={16} className="hidden shrink-0 sm:block" aria-hidden />
 
           <span>
             {formatDate(weekStart)}
@@ -78,9 +79,10 @@ export default function WeekSelector({
             onWeekChange(addDays(weekStart, 7))
           }
           className="
-            p-2 border-l border-gray-300
+            grid min-h-11 w-11 shrink-0 place-items-center border-l border-gray-300
             dark:border-white/15
             hover:bg-secondary/20
+            focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-secondary
             cursor-pointer
           "
         >
@@ -95,7 +97,7 @@ export default function WeekSelector({
           onWeekChange(getWeekStart(new Date()))
         }
         className="
-          border border-secondary
+          min-h-11 border border-secondary
           rounded-md px-3 py-2
           text-sm cursor-pointer
           hover:bg-secondary/20

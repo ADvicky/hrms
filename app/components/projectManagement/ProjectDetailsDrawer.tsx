@@ -14,7 +14,7 @@ interface ProjectDetailsDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   project: Project | null;
-  onEditProject: (project: Project) => void;
+  onEditProject?: (project: Project) => void;
   onLogTime: (project: Project) => void;
 }
 
@@ -60,11 +60,11 @@ export default function ProjectDetailsDrawer({
         ">
 
           <p className="text-sm text-gray-500">
-            Review or update project details
+            {onEditProject ? "Review or update project details" : "Review project details"}
           </p>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
+            {onEditProject && <button
               type="button"
               onClick={() => onEditProject(project)}
               className="
@@ -79,7 +79,7 @@ export default function ProjectDetailsDrawer({
             >
               <Pencil size={18} />
               Edit Project
-            </button>
+            </button>}
 
             <button
               type="button"

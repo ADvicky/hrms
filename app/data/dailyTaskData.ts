@@ -2,15 +2,6 @@ import type {
   DailyTaskEntry,
 } from "@/app/type/dailyTaskTypes";
 
-export const assignedEmployees = [
-  "Maya Patel",
-  "Arjun Mehta",
-  "Divya M",
-  "Soren Lindqvist",
-  "Clara Evans",
-  "David Song",
-];
-
 const projectAssignments = [
   {
     projectId: "PRJ-2026-08",

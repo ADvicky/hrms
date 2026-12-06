@@ -31,7 +31,10 @@
 "use client"
 import React from "react";
 import { useState, type FormEvent } from "react";
-import { signIn } from "next-auth/react";
+import { getProviders, signIn } from "next-auth/react";
+import { useQuery } from "@tanstack/react-query";
+import { demoAccounts } from "@/lib/auth/demoAccounts";
+import { timesheetRoles } from "@/lib/auth/timesheetRoles";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useShowPassword } from "@/app/hook/useShowPassword";
@@ -46,6 +49,25 @@ const { showPassword, toggle, inputType } = useShowPassword();
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const { data: providers } = useQuery({ queryKey: ["sign-in-providers"], queryFn: getProviders });
+
+  async function handleDemoLogin(account: string) {
+    setLoading(true);
+    setError("");
+    try {
+      const result = await signIn("demo", { account, redirect: false });
+      if (!result?.ok || result.error) {
+        setError("Could not sign in to the demo account.");
+        return;
+      }
+      router.replace("/tasks-timesheets");
+      router.refresh();
+    } catch {
+      setError("Could not sign in to the demo account.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function handleLogin(e: FormEvent<HTMLFormElement>) {
 
@@ -57,7 +79,7 @@ const { showPassword, toggle, inputType } = useShowPassword();
     try {
 
       const result = await signIn("credentials", {
-        email,
+        username: email,
         password,
         redirect: false,
       });
@@ -254,6 +276,26 @@ const { showPassword, toggle, inputType } = useShowPassword();
           {loading ? "Signing in..." : "Sign In"}
         </button>
 </form>
+            {providers?.demo && (
+              <section aria-labelledby="demo-accounts" className="w-full space-y-2">
+                <h2 id="demo-accounts" className="text-sm font-semibold">Development accounts</h2>
+                <ul className="divide-y divide-secondary/15 rounded-lg border border-secondary/20">
+                  {demoAccounts.map(account => (
+                    <li key={account.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium">{account.name}</p>
+                        <p className="text-xs text-gray-600 dark:text-gray-300">{timesheetRoles[account.role]}</p>
+                      </div>
+                      <button type="button" disabled={loading} aria-label={`Sign in as ${account.name}`}
+                        onClick={() => void handleDemoLogin(account.username)}
+                        className="min-h-10 rounded-lg border border-secondary/30 px-3 py-1.5 text-sm font-medium hover:bg-secondary/10 disabled:opacity-50">
+                        Sign in
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </div>
         </div>
       </div>

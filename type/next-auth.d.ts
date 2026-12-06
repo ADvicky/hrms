@@ -31,9 +31,11 @@ declare module "next-auth" {
 
   interface User {
     token?: AuthToken;
+    demoRole?: import("@/lib/auth/timesheetRoles").TimesheetRole;
   }
 
   interface Session {
+    demo?: boolean;
 
     expiresAt?: number;
     refreshError?: boolean;
@@ -60,6 +62,7 @@ declare module "next-auth" {
 declare module "next-auth/jwt" {
 
   interface JWT {
+    demo?: boolean;
 
     access_token?: string;
     refresh_token?: string;

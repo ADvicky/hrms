@@ -5,7 +5,7 @@ import type { Project, ProjectViewProps } from "../../type/projectTypes";
 import { getBudgetPercentage, getInitials, statusConfig } from "@/app/utils/projectUtils";
 
 interface ProjectGridViewProps extends ProjectViewProps {
-  onEditProject: (project: Project) => void;
+  onEditProject?: (project: Project) => void;
 }
 
 function ProjectGridView({
@@ -249,7 +249,7 @@ function ProjectGridView({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
-                  <button
+                  {onEditProject && <button
                     type="button"
                     aria-label={`Edit ${project.name}`}
                     className="flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary/10 dark:text-emerald-300"
@@ -260,7 +260,7 @@ function ProjectGridView({
                   >
                     <Pencil size={14} aria-hidden="true" />
                     Edit
-                  </button>
+                  </button>}
                   <button
                     type="button"
                     className="cursor-pointer whitespace-nowrap rounded-md bg-secondary/15 px-3 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary/25"

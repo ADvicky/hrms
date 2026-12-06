@@ -3,9 +3,8 @@
 
 import { Plus, Trash2 } from "lucide-react";
 
-import { projects } from "@/app/data/timesheetData";
-
 import type {
+  Project,
   TimesheetRow,
   TaskStatus,
   WorkMode,
@@ -22,7 +21,9 @@ import {
 
 interface WeeklyAllocationMatrixProps {
   rows: TimesheetRow[];
+  projects: Project[];
   selectedWeek: Date;
+  readOnly?: boolean;
   onUpdateRow: (
     id: string,
     changes: Partial<TimesheetRow>
@@ -69,7 +70,9 @@ const inputClass = `
 
 export default function WeeklyAllocationMatrix({
   rows,
+  projects,
   selectedWeek,
+  readOnly = false,
   onUpdateRow,
   onDeleteRow,
   onAddRow,
@@ -140,7 +143,7 @@ export default function WeeklyAllocationMatrix({
 
             <div
               key={project.id}
-              className="flex items-center gap-1.5 text-xs"
+              className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs"
             >
 
               <span
@@ -152,7 +155,7 @@ export default function WeeklyAllocationMatrix({
                 {project.id}
               </span>
 
-              <span>{project.name}:</span>
+              <span className="min-w-0 wrap-anywhere">{project.name}:</span>
 
               <span className="font-semibold">
                 {project.hours.toFixed(1)}h
@@ -198,7 +201,7 @@ export default function WeeklyAllocationMatrix({
 
       {/* Scrollable Table Container */}
 
-      <div className="w-full min-w-0 overflow-x-auto">
+      <div role="region" aria-label="Weekly Allocation Matrix table" tabIndex={0} className="relative w-full min-w-0 overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-secondary">
 
         <table className="
           w-full min-w-[1150px]
@@ -311,6 +314,7 @@ export default function WeeklyAllocationMatrix({
                     <div className="flex flex-col gap-2">
 
                       <select
+                        disabled={readOnly}
                         className={`${inputClass} font-medium`}
                         value={row.projectId}
                         onChange={(e) => {
@@ -323,6 +327,7 @@ export default function WeeklyAllocationMatrix({
 
                           onUpdateRow(row.id, {
                             projectId: newProject.id,
+                            billable: newProject.billable ?? row.billable,
                             taskId:
                               newProject.tasks[0]?.id ?? "",
                           });
@@ -330,6 +335,7 @@ export default function WeeklyAllocationMatrix({
                         }}
                       >
 
+                        {!project && <option value={row.projectId} disabled>{row.projectId || "Select a project"}</option>}
                         {projects.map((item) => (
 
                           <option
@@ -366,6 +372,7 @@ export default function WeeklyAllocationMatrix({
                       {/* Task Dropdown */}
 
                       <select
+                        disabled={readOnly}
                         value={row.taskId}
                         className={inputClass}
                         onChange={(e) =>
@@ -392,6 +399,7 @@ export default function WeeklyAllocationMatrix({
                       {/* Description */}
 
                       <input
+                        disabled={readOnly}
                         type="text"
                         value={row.description}
                         placeholder="Add task description..."
@@ -415,6 +423,7 @@ export default function WeeklyAllocationMatrix({
                     <div className="flex flex-col gap-2">
 
                       <select
+                        disabled={readOnly}
                         value={row.status}
                         className={`
                           w-full rounded-md border
@@ -463,6 +472,7 @@ export default function WeeklyAllocationMatrix({
                     <div className="flex flex-col gap-3">
 
                       <select
+                        disabled={readOnly}
                         value={row.mode}
                         className={inputClass}
                         onChange={(e) =>
@@ -491,6 +501,7 @@ export default function WeeklyAllocationMatrix({
                       ">
 
                         <button
+                          disabled={readOnly}
                           type="button"
                           role="switch"
                           aria-label="Billable hours"
@@ -554,6 +565,7 @@ export default function WeeklyAllocationMatrix({
                     >
 
                       <input
+                        disabled={readOnly}
                         type="number"
                         min={0}
                         max={24}
@@ -616,6 +628,7 @@ export default function WeeklyAllocationMatrix({
                   <td className="p-2 align-top">
 
                     <button
+                      disabled={readOnly}
                       type="button"
                       aria-label="Delete assignment"
                       onClick={() => onDeleteRow(row.id)}
@@ -738,6 +751,7 @@ export default function WeeklyAllocationMatrix({
       <div className="p-4">
 
         <button
+          disabled={readOnly || projects.length === 0}
           type="button"
           onClick={onAddRow}
           className="

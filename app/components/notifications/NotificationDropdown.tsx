@@ -7,6 +7,7 @@ import {
   BellOff,
   CheckCheck,
   ArrowRight,
+  X,
 } from "lucide-react";
 
 import { useNotifications } from
@@ -49,7 +50,7 @@ export default function NotificationDropdown({
 
       {/* Dropdown Header */}
       <div className="
-        flex
+        flex flex-wrap
         items-center
         justify-between
         gap-2
@@ -74,28 +75,25 @@ export default function NotificationDropdown({
         </div>
 
 
-        <button
-          type="button"
-          onClick={markAllAsRead}
-          disabled={unreadCount === 0}
-          className="
-            flex
-            items-center
-            gap-1
-            text-xs
-            text-blue-600
-            dark:text-blue-400
-            cursor-pointer
-            disabled:opacity-50
-            disabled:cursor-not-allowed
-          "
-        >
-
-          <CheckCheck size={16} />
-
-          Mark all as read
-
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={markAllAsRead}
+            disabled={unreadCount === 0}
+            className="flex min-h-11 cursor-pointer items-center gap-1 text-xs text-blue-600 disabled:cursor-not-allowed disabled:opacity-50 dark:text-blue-400"
+          >
+            <CheckCheck size={16} aria-hidden />
+            Mark all as read
+          </button>
+          <button
+            type="button"
+            aria-label="Close notifications"
+            onClick={onClose}
+            className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-secondary/10 focus-visible:outline-2 focus-visible:outline-secondary"
+          >
+            <X size={18} aria-hidden />
+          </button>
+        </div>
 
       </div>
 

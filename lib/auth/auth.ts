@@ -207,6 +207,8 @@ import type {
   LoginPayload,
 } from "@/app/type/auth";
 import { refreshTokenLogic } from "./refreshToken";
+import { isAuthBypassed } from "./authConfig";
+import { demoAccounts } from "./demoAccounts";
 
 import {
   getTokenExpiry,
@@ -234,6 +236,27 @@ export const authOptions: NextAuthOptions = {
   
 
   providers: [
+
+    ...(isAuthBypassed ? [CredentialsProvider({
+      id: "demo",
+      name: "Development account",
+      credentials: {
+        account: { label: "Account", type: "text" },
+        role: { label: "Role", type: "text" },
+      },
+      async authorize(credentials) {
+        const account = credentials?.account
+          ? demoAccounts.find(entry => entry.username === credentials.account)
+          : demoAccounts.find(entry => entry.role === credentials?.role);
+        if (!account) return null;
+        return {
+          id: account.id,
+          name: account.name,
+          email: `${account.username}@example.test`,
+          demoRole: account.role,
+        };
+      },
+    })] : []),
 
     CredentialsProvider({
 
@@ -361,7 +384,7 @@ export const authOptions: NextAuthOptions = {
     // SIGN-IN CALLBACK
     async signIn({ user }) {
 
-      return Boolean(user.token?.access_token);
+      return Boolean(user.token?.access_token || (isAuthBypassed && user.demoRole));
 
     },
 
@@ -470,6 +493,24 @@ export const authOptions: NextAuthOptions = {
 
     // },
     async jwt({ token, user }) {
+  if (isAuthBypassed && user?.demoRole) {
+    return {
+      sub: user.id,
+      userId: user.id,
+      username: user.name ?? "",
+      email: user.email,
+      role: user.demoRole,
+      organizationId: "demo",
+      organizationName: "Demo Workspace",
+      demo: true,
+    };
+  }
+  if (token.demo) {
+    const account = isAuthBypassed && demoAccounts.find(entry => entry.id === token.userId);
+    return account
+      ? { ...token, username: account.name, email: `${account.username}@example.test`, role: account.role }
+      : { refreshError: true };
+  }
 
   
 
@@ -596,6 +637,7 @@ export const authOptions: NextAuthOptions = {
     // },
 
 async session({ session, token }) {
+  session.demo = token.demo;
 
   session.expiresAt = token.expires_at;
 

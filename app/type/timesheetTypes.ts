@@ -17,6 +17,8 @@ export interface Project {
   remainingHours: number;
   status: string;
   color: string;
+  billable?: boolean;
+  assignees?: string[];
   tasks: {
     id: string;
     name: string;

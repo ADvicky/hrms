@@ -1191,11 +1191,7 @@ import type {
   DailyTaskEntry,
 } from "@/app/type/dailyTaskTypes";
 
-import { projects } from "@/app/data/timesheetData";
-
-import {
-  assignedEmployees,
-} from "@/app/data/dailyTaskData";
+import type { Project } from "@/app/type/timesheetTypes";
 
 import {
   getWeekDays,
@@ -1212,6 +1208,7 @@ import {
 
 interface DailyTaskSheetProps {
   rows: TimesheetRow[];
+  projects: Project[];
 
   entries: DailyTaskEntry[];
 
@@ -1223,6 +1220,7 @@ interface DailyTaskSheetProps {
   selectedDay: number;
 
   onDayChange: (day: number) => void;
+  readOnly?: boolean;
 }
 
 
@@ -1279,11 +1277,13 @@ const buttonClass = `
 
 export default function DailyTaskSheet({
   rows,
+  projects,
   entries,
   setEntries,
   selectedWeek,
   selectedDay,
   onDayChange,
+  readOnly = false,
 }: DailyTaskSheetProps) {
 
   const [sheetView, setSheetView] = useState<
@@ -1386,7 +1386,7 @@ export default function DailyTaskSheet({
   ) {
 
     const project =
-      activeProjects[0] ?? projects[0];
+      activeProjects[0] ?? projects.find(project => project.billable) ?? projects[0];
 
     if (!project) return;
 
@@ -1401,13 +1401,13 @@ export default function DailyTaskSheet({
 
       description: "",
 
-      assignedBy: assignedEmployees[0] ?? "",
+      assignedBy: project.lead,
 
       status: "In Progress",
 
       mode: "Remote",
 
-      billable: true,
+      billable: project.billable ?? true,
 
       login: "",
       logout: "",
@@ -1590,12 +1590,12 @@ export default function DailyTaskSheet({
             <div
               key={project.id}
               className="
-                flex items-center gap-2 text-xs
+                flex min-w-0 flex-wrap items-center gap-2 text-xs
               "
             >
 
               <span
-                className="size-2.5 rounded-sm"
+                className="size-2.5 shrink-0 rounded-sm"
                 style={{
                   backgroundColor: project.color,
                 }}
@@ -1607,7 +1607,7 @@ export default function DailyTaskSheet({
                 {project.id}
               </span>
 
-              <span>{project.name}:</span>
+              <span className="min-w-0 wrap-anywhere">{project.name}:</span>
 
               <strong>
                 {project.hours.toFixed(1)}h
@@ -1895,6 +1895,7 @@ export default function DailyTaskSheet({
             {sheetView === "selectedDay" && (
 
               <button
+                disabled={readOnly}
                 type="button"
                 onClick={handleCopyYesterday}
                 className={buttonClass}
@@ -1915,6 +1916,7 @@ export default function DailyTaskSheet({
             </button>
 
             <button
+              disabled={readOnly || projects.length === 0}
               type="button"
               onClick={() => handleAddTask()}
               className="
@@ -1937,11 +1939,12 @@ export default function DailyTaskSheet({
 
         {/* SECTION 4: Shared Task Table */}
 
-        <div className="
-          w-full min-w-0 overflow-x-auto
+        <div role="region" aria-label="Daily Task Sheet table" tabIndex={0} className="
+          relative w-full min-w-0 overflow-x-auto
           border border-gray-200
           dark:border-white/15
           rounded-xl
+          focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-secondary
         ">
 
           <table className="
@@ -2054,6 +2057,7 @@ export default function DailyTaskSheet({
                         <td className="p-3">
 
                           <button
+                            disabled={readOnly || projects.length === 0}
                             type="button"
                             aria-label="Add task for this date"
                             onClick={() =>
@@ -2126,6 +2130,7 @@ export default function DailyTaskSheet({
                           <td className="p-3 align-top">
 
                             <input
+                              disabled={readOnly}
                               type="time"
                               aria-label="Login time"
                               value={entry.login}
@@ -2153,6 +2158,7 @@ export default function DailyTaskSheet({
                             ">
 
                               <textarea
+                                disabled={readOnly}
                                 rows={3}
                                 value={entry.description}
                                 placeholder="Enter task description"
@@ -2178,6 +2184,7 @@ export default function DailyTaskSheet({
                               ">
 
                                 <select
+                                  disabled={readOnly}
                                   value={entry.taskId}
                                   className={inputClass}
                                   onChange={(e) =>
@@ -2211,6 +2218,7 @@ export default function DailyTaskSheet({
                                 </select>
 
                                 <select
+                                  disabled={readOnly}
                                   value={entry.mode}
                                   className={inputClass}
                                   onChange={(e) =>
@@ -2245,6 +2253,7 @@ export default function DailyTaskSheet({
                           <td className="p-3 align-top">
 
                             <select
+                              disabled={readOnly}
                               value={entry.assignedBy}
                               className={inputClass}
                               onChange={(e) =>
@@ -2258,7 +2267,9 @@ export default function DailyTaskSheet({
                               }
                             >
 
-                              {assignedEmployees.map(
+                              {(!entry.assignedBy || (project?.assignees ?? []).includes(entry.assignedBy) === false) &&
+                                <option value={entry.assignedBy}>{entry.assignedBy || "Select Assigner"}</option>}
+                              {project?.assignees?.map(
                                 (employee) => (
 
                                   <option
@@ -2285,6 +2296,7 @@ export default function DailyTaskSheet({
                             ">
 
                               <select
+                                disabled={readOnly}
                                 value={entry.projectId}
                                 className={inputClass}
                                 onChange={(e) => {
@@ -2301,6 +2313,8 @@ export default function DailyTaskSheet({
                                     {
                                       projectId:
                                         e.target.value,
+                                      assignedBy: selectedProject?.lead ?? "",
+                                      billable: selectedProject?.billable ?? entry.billable,
 
                                       taskId:
                                         selectedProject
@@ -2312,6 +2326,7 @@ export default function DailyTaskSheet({
                                 }}
                               >
 
+                                {!project && <option value={entry.projectId} disabled>{entry.projectId || "Select a project"}</option>}
                                 {projects.map((item) => (
 
                                   <option
@@ -2326,6 +2341,7 @@ export default function DailyTaskSheet({
                               </select>
 
                               <button
+                                disabled={readOnly}
                                 type="button"
                                 aria-pressed={entry.billable}
                                 onClick={() =>
@@ -2361,6 +2377,7 @@ export default function DailyTaskSheet({
                           <td className="p-3 align-top">
 
                             <select
+                              disabled={readOnly}
                               value={entry.status}
                               onChange={(e) =>
                                 handleUpdateEntry(
@@ -2404,6 +2421,7 @@ export default function DailyTaskSheet({
                           <td className="p-3 align-top">
 
                             <input
+                              disabled={readOnly}
                               type="time"
                               aria-label="Logout time"
                               value={entry.logout}
@@ -2477,6 +2495,7 @@ export default function DailyTaskSheet({
                           <td className="p-3 align-top">
 
                             <button
+                              disabled={readOnly}
                               type="button"
                               aria-label="Delete task"
                               onClick={() =>
@@ -2577,6 +2596,7 @@ export default function DailyTaskSheet({
         {/* SECTION 6: Add Another Task */}
 
         <button
+          disabled={readOnly || projects.length === 0}
           type="button"
           onClick={() => handleAddTask()}
           className="

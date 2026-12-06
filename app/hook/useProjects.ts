@@ -9,19 +9,22 @@ import {
 
 import {
   getProjects,
+  getProjectStaff,
   createProject,
   saveProjectDraft,
   updateProject,
 } from "@/app/services/projectApi";
 import type { CreateProjectInput, Project } from "@/app/type/projectTypes";
+import { useSession } from "next-auth/react";
 
 // Query key
 export const projectKeys = {
   all: ["projects"] as const,
+  viewer: (userId?: string) => ["projects", userId] as const,
 };
 
-function syncSavedProject(queryClient: QueryClient, savedProject: Project) {
-  queryClient.setQueryData<Project[]>(projectKeys.all, (projects) => {
+function syncSavedProject(queryClient: QueryClient, savedProject: Project, userId?: string) {
+  queryClient.setQueryData<Project[]>(projectKeys.viewer(userId), (projects) => {
     if (!projects) return projects;
 
     return projects.some(({ id }) => id === savedProject.id)
@@ -36,9 +39,20 @@ function syncSavedProject(queryClient: QueryClient, savedProject: Project) {
 // ======================================
 
 export function useProjects() {
+  const { data: session, status } = useSession();
   return useQuery({
-    queryKey: projectKeys.all,
+    queryKey: projectKeys.viewer(session?.user?.id),
     queryFn: getProjects,
+    enabled: status !== "loading",
+  });
+}
+
+export function useProjectStaff() {
+  const { data: session, status } = useSession();
+  return useQuery({
+    queryKey: ["project-staff", session?.user?.id],
+    queryFn: getProjectStaff,
+    enabled: status === "authenticated",
   });
 }
 
@@ -63,6 +77,7 @@ export function useCreateProject() {
 
 export function useUpdateProject() {
   const queryClient = useQueryClient();
+  const { data: session } = useSession();
 
   return useMutation({
     mutationFn: ({
@@ -72,15 +87,16 @@ export function useUpdateProject() {
       id: string;
       project: CreateProjectInput;
     }) => updateProject(id, project),
-    onSuccess: (updatedProject) => syncSavedProject(queryClient, updatedProject),
+    onSuccess: (updatedProject) => syncSavedProject(queryClient, updatedProject, session?.user?.id),
   });
 }
 
 export function useSaveProjectDraft() {
   const queryClient = useQueryClient();
+  const { data: session } = useSession();
 
   return useMutation({
     mutationFn: saveProjectDraft,
-    onSuccess: (savedDraft) => syncSavedProject(queryClient, savedDraft),
+    onSuccess: (savedDraft) => syncSavedProject(queryClient, savedDraft, session?.user?.id),
   });
 }

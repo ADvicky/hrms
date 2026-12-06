@@ -12,7 +12,7 @@ import {
 import ModalDialog from "../common/ModalDialog";
 
 import LogTimeEntry from "./LogTimeEntry";
-import CreateWeeklyTimesheet from "@/app/components/projectManagement/CreateWeeklyTimesheet";
+import CreateWeeklyTimesheet, { type WeeklyInitialization } from "@/app/components/projectManagement/CreateWeeklyTimesheet";
 
 import type { Project } from "@/app/type/projectTypes";
 
@@ -20,6 +20,11 @@ interface LogTimeDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   project: Project | null;
+  projects?: Project[];
+  initialTab?: ActiveTab;
+  onCreateWeek?: (sheet: WeeklyInitialization) => void;
+  memberName?: string;
+  existingWeeks?: readonly string[];
 }
 
 type ActiveTab = "log" | "weekly";
@@ -28,10 +33,17 @@ export default function LogTimeDialog({
   open,
   onOpenChange,
   project,
+  projects,
+  initialTab = "log",
+  onCreateWeek,
+  memberName,
+  existingWeeks,
 }: LogTimeDialogProps) {
 
   const [activeTab, setActiveTab] =
-    useState<ActiveTab>("log");
+    useState<ActiveTab>(initialTab);
+  const [projectId, setProjectId] = useState("");
+  const selectedProject = projects?.find(({ id }) => id === projectId) ?? project;
 
   function handleOpenChange(nextOpen: boolean) {
     if (!nextOpen) setActiveTab("log");
@@ -42,8 +54,8 @@ export default function LogTimeDialog({
 
   const tabClass = `
     flex items-center justify-center
-    gap-2 px-3 py-3
-    rounded-lg text-sm font-medium
+    min-h-12 gap-2 px-3 py-3
+    rounded-lg text-base font-medium
     cursor-pointer transition-colors
     data-[state=active]:bg-white
     dark:data-[state=active]:bg-slate-700
@@ -53,13 +65,13 @@ export default function LogTimeDialog({
 
   const primaryButton = `
     flex items-center justify-center
-    gap-2 px-5 py-3
-    bg-primary text-white
-    rounded-lg text-sm font-medium
-    cursor-pointer hover:opacity-90
+    min-h-12 gap-2 px-5 py-3
+    bg-secondary text-white
+    rounded-lg text-base font-medium
+    cursor-pointer hover:bg-primary
   `;
 
-  if (!project) return null;
+  if (!selectedProject) return null;
 
   return (
 
@@ -67,6 +79,7 @@ export default function LogTimeDialog({
       open={open}
       onOpenChange={handleOpenChange}
       width="920px"
+      widthClassName="w-[calc(100%-1rem)] sm:w-[calc(100%-2rem)]"
 
       title={
         activeTab === "log"
@@ -93,8 +106,8 @@ export default function LogTimeDialog({
             aria-label="Timesheet actions"
             className="
               grid grid-cols-2 gap-1 p-1
-              rounded-xl
-              bg-gray-100 dark:bg-slate-800
+              rounded-xl border border-secondary/15
+              bg-secondary/5 dark:bg-slate-800
             "
           >
 
@@ -144,7 +157,7 @@ export default function LogTimeDialog({
               type="button"
               onClick={closeDialog}
               className="
-                px-4 py-3 text-sm
+                min-h-12 px-4 py-3 text-base
                 font-medium cursor-pointer
               "
             >
@@ -161,10 +174,10 @@ export default function LogTimeDialog({
                   name="intent"
                   value="another"
                   className="
-                    px-5 py-3 rounded-lg
-                    border border-primary/40
-                    text-primary text-sm font-medium
-                    cursor-pointer
+                    min-h-12 px-5 py-3 rounded-lg
+                    border border-secondary/35
+                    text-secondary text-base font-medium
+                    cursor-pointer hover:bg-secondary/10
                   "
                 >
                   Save & Add Another
@@ -206,14 +219,19 @@ export default function LogTimeDialog({
       {activeTab === "log" ? (
 
         <LogTimeEntry
-          project={project}
+          project={selectedProject}
+          projects={projects}
+          onProjectChange={setProjectId}
           onSuccess={closeDialog}
         />
 
       ) : (
 
         <CreateWeeklyTimesheet
-          project={project}
+          project={selectedProject}
+          onCreate={onCreateWeek}
+          memberName={memberName}
+          existingWeeks={existingWeeks}
           onSuccess={closeDialog}
         />
 

@@ -22,8 +22,8 @@ import {
 } from "@/app/utils/projectUtils";
 
 interface ProjectListViewProps extends ProjectViewProps {
-  onEditProject: (project: Project) => void;
-  onStatusChange: (project: Project, status: ProjectStatus) => void;
+  onEditProject?: (project: Project) => void;
+  onStatusChange?: (project: Project, status: ProjectStatus) => void;
   isStatusSaving?: boolean;
 }
 
@@ -88,7 +88,7 @@ function ProjectMenu({
             }
           }}
         >
-          <DropdownMenu.Item
+          {onEditProject && <DropdownMenu.Item
             className={menuItemClass}
             onSelect={() => {
               movesFocus.current = true;
@@ -97,7 +97,7 @@ function ProjectMenu({
           >
             <PencilLine size={16} aria-hidden />
             Edit Project Settings
-          </DropdownMenu.Item>
+          </DropdownMenu.Item>}
           <DropdownMenu.Item
             className={menuItemClass}
             onSelect={() => {
@@ -113,8 +113,8 @@ function ProjectMenu({
             Log Time Entry
           </DropdownMenu.Item>
 
+          {onStatusChange && <>
           <DropdownMenu.Separator className="my-1 border-t border-primary/15 dark:border-white/15" />
-
           <DropdownMenu.RadioGroup value={project.status} aria-label="Project status">
             {statusOptions.map((status) => (
               <DropdownMenu.RadioItem
@@ -137,6 +137,7 @@ function ProjectMenu({
               </DropdownMenu.RadioItem>
             ))}
           </DropdownMenu.RadioGroup>
+          </>}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -425,13 +426,13 @@ function ProjectListView({
                       >
                         Log Time
                       </button>
-                      <ProjectMenu
+                      {(onEditProject || onStatusChange) && <ProjectMenu
                         project={project}
                         onEditProject={onEditProject}
                         onLogTime={onLogTime}
                         onStatusChange={onStatusChange}
                         isStatusSaving={isStatusSaving}
-                      />
+                      />}
                     </div>
                   </td>
                 </tr>
