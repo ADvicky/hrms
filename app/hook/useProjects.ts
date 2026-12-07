@@ -8,9 +8,11 @@ import {
 } from "@tanstack/react-query";
 
 import {
+  getProjectById,
   getProjects,
   getProjectStaff,
   createProject,
+  deleteProject,
   saveProjectDraft,
   updateProject,
 } from "@/app/services/projectApi";
@@ -21,6 +23,7 @@ import { useSession } from "next-auth/react";
 export const projectKeys = {
   all: ["projects"] as const,
   viewer: (userId?: string) => ["projects", userId] as const,
+  detail: (userId: string | undefined, projectId: string) => ["project", userId, projectId] as const,
 };
 
 function syncSavedProject(queryClient: QueryClient, savedProject: Project, userId?: string) {
@@ -44,6 +47,15 @@ export function useProjects() {
     queryKey: projectKeys.viewer(session?.user?.id),
     queryFn: getProjects,
     enabled: status !== "loading",
+  });
+}
+
+export function useProjectById(projectId: string, enabled = true) {
+  const { data: session, status } = useSession();
+  return useQuery({
+    queryKey: projectKeys.detail(session?.user?.id, projectId),
+    queryFn: () => getProjectById(projectId),
+    enabled: status === "authenticated" && enabled,
   });
 }
 
@@ -88,6 +100,17 @@ export function useUpdateProject() {
       project: CreateProjectInput;
     }) => updateProject(id, project),
     onSuccess: (updatedProject) => syncSavedProject(queryClient, updatedProject, session?.user?.id),
+  });
+}
+
+export function useDeleteProject() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: deleteProject,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: projectKeys.all });
+    },
   });
 }
 

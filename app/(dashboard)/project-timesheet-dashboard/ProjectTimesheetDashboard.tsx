@@ -14,8 +14,9 @@ import type { Project } from "@/app/type/projectTypes";
 import { getBudgetPercentage, getInitials } from "@/app/utils/projectUtils";
 import { getDateKey, getRowTotal } from "@/app/utils/timesheetUtils";
 import { canManageProjects } from "@/lib/auth/timesheetRoles";
+import { useTimesheetDashboard } from "@/app/hook/useTimesheetDashboard";
 import DashboardClockButton from "./DashboardClockButton";
-import { dailyGoal, dailySheetHref, getDashboardWeek, getOfficeDate, sampleDepartments, weeklyGoal } from "./dashboard-data";
+import { dailyGoal, dailySheetHref, emptyDashboardForDate, getOfficeDate } from "./dashboard-data";
 import { CumulativeHoursChart, ProjectAllocation, WeeklyCadence, WorkforcePresence } from "./dashboard-charts";
 
 const panel = "min-w-0 rounded-xl border border-secondary/15 bg-white dark:border-white/10 dark:bg-slate-900";
@@ -55,6 +56,9 @@ export default function ProjectTimesheetDashboard() {
   const { data: session, status: sessionStatus } = useSession();
   const { data: projects = [], isPending, isError, refetch } = useProjects();
   const [today] = useState(getOfficeDate);
+  const dateKey = getDateKey(today);
+  const dashboard = useTimesheetDashboard(dateKey);
+  const week = dashboard.data ?? emptyDashboardForDate(today);
   const [choosingProject, setChoosingProject] = useState(false);
   const [loggingProject, setLoggingProject] = useState<Project | null>(null);
 
@@ -64,14 +68,12 @@ export default function ProjectTimesheetDashboard() {
   const role = user?.role?.replace(/[-_]/g, " ") || "Admin";
   const clockScope = JSON.stringify([user?.organizationId, user?.userId || user?.id || user?.email || "workspace"]);
   const date = today.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-  const dateKey = getDateKey(today);
-  const week = getDashboardWeek(today);
   const weekLoggedHours = week.cadence.at(-1)?.current ?? 0;
   const activeProjects = projects.filter(({ status }) => status !== "Completed" && status !== "Draft");
   const atRisk = activeProjects.filter(({ status }) => status === "At Risk").length;
   const staffingHours = activeProjects.reduce((sum, project) => sum + project.weeklyHours, 0);
   const loggedHours = activeProjects.reduce((sum, project) => sum + project.loggedHours, 0);
-  const dailyProgress = Math.min(100, Math.round((week.todayHours / dailyGoal) * 100));
+  const dailyProgress = Math.min(100, Math.round((week.todayHours / (week.dailyGoal || dailyGoal)) * 100));
   const metricValue = (value: number) => isPending || isError ? "—" : formatNumber.format(value);
   const staffingByDomain = new Map<string, number>();
   for (const project of activeProjects) {
@@ -81,7 +83,7 @@ export default function ProjectTimesheetDashboard() {
   const domainRows = [...staffingByDomain.entries()].sort((a, b) => b[1] - a[1]);
 
   const metrics = [
-    { label: "Weekly Timesheet", value: `${formatNumber.format(week.weeklyHours)}h`, detail: "Sample hours this week", icon: Clock3, href: "/tasks-timesheets" },
+    { label: "Weekly Timesheet", value: dashboard.isPending || dashboard.isError ? "—" : `${formatNumber.format(week.weeklyHours)}h`, detail: "Logged hours this week", icon: Clock3, href: "/tasks-timesheets" },
     { label: "Hours Logged", value: metricValue(loggedHours), detail: "On active projects", icon: ShieldCheck, href: "/project-management" },
     { label: "Weekly Staffing", value: metricValue(staffingHours), detail: "Hours allocated per week", icon: UsersRound, href: "/project-management" },
     { label: "Active Projects", value: metricValue(activeProjects.length), detail: isPending || isError ? "Project portfolio" : `${atRisk} at risk`, icon: FolderKanban, href: "/project-management" },
@@ -128,15 +130,15 @@ export default function ProjectTimesheetDashboard() {
               )}
             </svg>
             <div className="relative grid justify-items-center">
-              <span className="font-mono text-xl font-semibold">{week.todayHours.toFixed(1)}h</span>
-              <span className="text-xs font-medium text-secondary dark:text-green-300">{dailyProgress}% of {dailyGoal}h</span>
+              <span className="font-mono text-xl font-semibold">{dashboard.isPending || dashboard.isError ? "—" : `${week.todayHours.toFixed(1)}h`}</span>
+              <span className="text-xs font-medium text-secondary dark:text-green-300">{dailyProgress}% of {week.dailyGoal || dailyGoal}h</span>
               <span className="text-xs text-gray-600 dark:text-gray-400">Daily Goal</span>
             </div>
           </div>
           <div className="min-w-0 space-y-1 border-l border-secondary/15 pl-4 dark:border-white/10">
             <p className={labelMuted}>This Week</p>
-            <p className="font-mono text-lg font-semibold">{weekLoggedHours.toFixed(1)}h <span className="text-sm font-normal text-gray-600 dark:text-gray-400">/ {weeklyGoal.toFixed(1)}h</span></p>
-            <p className="text-xs text-gray-600 dark:text-gray-400">Sample logged hours</p>
+            <p className="font-mono text-lg font-semibold">{dashboard.isPending || dashboard.isError ? "—" : `${weekLoggedHours.toFixed(1)}h`} <span className="text-sm font-normal text-gray-600 dark:text-gray-400">/ {(week.weeklyGoal || 40).toFixed(1)}h</span></p>
+            <p className="text-xs text-gray-600 dark:text-gray-400">Logged hours</p>
           </div>
         </div>
       </section>
@@ -145,6 +147,13 @@ export default function ProjectTimesheetDashboard() {
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
           Projects could not be loaded.
           <button type="button" className="font-semibold underline" onClick={() => void refetch()}>Retry</button>
+        </div>
+      )}
+
+      {dashboard.isError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
+          Timesheet dashboard data could not be loaded.
+          <button type="button" className="font-semibold underline" onClick={() => void dashboard.refetch()}>Retry</button>
         </div>
       )}
 
@@ -162,16 +171,16 @@ export default function ProjectTimesheetDashboard() {
       </section>
 
       <div className="grid min-w-0 grid-cols-1 items-stretch gap-6 xl:grid-cols-[minmax(0,1.42fr)_minmax(0,1fr)]">
-        <WeeklyCadence days={week.days} weekLabel={week.weekLabel} isSample />
+        <WeeklyCadence days={week.days} weekLabel={week.weekLabel} />
         <ProjectAllocation projects={activeProjects} isLoading={isPending} />
       </div>
 
       <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.42fr)]">
-        <WorkforcePresence />
+        <WorkforcePresence departments={week.departments} isLoading={dashboard.isPending} />
 
         <Panel
           title="Cumulative Hours Velocity vs Prior Week"
-          subtitle={`Sample logged hours compared with the prior week and ${weeklyGoal}h pace`}
+          subtitle={`Logged hours compared with the prior week and ${week.weeklyGoal}h pace`}
           href="/tasks-timesheets"
           linkLabel={<>Weekly Matrix <ArrowRight aria-hidden="true" size={15} /></>}
         >
@@ -209,7 +218,7 @@ export default function ProjectTimesheetDashboard() {
 
         <Panel title="Department Capacity Load" subtitle="Sample allocated hours against weekly team capacity" href="/employee-management" linkLabel="Directory">
           <ul className="space-y-4 pt-4">
-            {sampleDepartments.map(({ name, headcount, allocatedHours, capacityHours }) => {
+          {week.departments.map(({ name, headcount, allocatedHours, capacityHours }) => {
               const percent = Math.round(allocatedHours / capacityHours * 100);
               const overloaded = allocatedHours > capacityHours;
 
@@ -236,7 +245,7 @@ export default function ProjectTimesheetDashboard() {
       </div>
 
       <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
-        <Panel title="Timesheet Review Queue" subtitle="Entries marked in review in the sample week" href="/tasks-timesheets" linkLabel="Open Timesheets">
+        <Panel title="Timesheet Review Queue" subtitle="Entries marked in review this week" href="/tasks-timesheets" linkLabel="Open Timesheets">
           {week.reviewRows.length ? (
             <ul className="divide-y divide-secondary/15 dark:divide-white/10">
               {week.reviewRows.slice(0, 5).map((row) => (
@@ -246,7 +255,7 @@ export default function ProjectTimesheetDashboard() {
                 </li>
               ))}
             </ul>
-          ) : <p className={`pt-4 ${labelMuted}`}>No sample entries awaiting review for this week.</p>}
+          ) : <p className={`pt-4 ${labelMuted}`}>No entries awaiting review for this week.</p>}
         </Panel>
 
         <Panel title="Project Staffing by Domain" subtitle="Weekly hours allocated to active projects" href="/project-management" linkLabel="Portfolio">

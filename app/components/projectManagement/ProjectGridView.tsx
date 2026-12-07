@@ -1,4 +1,4 @@
-import { FolderKanban, Pencil } from "lucide-react";
+import { FolderKanban, Pencil, Trash2 } from "lucide-react";
 
 import type { Project, ProjectViewProps } from "../../type/projectTypes";
 
@@ -6,6 +6,7 @@ import { getBudgetPercentage, getInitials, statusConfig } from "@/app/utils/proj
 
 interface ProjectGridViewProps extends ProjectViewProps {
   onEditProject?: (project: Project) => void;
+  onDeleteProject?: (project: Project) => void;
 }
 
 function ProjectGridView({
@@ -14,6 +15,7 @@ function ProjectGridView({
   onProjectClick,
   onLogTime,
   onEditProject,
+  onDeleteProject,
 }: ProjectGridViewProps) {
   return (
     <div
@@ -51,7 +53,7 @@ function ProjectGridView({
             <div
               key={project.id}
               className="
-                flex flex-col gap-4
+                group flex flex-col gap-4
                 w-full min-w-0
                 p-4 lg:p-6
                 rounded-xl
@@ -249,6 +251,27 @@ function ProjectGridView({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
+                  {onDeleteProject && (
+                    <button
+                      type="button"
+                      aria-label={`Delete project ${project.name}`}
+                      className="
+                        flex items-center gap-1.5 cursor-pointer rounded-md px-2 py-1
+                        text-sm font-medium text-primary transition-all duration-200
+                        opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100
+                        hover:bg-red-100 hover:text-red-600
+                        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary
+                        dark:text-emerald-300 dark:hover:bg-red-500/15 dark:hover:text-red-400
+                      "
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onDeleteProject(project);
+                      }}
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                      
+                    </button>
+                  )}
                   {onEditProject && <button
                     type="button"
                     aria-label={`Edit ${project.name}`}

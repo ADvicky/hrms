@@ -96,6 +96,7 @@ export type ProjectStatus =
   | "Planning"
   | "Draft";
 
+export type Currency = "india" | "usa" | "dinar";
 export type CommercialBillingModel = "time" | "fixed" | "non";
 export type ProjectPriority = "Low" | "Medium" | "High" | "Urgent";
 
@@ -141,7 +142,7 @@ export interface ProjectFormWorkPackage {
 }
 
 export interface ProjectStaffMember {
-  id: number;
+  id: number | string;
   name: string;
   designation: string;
   email: string;
@@ -151,7 +152,7 @@ export interface ProjectStaffMember {
 export interface ProjectCreationDefaults {
   clients: string[];
   domains: string[];
-  managerId: number;
+  managerId: number | string;
   enforceTask: boolean;
   requirePM: boolean;
   proactive: boolean;
@@ -167,12 +168,13 @@ export interface ProjectFormDraft {
   client: string;
   description: string;
   domain: string;
+  currency: Currency;
   startDate: string;
   dueDate: string;
   status: ProjectStatus;
   priority?: ProjectPriority;
   commercialBillingModel: CommercialBillingModel;
-  managerId: number | null;
+  managerId: number | string | null;
   enforceTask: boolean;
   requirePM: boolean;
   proactive: boolean;
@@ -211,7 +213,7 @@ export interface Project {
   status: ProjectStatus;
   priority?: ProjectPriority;
   dueDate: string;
-  managerId?: number;
+  managerId?: number | string;
   enforceTask?: boolean;
   requirePM?: boolean;
   proactive?: boolean;

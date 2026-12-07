@@ -203,6 +203,7 @@ import axios from "axios";
 import { postPyApi } from "@/app/lib/api/pythonApi";
 
 import type {
+  AuthToken,
   LoginResponse,
   LoginPayload,
 } from "@/app/type/auth";
@@ -264,7 +265,7 @@ export const authOptions: NextAuthOptions = {
 
       credentials: {
 
-        username: {
+        identifier: {
           label: "Username",
           type: "text",
         },
@@ -281,7 +282,7 @@ export const authOptions: NextAuthOptions = {
 
         
         if (
-          !credentials?.username?.trim() ||
+          !credentials?.identifier?.trim() ||
           !credentials?.password
         ) {
           return null;
@@ -291,7 +292,7 @@ export const authOptions: NextAuthOptions = {
        
         const loginPayload: LoginPayload = {
 
-          email: credentials.username.trim(),
+          identifier: credentials.identifier.trim(),
 
           password: credentials.password,
 
@@ -311,42 +312,37 @@ export const authOptions: NextAuthOptions = {
 
 
          
-          const data = loginRes?.data;
+          const userDetails = loginRes?.user;
+          const roleName = userDetails?.role || userDetails?.roles?.[0] || "user";
+          console.log("access token:", loginRes?.access_token);
+          console.log("user details:", userDetails);
 
-          if (
-            !data?.access_token ||
-            data.userDetails?.userId == null ||
-            !data.userDetails.roleName
-          ) {
+          if (!loginRes?.access_token || !userDetails?.user_id || !userDetails.email) {
+            console.error("Login API returned an incomplete response");
             return null;
           }
 
-
-          
-          return {
-
-            id: String(data.userDetails.userId),
-
-            name: data.userDetails.username,
-
-            email: data.userDetails.email,
-
-            token: {
-
-              access_token: data.access_token,
-
-              refresh_token: data.refresh_token,
-
-              token_type: data.token_type,
-
-              expires_in: data.expires_in,
-
-              expires_at: data.expires_at,
-
-              userDetails: data.userDetails,
-
+          const permissions = Object.fromEntries(
+            (userDetails.permissions ?? []).map((permission) => [permission, true]),
+          );
+          const token: AuthToken = {
+            access_token: loginRes.access_token,
+            token_type: loginRes.token_type ?? "bearer",
+            expires_at: getTokenExpiry(loginRes.expires_at),
+            userDetails: {
+              userId: userDetails.user_id,
+              username: userDetails.username?.trim() || userDetails.email,
+              email: userDetails.email,
+              roleName,
+              permissions,
             },
+          };
 
+          return {
+            id: userDetails.user_id,
+            name: token.userDetails.username,
+            email: userDetails.email,
+            token,
           };
 
 
@@ -521,6 +517,7 @@ export const authOptions: NextAuthOptions = {
     token.access_token = t.access_token;
 
     token.refresh_token = t.refresh_token;
+    console.log("refresh token:", t.refresh_token);
 
     token.token_type = t.token_type;
 
@@ -542,12 +539,7 @@ export const authOptions: NextAuthOptions = {
     token.role = t.userDetails.roleName;
 
 
-   
-    token.organizationId =
-      t.userDetails.organizationId;
-
-    token.organizationName =
-      t.userDetails.organizationName;
+  
 
 
    
@@ -666,9 +658,7 @@ async session({ session, token }) {
 
       role: token.role || "user",
 
-      organizationId: token.organizationId,
-
-      organizationName: token.organizationName,
+      
 
       permissions: token.permissions || {},
 
@@ -721,5 +711,6 @@ async session({ session, token }) {
   
 
   secret: process.env.NEXTAUTH_SECRET,
+  
 
 };

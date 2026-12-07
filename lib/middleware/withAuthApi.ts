@@ -107,6 +107,35 @@ type AuthOptions = {
 
 };
 
+function getBackendErrorMessage(data: unknown): string | undefined {
+  if (typeof data === "string") return data;
+  if (!data || typeof data !== "object") return undefined;
+
+  const payload = data as Record<string, unknown>;
+  const detail = payload.detail ?? payload.message;
+
+  if (typeof detail === "string") return detail;
+  if (!Array.isArray(detail)) return undefined;
+
+  const messages = detail.flatMap((issue: unknown) => {
+    if (typeof issue === "string") return [issue];
+    if (!issue || typeof issue !== "object") return [];
+
+    const validationIssue = issue as { loc?: unknown; msg?: unknown };
+    if (typeof validationIssue.msg !== "string") return [];
+
+    const location = Array.isArray(validationIssue.loc)
+      ? validationIssue.loc.filter((part): part is string | number =>
+          typeof part === "string" || typeof part === "number",
+        ).join(".")
+      : "";
+
+    return [location ? `${location}: ${validationIssue.msg}` : validationIssue.msg];
+  });
+
+  return messages.length > 0 ? messages.join("; ") : undefined;
+}
+
 
 export function withAuthApi(
 
@@ -236,6 +265,16 @@ export function withAuthApi(
       if (axios.isAxiosError(error)) {
 
         const status = error.response?.status;
+        const message = getBackendErrorMessage(error.response?.data);
+
+        if (process.env.NODE_ENV === "development") {
+          console.error("[Backend API] Request failed", {
+            method: error.config?.method?.toUpperCase(),
+            url: error.config?.url,
+            status,
+            message,
+          });
+        }
 
         if (
           status &&
@@ -244,7 +283,7 @@ export function withAuthApi(
 
           return NextResponse.json(
 
-            { message: "Backend request rejected" },
+            { message: message ?? "Backend request rejected" },
 
             { status }
 
@@ -254,7 +293,20 @@ export function withAuthApi(
 
         return NextResponse.json(
 
-          { message: "Backend API unavailable" },
+          {
+            message: process.env.NODE_ENV === "development"
+              ? message ?? (status ? `Backend returned HTTP ${status}` : "Backend could not be reached")
+              : "Backend API unavailable",
+            backendStatus: status ?? null,
+            ...(process.env.NODE_ENV === "development"
+              ? {
+                  backendMethod: error.config?.method?.toUpperCase(),
+                  backendUrl: error.config?.baseURL
+                    ? `${error.config.baseURL}${error.config.url ?? ""}`
+                    : error.config?.url,
+                }
+              : {}),
+          },
 
           { status: 502 }
 

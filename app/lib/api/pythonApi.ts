@@ -179,6 +179,12 @@ export async function postPyApi<T, D = unknown>(
   accessToken?: string
 ): Promise<T> {
 
+ console.log("Python API URL:", pythonAPIURL);
+
+  if (process.env.NODE_ENV === "development") {
+    console.info(`[Python API] POST ${pythonApi.getUri({ url })}`);
+  }
+
   const response = await pythonApi.post<T>(
     url,
     data,
@@ -212,6 +218,37 @@ export async function putPyApi<T, D = unknown>(
   });
 
   return response.data;
+}
+
+// PATCH API
+export async function patchPyApi<T, D = unknown>(
+  url: string,
+  data: D,
+  accessToken?: string
+): Promise<T> {
+  const response = await pythonApi.patch<T>(url, data, {
+    headers: accessToken
+      ? {
+          Authorization: `Bearer ${accessToken}`,
+        }
+      : {},
+  });
+
+  return response.data;
+}
+
+// DELETE API
+export async function deletePyApi(
+  url: string,
+  accessToken?: string
+): Promise<void> {
+  await pythonApi.delete<void>(url, {
+    headers: accessToken
+      ? {
+          Authorization: `Bearer ${accessToken}`,
+        }
+      : {},
+  });
 }
 
 

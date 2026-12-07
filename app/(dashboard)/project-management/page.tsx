@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 // import { Plus, Search,LayoutGrid, List, ArrowUpDown, ArrowDownToLine } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -33,13 +33,10 @@ import * as XLSX from "xlsx";
 
 import ProjectDetailsDrawer from "@/app/components/projectManagement/ProjectDetailsDrawer";
 
-
 import LogTimeDialog from "@/app/components/projectManagement/LogTimeDialog";
-import { useProjects, useUpdateProject } from "@/app/hook/useProjects";
-import { useProjectStore } from "@/app/store/projectStore";
+import { useDeleteProject, useProjects, useUpdateProject } from "@/app/hook/useProjects";
 import { canManageProjects, getTimesheetRole } from "@/lib/auth/timesheetRoles";
-
-
+import ModalDialog from "@/app/components/common/ModalDialog";
 
 type SortType =
   | "date-asc"
@@ -80,31 +77,78 @@ const sortOptions: {
 ];
 
 function getProjectKpis(projects: Project[]): KpiCard[] {
-  const active = projects.filter(project => project.status !== "Draft" && project.status !== "Completed");
-  const logged = projects.reduce((sum, project) => sum + project.loggedHours, 0);
-  const budget = projects.reduce((sum, project) => sum + project.budgetHours, 0);
+  const active = projects.filter(
+    (project) => project.status !== "Draft" && project.status !== "Completed",
+  );
+  const logged = projects.reduce(
+    (sum, project) => sum + project.loggedHours,
+    0,
+  );
+  const budget = projects.reduce(
+    (sum, project) => sum + project.budgetHours,
+    0,
+  );
   const utilization = budget > 0 ? (logged / budget) * 100 : 0;
-  const atRisk = active.filter(project => project.status === "At Risk").length;
+  const atRisk = active.filter(
+    (project) => project.status === "At Risk",
+  ).length;
   return [
     {
-      title: "Active Projects", value: active.length, subtitle: projects.length + " visible projects",
-      icon: FolderKanban, type: "summary", footerLabel: "Portfolio Staffing",
-      footerValue: new Set(active.map(project => project.lead).filter(Boolean)).size + " assigned leads",
+      title: "Active Projects",
+      value: active.length,
+      subtitle: projects.length + " visible projects",
+      icon: FolderKanban,
+      type: "summary",
+      footerLabel: "Portfolio Staffing",
+      footerValue:
+        new Set(active.map((project) => project.lead).filter(Boolean)).size +
+        " assigned leads",
     },
     {
-      title: "Weekly Allocation", value: active.reduce((sum, project) => sum + project.weeklyHours, 0),
-      unit: "hrs", icon: UsersRound, type: "summary", footerLabel: "Across active projects",
+      title: "Weekly Allocation",
+      value: active.reduce((sum, project) => sum + project.weeklyHours, 0),
+      unit: "hrs",
+      icon: UsersRound,
+      type: "summary",
+      footerLabel: "Across active projects",
     },
     {
-      title: "Logged Hours", value: logged, unit: "hrs", icon: Clock, type: "progress", progress: utilization,
-      footerLabel: "Budget " + budget.toLocaleString() + " hrs", footerValue: utilization.toFixed(1) + "% used",
+      title: "Logged Hours",
+      value: logged,
+      unit: "hrs",
+      icon: Clock,
+      type: "progress",
+      progress: utilization,
+      footerLabel: "Budget " + budget.toLocaleString() + " hrs",
+      footerValue: utilization.toFixed(1) + "% used",
     },
     {
-      title: "Projects at Risk", value: atRisk, icon: CircleCheck, type: "status",
+      title: "Projects at Risk",
+      value: atRisk,
+      icon: CircleCheck,
+      type: "status",
       statusData: [
-        { id: 1, label: "On Track", value: active.filter(project => project.status === "On Track").length, color: "text-green-600" },
-        { id: 2, label: "In Progress", value: active.filter(project => project.status === "In Progress").length, color: "text-secondary" },
-        { id: 3, label: "Planning", value: active.filter(project => project.status === "Planning").length, color: "text-gray-500" },
+        {
+          id: 1,
+          label: "On Track",
+          value: active.filter((project) => project.status === "On Track")
+            .length,
+          color: "text-green-600",
+        },
+        {
+          id: 2,
+          label: "In Progress",
+          value: active.filter((project) => project.status === "In Progress")
+            .length,
+          color: "text-secondary",
+        },
+        {
+          id: 3,
+          label: "Planning",
+          value: active.filter((project) => project.status === "Planning")
+            .length,
+          color: "text-gray-500",
+        },
       ],
     },
   ];
@@ -306,7 +350,6 @@ function getProjectKpis(projects: Project[]): KpiCard[] {
 function ProjectManagement() {
   const router = useRouter();
   const { data: session } = useSession();
-  const allowLocalDevelopmentProjects = session?.demo === true;
   const role = getTimesheetRole(session?.user?.role);
   const projectManagementAllowed = canManageProjects(session?.user?.role);
 
@@ -314,50 +357,27 @@ function ProjectManagement() {
     data: apiProjects = [],
     isPending,
     isError,
-    isSuccess,
     error,
     refetch,
   } = useProjects();
   const updateProject = useUpdateProject();
+  const deleteProject = useDeleteProject();
   const pendingStatusSave = useRef<Promise<Project> | null>(null);
-  const createdProjects = useProjectStore((state) => state.createdProjects);
-  const updateCreatedProject = useProjectStore((state) => state.updateCreatedProject);
-
-  useEffect(() => {
-    const persistence = useProjectStore.persist;
-    if (allowLocalDevelopmentProjects && persistence && !persistence.hasHydrated()) {
-      void persistence.rehydrate();
-    }
-  }, [allowLocalDevelopmentProjects]);
-
-  const apiProjectIds = new Set(apiProjects.map((project) => project.id));
-  const projects = allowLocalDevelopmentProjects && isSuccess && projectManagementAllowed
-    ? [
-        ...createdProjects.filter((project) => !apiProjectIds.has(project.id)),
-        ...apiProjects,
-      ]
-    : apiProjects;
+  const projects = apiProjects;
   const [logTimeOpen, setLogTimeOpen] = useState(false);
-
-
 
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
 
+  const handleLogTime = (project: Project) => {
+    setSelectedProject(project);
 
+    setDrawerOpen(false);
 
-
-
-const handleLogTime = (project: Project) => {
-
-  setSelectedProject(project);
-
-  setDrawerOpen(false);
-
-  setLogTimeOpen(true);
-
-};
+    setLogTimeOpen(true);
+  };
 
   const handleProjectClick = (project: Project) => {
     setSelectedProject(project);
@@ -369,21 +389,50 @@ const handleLogTime = (project: Project) => {
     if (!projectManagementAllowed) return;
     await pendingStatusSave.current?.catch(() => undefined);
     setDrawerOpen(false);
-    router.push(`/project-management/create-project?edit=${encodeURIComponent(project.id)}`);
+    router.push(
+      `/project-management/create-project?edit=${encodeURIComponent(project.id)}`,
+    );
+  };
+  const handleDeleteProject = (project: Project) => {
+    if (!projectManagementAllowed || deleteProject.isPending) return;
+    setProjectToDelete(project);
+  };
+
+  const confirmDeleteProject = async () => {
+    const project = projectToDelete;
+    if (!project || !projectManagementAllowed || deleteProject.isPending) return;
+
+    await pendingStatusSave.current?.catch(() => undefined);
+
+    try {
+      await deleteProject.mutateAsync(project.id);
+      if (selectedProject?.id === project.id) {
+        setDrawerOpen(false);
+        setSelectedProject(null);
+      }
+      toast.success("Project deleted", { description: project.name });
+    } catch (error) {
+      toast.error("Could not delete project", {
+        description: error instanceof Error ? error.message : undefined,
+      });
+    } finally {
+      setProjectToDelete(null);
+    }
   };
 
   const handleStatusChange = (project: Project, status: ProjectStatus) => {
-    if (!projectManagementAllowed || pendingStatusSave.current || project.status === status) return;
+    if (
+      !projectManagementAllowed ||
+      pendingStatusSave.current ||
+      project.status === status
+    )
+      return;
 
-    const { id, loggedHours, ...settings } = project;
+    const { id, ...settings } = project;
     const save = updateProject.mutateAsync(
       { id, project: { ...settings, status } },
       {
         onSuccess: (updatedProject) => {
-          updateCreatedProject({
-            ...updatedProject,
-            loggedHours: updatedProject.loggedHours ?? loggedHours,
-          });
           toast.success(`Project marked as ${updatedProject.status}`, {
             description: updatedProject.name,
           });
@@ -391,13 +440,15 @@ const handleLogTime = (project: Project) => {
       },
     );
     pendingStatusSave.current = save;
-    void save.catch((error: unknown) => {
-      toast.error("Could not update project status", {
-        description: error instanceof Error ? error.message : undefined,
+    void save
+      .catch((error: unknown) => {
+        toast.error("Could not update project status", {
+          description: error instanceof Error ? error.message : undefined,
+        });
+      })
+      .finally(() => {
+        pendingStatusSave.current = null;
       });
-    }).finally(() => {
-      pendingStatusSave.current = null;
-    });
   };
 
   const [view, setView] = useState<"grid" | "list">("grid");
@@ -561,39 +612,32 @@ const handleLogTime = (project: Project) => {
     XLSX.writeFile(workbook, "iprotecs_Projects.xlsx");
   };
 
+  if (isPending && projects.length === 0) {
+    return (
+      <div className="flex justify-center items-center min-h-64">
+        <div className="flex items-center gap-3">
+          <div className="size-6 rounded-full border-2 border-gray-300 border-t-blue-600 animate-spin" />
 
-if (isPending && projects.length === 0) {
-  return (
-    <div className="flex justify-center items-center min-h-64">
-      <div className="flex items-center gap-3">
-
-        <div className="size-6 rounded-full border-2 border-gray-300 border-t-blue-600 animate-spin" />
-
-        <p>Loading projects...</p>
-
+          <p>Loading projects...</p>
+        </div>
       </div>
-    </div>
-  );
-}
+    );
+  }
 
-if (isError && projects.length === 0) {
-  return (
-    <div className="flex flex-col items-center justify-center min-h-64 gap-3">
+  if (isError && projects.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-64 gap-3">
+        <p className="text-red-600">{error.message}</p>
 
-      <p className="text-red-600">
-        {error.message}
-      </p>
-
-      <button
-        onClick={() => refetch()}
-        className="px-4 py-2 bg-secondary text-white rounded-md"
-      >
-        Try Again
-      </button>
-
-    </div>
-  );
-}
+        <button
+          onClick={() => refetch()}
+          className="px-4 py-2 bg-secondary text-white rounded-md"
+        >
+          Try Again
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full min-w-0">
@@ -629,9 +673,10 @@ if (isError && projects.length === 0) {
           </p>
         </div>
 
-        {projectManagementAllowed && <button
-          type="button"
-          className="
+        {projectManagementAllowed && (
+          <button
+            type="button"
+            className="
             flex items-center justify-center
             gap-2 shrink-0
             w-full sm:w-auto
@@ -644,11 +689,12 @@ if (isError && projects.length === 0) {
             transition-colors duration-200
             cursor-pointer
           "
-          onClick={() => router.push("/project-management/create-project/")}
-        >
-          <Plus size={18} className="shrink-0" />
-          New Project
-        </button>}
+            onClick={() => router.push("/project-management/create-project/")}
+          >
+            <Plus size={18} className="shrink-0" />
+            New Project
+          </button>
+        )}
       </div>
 
       <div className="flex bg-white w-full min-w-0 p-2 rounded-xl justify-start items-center px-5 py-3 gap-3">
@@ -982,7 +1028,10 @@ if (isError && projects.length === 0) {
             </tbody>
         </table> */}
         {updateProject.isError && (
-          <p role="alert" className="mb-3 text-sm text-red-600 dark:text-red-400">
+          <p
+            role="alert"
+            className="mb-3 text-sm text-red-600 dark:text-red-400"
+          >
             Could not update status. {updateProject.error.message}
           </p>
         )}
@@ -1049,8 +1098,15 @@ if (isError && projects.length === 0) {
               totalProjects={projects.length}
               onProjectClick={handleProjectClick}
               onLogTime={handleLogTime}
-              onEditProject={projectManagementAllowed ? handleEditProject : undefined}
-              onStatusChange={projectManagementAllowed ? handleStatusChange : undefined}
+              onDeleteProject={
+                projectManagementAllowed ? handleDeleteProject : undefined
+              }
+              onEditProject={
+                projectManagementAllowed ? handleEditProject : undefined
+              }
+              onStatusChange={
+                projectManagementAllowed ? handleStatusChange : undefined
+              }
               isStatusSaving={updateProject.isPending}
             />
           ) : (
@@ -1059,7 +1115,12 @@ if (isError && projects.length === 0) {
               totalProjects={projects.length}
               onProjectClick={handleProjectClick}
               onLogTime={handleLogTime}
-              onEditProject={projectManagementAllowed ? handleEditProject : undefined}
+              onDeleteProject={
+                projectManagementAllowed ? handleDeleteProject : undefined
+              }
+              onEditProject={
+                projectManagementAllowed ? handleEditProject : undefined
+              }
             />
           )}
         </div>
@@ -1067,7 +1128,9 @@ if (isError && projects.length === 0) {
           open={drawerOpen}
           onOpenChange={setDrawerOpen}
           project={selectedProject}
-          onEditProject={projectManagementAllowed ? handleEditProject : undefined}
+          onEditProject={
+            projectManagementAllowed ? handleEditProject : undefined
+          }
           onLogTime={handleLogTime}
         />
 
@@ -1076,6 +1139,40 @@ if (isError && projects.length === 0) {
           onOpenChange={setLogTimeOpen}
           project={selectedProject}
         />
+
+        <ModalDialog
+          open={projectToDelete !== null}
+          onOpenChange={(open) => {
+            if (!open && !deleteProject.isPending) setProjectToDelete(null);
+          }}
+          title="Confirm project deletion"
+          description="This action cannot be undone."
+          footer={(
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={deleteProject.isPending}
+                onClick={() => setProjectToDelete(null)}
+                className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/20 dark:hover:bg-white/10"
+              >
+                No, keep project
+              </button>
+              <button
+                type="button"
+                disabled={deleteProject.isPending}
+                onClick={() => void confirmDeleteProject()}
+                className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {deleteProject.isPending ? "Deleting…" : "Yes, delete project"}
+              </button>
+            </div>
+          )}
+        >
+          <p>
+            Are you sure you want to delete project{" "}
+            <span className="font-semibold">{projectToDelete?.name}</span>?
+          </p>
+        </ModalDialog>
       </div>
     </div>
   );

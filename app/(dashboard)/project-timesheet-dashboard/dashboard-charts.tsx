@@ -8,7 +8,7 @@ import {
   XAxis, YAxis, useActiveTooltipLabel, useIsTooltipActive,
 } from "recharts";
 import type { Project } from "@/app/type/projectTypes";
-import { dailySheetHref, sampleDepartments, type CumulativeDay } from "./dashboard-data";
+import { dailySheetHref, type CumulativeDay, type WorkforceDepartment } from "./dashboard-data";
 
 export type CadenceDay = {
   label: string;
@@ -68,11 +68,9 @@ function revealInOrder(container: Element, selector: string, keyframes: Keyframe
 export function WeeklyCadence({
   days,
   weekLabel,
-  isSample,
 }: {
   days: CadenceDay[];
   weekLabel: string;
-  isSample: boolean;
 }) {
   const barsRef = useRef<HTMLUListElement>(null);
   const [previewDay, setPreviewDay] = useState<CadenceDay | null>(null);
@@ -109,7 +107,7 @@ export function WeeklyCadence({
         <div>
           <h2 id="weekly-cadence-heading" className="text-base font-semibold">Weekly Hours &amp; Billable Cadence</h2>
           <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">
-            {weekLabel}{isSample ? " · Sample timesheet" : ""}
+            {weekLabel}
           </p>
         </div>
         {defaultDay && <Link href={dailySheetHref(defaultDay.dateKey)} prefetch={false} className={linkClass}>Open Daily Sheet</Link>}
@@ -306,7 +304,6 @@ function DistributionChart({ slices, chartType, label, totalLabel, formatValue, 
   const clearPreview = (id: string) => setPreviewId((current) => current === id ? null : current);
   const gap = slices.length > 1 ? 2 : 0;
   const sweep = 360 - gap * slices.length;
-  let nextAngle = 90;
 
   useEffect(() => {
     const chart = chartRef.current;
@@ -367,9 +364,9 @@ function DistributionChart({ slices, chartType, label, totalLabel, formatValue, 
       >
         <svg ref={chartRef} viewBox="-5 -5 186 186" aria-hidden="true" className="block size-full">
           {slices.map((slice, index) => {
-            const startAngle = nextAngle;
+            const valueBefore = slices.slice(0, index).reduce((sum, previous) => sum + previous.value, 0);
+            const startAngle = 90 - sweep * (valueBefore / total) - gap * index;
             const endAngle = startAngle - sweep * (slice.value / total);
-            nextAngle = endAngle - gap;
             const direction = -(startAngle + endAngle) * Math.PI / 360;
             const offset = slice === highlighted ? (slice === selected ? 10 : 8) : 0;
             const geometry = { cx: 88, cy: 88, innerRadius, outerRadius: 80, startAngle, endAngle };
@@ -483,40 +480,41 @@ export function ProjectAllocation({ projects, isLoading }: { projects: Project[]
 
 const workforceViews = ["Today Presence", "Departments"] as const;
 
-const presenceSlices: DistributionSlice[] = [
-  {
-    id: "on-site",
-    label: "On-Site Office",
-    detail: "Working at the office",
-    value: sampleDepartments.reduce((count, department) => count + department.onSite, 0),
-    color: "var(--color-primary)",
-  },
-  {
-    id: "remote",
-    label: "Remote / WFH",
-    detail: "Working remotely",
-    value: sampleDepartments.reduce((count, department) => count + department.remote, 0),
-    color: "var(--color-secondary)",
-  },
-];
-
-const departmentSlices: DistributionSlice[] = sampleDepartments.map(({ name, headcount, capacityHours }) => ({
-  id: name,
-  label: name,
-  detail: `${capacityHours}h weekly capacity`,
-  value: headcount,
-}));
-
-export function WorkforcePresence() {
+export function WorkforcePresence({ departments, isLoading }: {
+  departments: WorkforceDepartment[];
+  isLoading: boolean;
+}) {
   const [view, setView] = useState<(typeof workforceViews)[number]>("Today Presence");
   const [chartType, setChartType] = useState<ChartType>("Pie");
   const showDepartments = view === "Departments";
+  const presenceSlices: DistributionSlice[] = [
+    {
+      id: "on-site",
+      label: "On-Site Office",
+      detail: "Working at the office",
+      value: departments.reduce((count, department) => count + department.onSite, 0),
+      color: "var(--color-primary)",
+    },
+    {
+      id: "remote",
+      label: "Remote / WFH",
+      detail: "Working remotely",
+      value: departments.reduce((count, department) => count + department.remote, 0),
+      color: "var(--color-secondary)",
+    },
+  ];
+  const departmentSlices: DistributionSlice[] = departments.map(({ name, headcount, capacityHours }) => ({
+    id: name,
+    label: name,
+    detail: `${capacityHours}h weekly capacity`,
+    value: headcount,
+  }));
 
   return (
     <section aria-labelledby="workforce-heading" className={`${panelClass} @container`}>
       <div className="border-b border-secondary/20 pb-4 dark:border-white/15">
         <h2 id="workforce-heading" className="text-base font-semibold">Workforce Presence &amp; Departments</h2>
-        <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">Sample attendance and department headcount</p>
+        <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">Attendance and department headcount</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <div role="group" aria-label="Workforce breakdown" className={toggleGroupClass}>
             {workforceViews.map((option) => (
@@ -528,15 +526,21 @@ export function WorkforcePresence() {
           <ChartTypePicker value={chartType} onChange={setChartType} />
         </div>
       </div>
-      <DistributionChart
-        key={view}
-        slices={showDepartments ? departmentSlices : presenceSlices}
-        chartType={chartType}
-        label={showDepartments ? "Department headcount chart" : "Workforce presence chart"}
-        totalLabel={showDepartments ? "Total Headcount" : "Staff Present"}
-        formatValue={formatStaff}
-        formatTotal={String}
-      />
+      {isLoading ? (
+        <p role="status" className="py-12 text-center text-sm text-slate-600 dark:text-slate-300">Loading workforce data…</p>
+      ) : departments.length === 0 ? (
+        <p className="py-12 text-center text-sm text-slate-600 dark:text-slate-300">No workforce data available.</p>
+      ) : (
+        <DistributionChart
+          key={view}
+          slices={showDepartments ? departmentSlices : presenceSlices}
+          chartType={chartType}
+          label={showDepartments ? "Department headcount chart" : "Workforce presence chart"}
+          totalLabel={showDepartments ? "Total Headcount" : "Staff Present"}
+          formatValue={formatStaff}
+          formatTotal={String}
+        />
+      )}
     </section>
   );
 }

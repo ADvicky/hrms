@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, CircleQuestionMark, Search } from "lucide-react";
-import { signOut, useSession } from "next-auth/react";
+import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { logoutSession } from "@/app/services/sessionLogout";
 import ThemeToggle from "@/app/components/ThemeToggle";
 import { getTimesheetRole, timesheetRoles } from "@/lib/auth/timesheetRoles";
 import NotificationBell from "../notifications/NotificationBell";
@@ -62,7 +63,7 @@ export default function NavBar({ role: fallbackRole, name: fallbackName, email: 
           >
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary font-medium text-white">{name.charAt(0).toUpperCase()}</span>
             <span className="hidden min-w-0 max-w-28 flex-col xl:flex">
-              <span className="truncate text-sm font-medium">{name}</span>
+              <span className="truncate text-sm font-medium">{`${name.charAt(0).toUpperCase()}${name.slice(1)}`}</span>
               <span className="truncate text-xs capitalize text-gray-600 dark:text-gray-300">{role}</span>
             </span>
             <ChevronDown size={15} aria-hidden className="hidden shrink-0 xl:block" />
@@ -75,7 +76,7 @@ export default function NavBar({ role: fallbackRole, name: fallbackName, email: 
               </div>
               <button type="button" className={profileAction} onClick={() => { setProfileOpen(false); router.replace("/employee-profile"); }}>My profile</button>
               <button type="button" className={profileAction} onClick={() => setProfileOpen(false)}>My preference</button>
-              <button type="button" className={profileAction} onClick={() => { setProfileOpen(false); void signOut({ callbackUrl: "/signin" }); }}>Logout</button>
+              <button type="button" className={profileAction} onClick={() => { setProfileOpen(false); void logoutSession(); }}>Logout</button>
             </div>
           )}
         </div>

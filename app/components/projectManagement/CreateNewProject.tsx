@@ -2099,6 +2099,7 @@ import Header from "@/app/components/projectManagement/Header";
 import type {
   CommercialBillingModel,
   CreateProjectInput,
+  Currency,
   Project,
   ProjectCreationDefaults,
   ProjectFormDraft,
@@ -2109,7 +2110,7 @@ import type {
 } from "@/app/type/projectTypes";
 import {
   useCreateProject,
-  useProjects,
+  useProjectById,
   useSaveProjectDraft,
   useProjectStaff,
   useUpdateProject,
@@ -2187,24 +2188,25 @@ function CreateNewProject() {
 }
 
 function EditProject({ projectId }: { projectId: string }) {
-  const { data, isPending, error } = useProjects();
-  const { data: session } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
   const createdProjects = useProjectStore((state) => state.createdProjects);
+  const isDemo = session?.demo === true;
+  const projectQuery = useProjectById(projectId, !isDemo);
 
-  if (isPending) {
+  if (sessionStatus === "loading" || (sessionStatus === "authenticated" && !isDemo && projectQuery.isPending)) {
     return <p className="p-6" role="status">Loading project…</p>;
   }
 
-  const legacyProject = session?.demo === true
+  const legacyProject = isDemo
     ? createdProjects.find(({ id }) => id === projectId)
     : undefined;
-  const project = data?.find(({ id }) => id === projectId) ?? legacyProject;
+  const project = projectQuery.data ?? legacyProject;
 
   if (!project) {
     return (
       <div className="space-y-3 p-6">
         <h1 className="text-2xl font-bold">Edit Project</h1>
-        <p role="alert">{error?.message ?? "Project not found."}</p>
+        <p role="alert">{projectQuery.error?.message ?? "Project not found."}</p>
         <Link href="/project-management" className="text-primary underline">
           Back to projects
         </Link>
@@ -2264,6 +2266,10 @@ function ProjectForm({ project }: { project?: Project }) {
     useState<CommercialBillingModel>(
       initialDraft?.commercialBillingModel ?? project?.commercialBillingModel ??
         (project?.billingType === "Non-Billable" ? "non" : "time"),
+    );
+  const [currency, setCurrency] =
+    useState<Currency>(
+      initialDraft?.currency ?? "usa",
     );
 
   const existingLead = project?.lead;
@@ -2394,6 +2400,7 @@ function ProjectForm({ project }: { project?: Project }) {
       status,
       priority,
       commercialBillingModel,
+      currency,
       managerId: managerId ?? null,
       enforceTask,
       requirePM,
@@ -2415,7 +2422,7 @@ function ProjectForm({ project }: { project?: Project }) {
     description, domain, startDate, dueDate, status, priority,
     commercialBillingModel, managerId, enforceTask, requirePM, proactive,
     allowWeekend, teamMembers, workPackages, nextTaskId, budgetHours,
-    budgetRate, setProjectFormDraft,
+    budgetRate, currency, setProjectFormDraft,
   ]);
 
   const allocatedHours = workPackages.reduce(
@@ -2539,7 +2546,7 @@ function ProjectForm({ project }: { project?: Project }) {
 
   const addMember = () => {
     const employee = availableEmployees.find(
-      (item) => item.id === Number(newMemberId),
+      (item) => String(item.id) === newMemberId,
     );
 
     if (!employee) return;
@@ -2738,6 +2745,7 @@ function ProjectForm({ project }: { project?: Project }) {
     p-4 sm:p-6
     bg-white dark:bg-slate-900
     rounded-xl
+    text-nowrap
     border border-gray-200
     dark:border-white/15
   `;
@@ -2750,7 +2758,7 @@ function ProjectForm({ project }: { project?: Project }) {
     <div
       className=" w-full min-w-0
   p-4 sm:p-6
-  pb-56 sm:pb-48  xl:pb-32 "
+  pb-56 sm:pb-48 xl:pb-24"
     >
       <div className="space-y-2 mb-6">
         <div className="flex flex-wrap items-center gap-3">
@@ -3085,14 +3093,9 @@ function ProjectForm({ project }: { project?: Project }) {
                   ))}
                 </div>
               </div>
-              <div className="flex md:col-span-2  flex-col md:flex-row gap-4 w-full min-w-0">
-             
-
-                <div className="flex flex-1 col-span-1 min-w-0 flex-col gap-2">
-                  <label
-                    htmlFor="commercialBillingModel"
-                    className={labelClass}
-                  >
+              {/* <div className="grid w-full min-w-0 grid-cols-1 gap-4 md:col-span-2 md:grid-cols-2 xl:grid-cols-4">
+                <div className="flex min-w-0 flex-col gap-2">
+                  <label htmlFor="commercialBillingModel" className={labelClass}>
                     Commercial Billing Model
                     <span className="ml-1 text-red-500">*</span>
                   </label>
@@ -3108,67 +3111,223 @@ function ProjectForm({ project }: { project?: Project }) {
                     className={`${inputClass} w-full min-w-0`}
                     required
                   >
-                    <option value="time">
-                      Time &amp; Material (Hourly Rate)
-                    </option>
-
+                    <option value="time">Time &amp; Material (Hourly Rate)</option>
                     <option value="fixed">Fixed Fee</option>
-
                     <option value="non">Non-Billable</option>
                   </select>
                 </div>
 
-              
-<div className="flex flex-1 col-span-1 min-w-0  gap-2">
-                <div className="flex flex-1 min-w-0 flex-col gap-2">
-                  <label htmlFor="budgetHours" className={labelClass}>
-                    Budgeted Hours
-                    <span className="ml-1 text-red-500">*</span>
-                  </label>
-
-                  <input
-                    id="budgetHours"
-                    type="number"
-                    min={0}
-                    value={budgetHours}
-                    onChange={(event) =>
-                      setBudgetHours(
-                        event.target.value === ""
-                          ? ""
-                          : Number(event.target.value),
-                      )
-                    }
-                    className={`${inputClass} w-full min-w-0`}
-                    required
-                  />
-                </div>
-
-                
-
-                {projectType === "billable" && (
-                  <div className="flex flex-1 min-w-0 flex-col gap-2">
-                    <label htmlFor="budgetRate" className={labelClass}>
-                      Default Rate ($/hr)
+                <div className="grid min-w-0 grid-cols-1 gap-4 md:col-span-1 xl:col-span-3 xl:grid-cols-3">
+                  <div className="flex min-w-0 flex-col gap-2">
+                    <label htmlFor="budgetHours" className={labelClass}>
+                      Budgeted Hours
+                      <span className="ml-1 text-red-500">*</span>
                     </label>
 
                     <input
-                      id="budgetRate"
+                      id="budgetHours"
                       type="number"
                       min={0}
-                      value={budgetRate}
+                      value={budgetHours}
                       onChange={(event) =>
-                        setBudgetRate(
+                        setBudgetHours(
                           event.target.value === ""
                             ? ""
                             : Number(event.target.value),
                         )
                       }
                       className={`${inputClass} w-full min-w-0`}
+                      required
                     />
                   </div>
-                )}
-              </div>
-              </div>
+
+                  {projectType === "billable" && commercialBillingModel !== "non" && (
+                    <div className="flex items-end min-w-0 w-full gap-3">
+                      <div className="flex w-24 shrink-0 flex-col gap-2">
+                        <label htmlFor="currency" className={labelClass}>
+                          Currency
+                        </label>
+
+                        <select
+                          id="currency"
+                          value={currency}
+                          onChange={(event) =>
+                            setCurrency(event.target.value as Currency)
+                          }
+                          className={`${inputClass} w-full min-w-0`}
+                          required
+                        >
+                          <option value="india">INR</option>
+                          <option value="usa">USD</option>
+                          <option value="dinar">Dinar</option>
+                        </select>
+                      </div>
+
+                      <div className="flex min-w-0 flex-1 flex-col gap-2">
+                        <label htmlFor="budgetRate" className={labelClass}>
+                          Default Rate per Hour
+                        </label>
+
+                        <input
+                          id="budgetRate"
+                          type="number"
+                          min={0}
+                          value={budgetRate}
+                          onChange={(event) =>
+                            setBudgetRate(
+                              event.target.value === ""
+                                ? ""
+                                : Number(event.target.value),
+                            )
+                          }
+                          className={`${inputClass} w-full min-w-0`}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div> */}
+
+
+              <div className="
+  flex flex-col
+  xl:flex-row
+  xl:items-end
+  w-full min-w-0
+  md:col-span-2
+  gap-4
+">
+
+ 
+
+  <div className="flex flex-1 min-w-0 flex-col gap-2">
+    <label
+      htmlFor="commercialBillingModel"
+      className={labelClass}
+    >
+      Commercial Billing Model
+      <span className="ml-1 text-red-500">*</span>
+    </label>
+
+    <select
+      id="commercialBillingModel"
+      value={commercialBillingModel}
+      onChange={(event) =>
+        setCommercialBillingModel(
+          event.target.value as CommercialBillingModel
+        )
+      }
+      className={`${inputClass} w-full min-w-0`}
+      required
+    >
+      <option value="time">
+        Time &amp; Material (Hourly Rate)
+      </option>
+
+      <option value="fixed">Fixed Fee</option>
+
+      <option value="non">Non-Billable</option>
+    </select>
+  </div>
+
+
+ 
+
+  <div className="flex flex-1 min-w-0 flex-col gap-2">
+    <label htmlFor="budgetHours" className={labelClass}>
+      Budgeted Hours
+      <span className="ml-1 text-red-500">*</span>
+    </label>
+
+    <input
+      id="budgetHours"
+      type="number"
+      min={0}
+      value={budgetHours}
+      onChange={(event) =>
+        setBudgetHours(
+          event.target.value === ""
+            ? ""
+            : Number(event.target.value)
+        )
+      }
+      className={`${inputClass} w-full min-w-0`}
+      required
+    />
+  </div>
+
+
+  
+
+  {projectType === "billable" &&
+    commercialBillingModel !== "non" && (
+
+      <div className="
+        flex flex-1
+        items-end
+        w-full min-w-0
+        gap-2
+      ">
+
+      
+
+        <div className="
+          flex flex-col
+          w-24 shrink-0
+          gap-2
+        ">
+          <label htmlFor="currency" className={labelClass}>
+            Currency
+          </label>
+
+          <select
+            id="currency"
+            value={currency}
+            onChange={(event) =>
+              setCurrency(event.target.value as Currency)
+            }
+            className={`${inputClass} w-full min-w-0`}
+            required
+          >
+            <option value="india">INR</option>
+            <option value="usa">USD</option>
+            <option value="dinar">Dinar</option>
+          </select>
+        </div>
+
+
+       
+
+        <div className="
+          flex flex-col
+          flex-1 min-w-0
+          gap-2
+        ">
+          <label htmlFor="budgetRate" className={labelClass}>
+            Default Rate per Hour
+          </label>
+
+          <input
+            id="budgetRate"
+            type="number"
+            min={0}
+            step={0.01}
+            value={budgetRate}
+            onChange={(event) =>
+              setBudgetRate(
+                event.target.value === ""
+                  ? ""
+                  : Number(event.target.value)
+              )
+            }
+            className={`${inputClass} w-full min-w-0`}
+          />
+        </div>
+
+      </div>
+  )}
+
+</div>
               {/* <div className="flex flex-col gap-2">
                 <label className={labelClass}>Staffing Summary</label>
                 <div className="grid grid-cols-2 gap-2">

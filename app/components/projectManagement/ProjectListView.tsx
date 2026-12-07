@@ -5,6 +5,7 @@ import {
   Clock,
   Ellipsis,
   PencilLine,
+  Trash,
 } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 
@@ -23,13 +24,14 @@ import {
 
 interface ProjectListViewProps extends ProjectViewProps {
   onEditProject?: (project: Project) => void;
+  onDeleteProject?: (project: Project) => void;
   onStatusChange?: (project: Project, status: ProjectStatus) => void;
   isStatusSaving?: boolean;
 }
 
 type ProjectMenuProps = Pick<
   ProjectListViewProps,
-  "onEditProject" | "onLogTime" | "onStatusChange" | "isStatusSaving"
+  "onEditProject" | "onDeleteProject" | "onLogTime" | "onStatusChange" | "isStatusSaving"
 > & { project: Project };
 
 const statusOptions = [
@@ -48,6 +50,7 @@ const menuItemClass = `
 function ProjectMenu({
   project,
   onEditProject,
+  onDeleteProject,
   onLogTime,
   onStatusChange,
   isStatusSaving,
@@ -88,6 +91,18 @@ function ProjectMenu({
             }
           }}
         >
+          {onDeleteProject && (
+            <DropdownMenu.Item
+              className={`${menuItemClass} text-red-600 dark:text-red-400`}
+              onSelect={() => {
+                movesFocus.current = true;
+                onDeleteProject(project);
+              }}
+            >
+              <Trash size={16} aria-hidden />
+              Delete Project
+            </DropdownMenu.Item>
+          )}
           {onEditProject && <DropdownMenu.Item
             className={menuItemClass}
             onSelect={() => {
@@ -150,6 +165,7 @@ function ProjectListView({
   onProjectClick,
   onLogTime,
   onEditProject,
+  onDeleteProject,
   onStatusChange,
   isStatusSaving,
 }: ProjectListViewProps) {
@@ -173,7 +189,7 @@ function ProjectListView({
           border-collapse text-left text-sm
         "
         >
-          {/* Table Header */}
+        
 
           <thead
             className="
@@ -211,7 +227,7 @@ function ProjectListView({
             </tr>
           </thead>
 
-          {/* Table Body */}
+         
 
           <tbody
             className="
@@ -239,7 +255,7 @@ function ProjectListView({
                   "
                   onClick={() => onProjectClick(project)}
                 >
-                  {/* Project & Client */}
+               
 
                   <td className="px-5 py-5">
                     <div className="flex flex-col gap-1.5">
@@ -280,7 +296,7 @@ function ProjectListView({
                     </div>
                   </td>
 
-                  {/* Lead & Team */}
+                  
 
                   <td className="px-5 py-5">
                     <div className="flex items-center gap-3">
@@ -313,7 +329,7 @@ function ProjectListView({
                     </div>
                   </td>
 
-                  {/* Hours & Budget */}
+                 
 
                   <td className="px-5 py-5">
                     <div
@@ -426,9 +442,11 @@ function ProjectListView({
                       >
                         Log Time
                       </button>
-                      {(onEditProject || onStatusChange) && <ProjectMenu
+                
+                      {(onEditProject || onDeleteProject || onStatusChange) && <ProjectMenu
                         project={project}
                         onEditProject={onEditProject}
+                        onDeleteProject={onDeleteProject}
                         onLogTime={onLogTime}
                         onStatusChange={onStatusChange}
                         isStatusSaving={isStatusSaving}

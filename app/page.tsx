@@ -9,16 +9,6 @@
 
 import { redirect } from "next/navigation";
 
-import { isAuthBypassed } from "@/lib/auth/authConfig";
-
 export default function Home() {
-
-  if (isAuthBypassed) {
-
-    redirect("/dashboard");
-
-  }
-
   redirect("/signin");
-
 }

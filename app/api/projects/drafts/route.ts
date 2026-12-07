@@ -1,13 +1,20 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { addDevelopmentProject, updateDevelopmentProject } from "@/app/data/developmentProjects";
-import { postPyApi, putPyApi } from "@/app/lib/api/pythonApi";
-import type { CreateProjectInput, Project, SaveProjectDraftInput } from "@/app/type/projectTypes";
+import { getPyApi, patchPyApi, postPyApi } from "@/app/lib/api/pythonApi";
+import {
+  diffBackendProjectUpdate,
+  fromBackendProject,
+  getProjectLookups,
+  toBackendProjectInput,
+  toBackendProjectUpdateInput,
+  type BackendProject,
+} from "@/app/lib/api/projectBackendAdapter";
+import type { Project, SaveProjectDraftInput } from "@/app/type/projectTypes";
 import { projectDateOrderMessage, projectDatesOutOfOrder } from "@/app/utils/projectDates";
 import { withProjectWriteAccess } from "@/lib/auth/projectWriteAccess";
 
 const projectsEndpoint = process.env.PYTHON_PROJECTS_ENDPOINT || "projects";
-const draftsEndpoint = process.env.PYTHON_PROJECT_DRAFTS_ENDPOINT?.trim();
 
 async function saveDraft(
   request: NextRequest,
@@ -51,18 +58,32 @@ const saveMockDraft = (request: NextRequest) =>
 
 export const POST = withProjectWriteAccess((request, { accessToken }) =>
   saveDraft(request, (draft) => {
-    if (draftsEndpoint) {
-      return postPyApi<Project, SaveProjectDraftInput>(draftsEndpoint, draft, accessToken);
-    }
-
     const { id, project } = draft;
-    if (id) {
-      return putPyApi<Project, CreateProjectInput>(
-        `${projectsEndpoint}/${encodeURIComponent(id)}`,
-        project,
+    return getProjectLookups(accessToken).then((lookups) => {
+      if (id) {
+        return getPyApi<BackendProject>(
+          `${projectsEndpoint}/${encodeURIComponent(id)}`,
+          accessToken,
+        ).then(async (currentProject) => {
+          const desiredInput = toBackendProjectUpdateInput(project, lookups);
+          const apiInput = diffBackendProjectUpdate(currentProject, desiredInput);
+          if (Object.keys(apiInput).length === 0) return fromBackendProject(currentProject);
+
+          const updatedProject = await patchPyApi<BackendProject, typeof apiInput>(
+            `${projectsEndpoint}/${encodeURIComponent(id)}`,
+            apiInput,
+            accessToken,
+          );
+          return fromBackendProject(updatedProject);
+        });
+      }
+
+      const apiInput = toBackendProjectInput(project, lookups);
+      return postPyApi<BackendProject, typeof apiInput>(
+        projectsEndpoint,
+        apiInput,
         accessToken,
-      );
-    }
-    return postPyApi<Project, CreateProjectInput>(projectsEndpoint, project, accessToken);
+      ).then(fromBackendProject);
+    });
   }), saveMockDraft,
 );

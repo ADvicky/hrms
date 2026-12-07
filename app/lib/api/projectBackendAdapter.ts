@@ -1,0 +1,309 @@
+import "server-only";
+
+import type { CreateProjectInput, Project, ProjectStatus } from "@/app/type/projectTypes";
+import { getPyApi } from "@/app/lib/api/pythonApi";
+
+type NamedOption = { id: string; name: string; is_active: boolean };
+type BillingModelOption = NamedOption & { code: string; requires_hourly_rate: boolean };
+type DirectoryItem = {
+  id: string;
+  full_name: string;
+  work_email: string;
+  job_title: string | null;
+  department: string | null;
+};
+type DirectoryPage = { items: DirectoryItem[]; total: number; page: number; page_size: number };
+
+export type ProjectLookups = {
+  clients: NamedOption[];
+  practices: NamedOption[];
+  billingModels: BillingModelOption[];
+  employees: DirectoryItem[];
+};
+
+export type BackendProjectInput = {
+  name: string;
+  project_type: "CLIENT_BILLABLE" | "INTERNAL";
+  client_id: string | null;
+  practice_id: string | null;
+  scope_of_work: string;
+  status: string;
+  priority: string;
+  start_date: string | null;
+  target_end_date: string | null;
+  billing_model_id: string | null;
+  budgeted_hours: number;
+  default_rate: number;
+  currency: string;
+  lead_id: string | null;
+  team: { employee_id: string; role_designation: string | null; weekly_capacity_hours: number }[];
+  tasks: { title: string; estimated_hours: number; is_billable: boolean }[];
+  enforce_task_linkage: boolean;
+  require_pm_approval: boolean;
+  threshold_alerts_enabled: boolean;
+  alert_threshold_percent: number;
+  allow_weekend_logging: boolean;
+};
+
+export type BackendProjectUpdateInput = Partial<Omit<BackendProjectInput, "tasks">>;
+
+export type BackendProject = Omit<Partial<BackendProjectInput>, "team" | "tasks"> & {
+  id: string;
+  project_code?: string;
+  name: string;
+  status: string;
+  priority?: string;
+  project_type?: string;
+  client_name?: string | null;
+  practice_name?: string | null;
+  lead_name?: string | null;
+  team?: { employee_id: string; employee_name?: string; role_designation?: string | null; weekly_capacity_hours?: number }[];
+  tasks?: { id: string; code?: string | null; title: string; estimated_hours?: number; is_billable?: boolean }[];
+  weekly_capacity_total?: number;
+  staff_count?: number;
+  hours_logged?: number;
+  budgeted_hours?: number | null;
+  default_rate?: number | null;
+  start_date?: string | null;
+  target_end_date?: string | null;
+  billing_model_name?: string | null;
+  enforce_task_linkage?: boolean;
+  require_pm_approval?: boolean;
+  threshold_alerts_enabled?: boolean;
+  allow_weekend_logging?: boolean;
+};
+
+export type BackendProjectPage = {
+  items: BackendProject[];
+  total: number;
+  page: number;
+  page_size: number;
+};
+
+export async function getProjectLookups(accessToken: string): Promise<ProjectLookups> {
+  const [clients, practices, billingModels, directory] = await Promise.all([
+    getPyApi<NamedOption[]>("clients", accessToken),
+    getPyApi<NamedOption[]>("practices", accessToken),
+    getPyApi<BillingModelOption[]>("billing-models", accessToken),
+    getPyApi<DirectoryPage>("employees/directory?page=1&page_size=100", accessToken),
+  ]);
+
+  return {
+    clients: clients.filter((option) => option.is_active),
+    practices: practices.filter((option) => option.is_active),
+    billingModels: billingModels.filter((option) => option.is_active),
+    employees: directory.items,
+  };
+}
+
+function findNamedOption(options: NamedOption[], name: string) {
+  const normalized = name.trim().toLocaleLowerCase();
+  return options.find((option) => option.name.trim().toLocaleLowerCase() === normalized);
+}
+
+function findBillingModel(models: BillingModelOption[], selection: string) {
+  const tokens = selection === "time"
+    ? ["time", "hour", "t&m"]
+    : selection === "fixed"
+      ? ["fixed"]
+      : ["non", "internal"];
+
+  return models.find((model) => {
+    const value = `${model.code} ${model.name}`.toLocaleLowerCase();
+    return tokens.some((token) => value.includes(token));
+  });
+}
+
+function findEmployee(employees: DirectoryItem[], id: string | number, name: string) {
+  const idText = String(id);
+  const normalizedName = name.trim().toLocaleLowerCase();
+  return employees.find((employee) => employee.id === idText) ??
+    employees.find((employee) => employee.full_name.trim().toLocaleLowerCase() === normalizedName);
+}
+
+const statusToApi: Record<ProjectStatus, string> = {
+  Draft: "DRAFT",
+  Planning: "PLANNING",
+  "In Progress": "IN_PROGRESS",
+  "On Track": "ON_TRACK",
+  "At Risk": "AT_RISK",
+  Completed: "COMPLETED",
+};
+
+export function toBackendProjectInput(input: CreateProjectInput, lookups: ProjectLookups): BackendProjectInput {
+  const billable = input.billingType !== "Non-Billable";
+  const client = billable ? findNamedOption(lookups.clients, input.client) : undefined;
+  const practice = findNamedOption(lookups.practices, input.domain);
+  const billingModel = billable
+    ? findBillingModel(lookups.billingModels, input.commercialBillingModel ?? "time")
+    : undefined;
+  const lead = findEmployee(lookups.employees, input.managerId ?? "", input.lead);
+
+  if (billable && !client) throw new Error(`Client "${input.client}" was not found in the backend options.`);
+  if (input.domain && !practice) throw new Error(`Practice "${input.domain}" was not found in the backend options.`);
+  if (billable && !billingModel) throw new Error("The selected billing model was not found in the backend options.");
+  if (!lead) throw new Error(`Project lead "${input.lead}" was not found in the employee directory.`);
+
+  const team = (input.teamMembers ?? []).map((member) => {
+    const employee = findEmployee(lookups.employees, member.id, member.name);
+    if (!employee) throw new Error(`Team member "${member.name}" was not found in the employee directory.`);
+    return {
+      employee_id: employee.id,
+      role_designation: member.role || member.designation || null,
+      weekly_capacity_hours: Number(member.hours) || 0,
+    };
+  });
+
+  return {
+    name: input.name,
+    project_type: billable ? "CLIENT_BILLABLE" : "INTERNAL",
+    client_id: client?.id ?? null,
+    practice_id: practice?.id ?? null,
+    scope_of_work: input.description,
+    status: statusToApi[input.status],
+    priority: (input.priority ?? "Medium").toUpperCase(),
+    start_date: input.startDate || null,
+    target_end_date: input.dueDate || null,
+    billing_model_id: billingModel?.id ?? null,
+    budgeted_hours: input.budgetHours,
+    default_rate: input.billingRate ?? 0,
+    currency: "USD",
+    lead_id: lead.id,
+    team,
+    tasks: (input.workPackages ?? []).filter((task) => task.name.trim()).map((task) => ({
+      title: task.name.trim(),
+      estimated_hours: Number(task.hours ?? task.estimatedHours) || 0,
+      is_billable: task.billable ?? task.billing === "Billable",
+    })),
+    enforce_task_linkage: input.enforceTask ?? input.governance?.taskLinkage ?? false,
+    require_pm_approval: input.requirePM ?? input.governance?.pmApproval ?? false,
+    threshold_alerts_enabled: input.proactive ?? input.governance?.budgetAlert ?? false,
+    alert_threshold_percent: 80,
+    allow_weekend_logging: input.allowWeekend ?? input.governance?.weekendLogging ?? false,
+  };
+}
+
+export function toBackendProjectUpdateInput(
+  input: CreateProjectInput,
+  lookups: ProjectLookups,
+): BackendProjectUpdateInput {
+  const { tasks, ...updateInput } = toBackendProjectInput(input, lookups);
+  void tasks;
+  return updateInput;
+}
+
+function comparableProjectValue(key: string, value: unknown): unknown {
+  if (value === undefined || value === null) return null;
+
+  if (key === "team" && Array.isArray(value)) {
+    return value
+      .map((member) => {
+        const teamMember = member as {
+          employee_id: string;
+          role_designation?: string | null;
+          weekly_capacity_hours?: number | string | null;
+        };
+        return {
+          employee_id: teamMember.employee_id,
+          role_designation: teamMember.role_designation ?? null,
+          weekly_capacity_hours: Number(teamMember.weekly_capacity_hours) || 0,
+        };
+      })
+      .sort((left, right) => left.employee_id.localeCompare(right.employee_id));
+  }
+
+  if (["budgeted_hours", "default_rate", "alert_threshold_percent"].includes(key)) {
+    const numericValue = Number(value);
+    return Number.isFinite(numericValue) ? numericValue : value;
+  }
+
+  return value;
+}
+
+export function diffBackendProjectUpdate(
+  current: BackendProject,
+  desired: BackendProjectUpdateInput,
+): BackendProjectUpdateInput {
+  const currentRecord = current as Record<string, unknown>;
+  const desiredRecord = desired as Record<string, unknown>;
+  const changedFields: Record<string, unknown> = {};
+
+  for (const [key, desiredValue] of Object.entries(desiredRecord)) {
+    if (
+      JSON.stringify(comparableProjectValue(key, currentRecord[key])) !==
+      JSON.stringify(comparableProjectValue(key, desiredValue))
+    ) {
+      changedFields[key] = desiredValue;
+    }
+  }
+
+  return changedFields as BackendProjectUpdateInput;
+}
+
+function projectStatus(status: string): ProjectStatus {
+  const statuses: Record<string, ProjectStatus> = {
+    DRAFT: "Draft",
+    PLANNING: "Planning",
+    IN_PROGRESS: "In Progress",
+    ON_TRACK: "On Track",
+    AT_RISK: "At Risk",
+    COMPLETED: "Completed",
+  };
+  return statuses[status] ?? "Planning";
+}
+
+export function fromBackendProject(project: BackendProject): Project {
+  const isInternal = project.project_type === "INTERNAL";
+  const workPackages = (project.tasks ?? []).map((task) => ({
+    id: task.id,
+    taskCode: task.code ?? task.id,
+    name: task.title,
+    estimatedHours: task.estimated_hours ?? 0,
+    hours: task.estimated_hours ?? 0,
+    billable: task.is_billable ?? !isInternal,
+    billing: task.is_billable === false || isInternal ? "Internal" as const : "Billable" as const,
+  }));
+  const teamMembers = (project.team ?? []).map((member) => ({
+    id: member.employee_id,
+    name: member.employee_name ?? member.employee_id,
+    designation: member.role_designation ?? "Team Member",
+    role: member.role_designation ?? "Team Member",
+    hours: member.weekly_capacity_hours ?? 0,
+    weeklyHours: member.weekly_capacity_hours ?? 0,
+  }));
+  const billingName = project.billing_model_name?.toLocaleLowerCase() ?? "";
+  const commercialBillingModel = billingName.includes("fixed") ? "fixed" : isInternal ? "non" : "time";
+
+  return {
+    id: project.id,
+    name: project.name,
+    client: project.client_name ?? "Internal",
+    description: project.scope_of_work ?? "",
+    domain: project.practice_name ?? "General",
+    lead: project.lead_name ?? "",
+    staff: project.staff_count ?? teamMembers.length,
+    weeklyHours: project.weekly_capacity_total ?? teamMembers.reduce((sum, member) => sum + member.weeklyHours, 0),
+    loggedHours: project.hours_logged ?? 0,
+    budgetHours: project.budgeted_hours ?? 0,
+    status: projectStatus(project.status),
+    priority: project.priority ? project.priority.charAt(0) + project.priority.slice(1).toLocaleLowerCase() as Project["priority"] : undefined,
+    dueDate: project.target_end_date ?? "",
+    startDate: project.start_date ?? undefined,
+    managerId: project.lead_id ?? undefined,
+    billingType: isInternal ? "Non-Billable" : "Billable",
+    billingRate: project.default_rate ?? undefined,
+    commercialBillingModel,
+    workPackages,
+    teamMembers,
+    enforceTask: project.enforce_task_linkage,
+    requirePM: project.require_pm_approval,
+    proactive: project.threshold_alerts_enabled,
+    allowWeekend: project.allow_weekend_logging,
+    governance: {
+      taskLinkage: project.enforce_task_linkage ?? false,
+      pmApproval: project.require_pm_approval ?? false,
+      budgetAlert: project.threshold_alerts_enabled ?? false,
+      weekendLogging: project.allow_weekend_logging ?? false,
+    },
+  };
+}

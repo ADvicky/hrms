@@ -15,6 +15,7 @@ import type { CreateProjectInput, Project } from "@/app/type/projectTypes";
 import { projectDatesOutOfOrder } from "@/app/utils/projectDates";
 
 const storageDirectory = join(process.cwd(), ".development-data", "projects");
+const deletedProjectIdsPath = join(storageDirectory, "_deleted-projects.json");
 
 interface StoredProject {
   project: Project;
@@ -24,6 +25,29 @@ interface StoredProject {
 function projectFilePath(projectId: string) {
   const hash = createHash("sha256").update(projectId).digest("hex");
   return join(storageDirectory, `${hash}.json`);
+}
+
+async function getDeletedProjectIds(): Promise<Set<string>> {
+  try {
+    const ids = JSON.parse(await readFile(deletedProjectIdsPath, "utf8")) as unknown;
+    return new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : []);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return new Set();
+    throw error;
+  }
+}
+
+async function saveDeletedProjectIds(ids: Set<string>) {
+  const temporaryPath = `${deletedProjectIdsPath}.${randomUUID()}.tmp`;
+  await mkdir(storageDirectory, { recursive: true });
+
+  try {
+    await writeFile(temporaryPath, JSON.stringify([...ids]));
+    await rename(temporaryPath, deletedProjectIdsPath);
+  } catch (error) {
+    await rm(temporaryPath, { force: true });
+    throw error;
+  }
 }
 
 async function readStoredProject(filePath: string): Promise<StoredProject | null> {
@@ -50,11 +74,14 @@ async function saveStoredProject(project: Project, createdAt: number) {
 }
 
 export async function getDevelopmentProjects(): Promise<Project[]> {
+  const deletedProjectIds = await getDeletedProjectIds();
   let files: string[];
   try {
     files = await readdir(storageDirectory);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [...initialProjects];
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return initialProjects.filter(({ id }) => !deletedProjectIds.has(id));
+    }
     throw error;
   }
 
@@ -64,7 +91,7 @@ export async function getDevelopmentProjects(): Promise<Project[]> {
       .map((file) => readStoredProject(join(storageDirectory, file))),
   )).filter((entry) => entry !== null);
   const projectsById = new Map(storedProjects.map((entry) => [entry.project.id, entry]));
-  const seededProjects = initialProjects.map((project) => {
+  const seededProjects = initialProjects.filter(({ id }) => !deletedProjectIds.has(id)).map((project) => {
     const savedProject = projectsById.get(project.id)?.project;
     projectsById.delete(project.id);
     return savedProject ?? project;
@@ -74,6 +101,22 @@ export async function getDevelopmentProjects(): Promise<Project[]> {
     .map(({ project }) => project);
 
   return [...newProjects, ...seededProjects];
+}
+
+export async function deleteDevelopmentProject(projectId: string): Promise<boolean> {
+  const storedProject = await readStoredProject(projectFilePath(projectId));
+  const isSeedProject = initialProjects.some(({ id }) => id === projectId);
+  if (!storedProject && !isSeedProject) return false;
+
+  await rm(projectFilePath(projectId), { force: true });
+
+  if (isSeedProject) {
+    const deletedProjectIds = await getDeletedProjectIds();
+    deletedProjectIds.add(projectId);
+    await saveDeletedProjectIds(deletedProjectIds);
+  }
+
+  return true;
 }
 
 export async function addDevelopmentProject(

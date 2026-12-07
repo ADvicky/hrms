@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getServerSession } from "next-auth";
+import { getToken } from "next-auth/jwt";
 import { NextResponse, type NextRequest } from "next/server";
 import { withAuthApi } from "@/lib/middleware/withAuthApi";
 import { authOptions } from "./auth";
@@ -13,12 +14,15 @@ export function withProjectWriteAccess(
   production: Parameters<typeof withAuthApi>[0],
   development: (request: NextRequest) => Promise<Response>,
 ) {
-  if (!isAuthBypassed) {
-    return withAuthApi(async (request, context) =>
-      canManageProjects(context.role) ? production(request, context) : denied());
-  }
+  const authenticatedHandler = withAuthApi(async (request, context) =>
+    canManageProjects(context.role) ? production(request, context) : denied());
+
+  if (!isAuthBypassed) return authenticatedHandler;
 
   return async (request: NextRequest) => {
+    const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+    if (token?.access_token) return authenticatedHandler(request);
+
     const session = await getServerSession(authOptions);
     if (!session?.user?.id || session.refreshError) {
       return NextResponse.json({ message: "Sign in to manage projects." }, { status: 401 });

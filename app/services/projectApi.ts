@@ -56,6 +56,13 @@ export function getProjects(): Promise<Project[]> {
   });
 }
 
+export function getProjectById(id: string): Promise<Project> {
+  return request<Project>(`${API_URL}/${encodeURIComponent(id)}`, {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
 export function getProjectCreationDefaults(): Promise<ProjectCreationDefaults> {
   return request<ProjectCreationDefaults>(CREATE_DEFAULTS_API_URL, {
     method: "GET",
@@ -85,8 +92,14 @@ export function updateProject(
   data: CreateProjectInput,
 ): Promise<Project> {
   return request<Project>(`${API_URL}/${encodeURIComponent(id)}`, {
-    method: "PUT",
+    method: "PATCH",
     body: JSON.stringify(data),
+  });
+}
+
+export function deleteProject(id: string): Promise<{ success: boolean }> {
+  return request<{ success: boolean }>(`${API_URL}/${encodeURIComponent(id)}`, {
+    method: "DELETE",
   });
 }
 

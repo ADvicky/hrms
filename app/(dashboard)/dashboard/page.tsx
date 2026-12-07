@@ -67,7 +67,7 @@ export default function DashboardPage() {
       <div className="flex min-w-0 flex-col space-y-2 px-1">
         <AttendanceOverview />
          <div className="min-w-0 px-2">
-    {/* <PayRole /> */}
+
   </div>
       </div>
 

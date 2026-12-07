@@ -79,8 +79,9 @@ const { showPassword, toggle, inputType } = useShowPassword();
     try {
 
       const result = await signIn("credentials", {
-        username: email,
+        identifier: email,
         password,
+        callbackUrl: "/dashboard",
         redirect: false,
       });
 

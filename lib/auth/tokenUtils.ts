@@ -6,9 +6,16 @@ export function getCurrentTime(): number {
 
 
 export function getTokenExpiry(
-  expiresAt?: number,
+  expiresAt?: number | string,
   expiresIn?: number
 ): number {
+
+  if (typeof expiresAt === "string") {
+    const parsedExpiry = Date.parse(expiresAt);
+    if (Number.isFinite(parsedExpiry)) {
+      return Math.floor(parsedExpiry / 1000);
+    }
+  }
 
   // Expiration already provided
   if (
