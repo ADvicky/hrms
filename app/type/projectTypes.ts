@@ -111,6 +111,7 @@ export interface WorkPackage {
   taskCode?: string;
   hours?: number;
   billable?: boolean;
+  status?: string;
 }
 
 
@@ -139,6 +140,29 @@ export interface ProjectFormWorkPackage {
   name: string;
   hours: number | "";
   billable: boolean;
+  status?: string;
+}
+
+export interface ProjectTaskInput {
+  title: string;
+  estimated_hours: number;
+  is_billable: boolean;
+}
+
+export interface ProjectTaskUpdateInput {
+  title?: string;
+  estimated_hours?: number;
+  is_billable?: boolean;
+  status?: string;
+}
+
+export interface ProjectTaskApiResponse {
+  id: string;
+  code?: string;
+  title: string;
+  estimated_hours: number;
+  is_billable: boolean;
+  status?: string;
 }
 
 export interface ProjectStaffMember {
@@ -238,6 +262,35 @@ export interface ProjectViewProps {
   totalProjects: number;
   onProjectClick: (project: Project) => void;
   onLogTime: (project: Project) => void;
+  page: number;
+  pageSize: number;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (pageSize: number) => void;
+}
+
+export interface ProjectPage {
+  items: Project[];
+  total: number;
+  page: number;
+  page_size: number;
+  status_counts: Record<string, number>;
+  domains: string[];
+  clients: { id: string; name: string }[];
+}
+
+export interface ProjectSummary {
+  active_projects: number;
+  org_active_projects: number;
+  assigned_people: number;
+  team_utilization_percent: number;
+  utilization_target_percent: number;
+  hours_logged: number;
+  hours_budget: number;
+  burned_percent: number;
+  on_schedule_percent: number;
+  on_track: number;
+  at_risk: number;
+  planning: number;
 }
 
 

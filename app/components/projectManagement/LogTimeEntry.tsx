@@ -6,7 +6,7 @@ import { Building2, CalendarDays, CircleCheck, Clock, Laptop, MapPin, Minus, Plu
 import { toast } from "sonner";
 import { saveTimesheetActivity } from "@/app/services/timesheetActivity";
 import { taskStatuses } from "@/app/type/timesheetActivity";
-import type { Project } from "@/app/type/projectTypes";
+import type { Project } from "@/app/type/timesheetTypes";
 import type { TaskStatus, WorkMode } from "@/app/type/timesheetTypes";
 import { calculateTaskHours, timeToMinutes } from "@/app/utils/dailyTaskUtils";
 import { getDateKey, getWeekDays } from "@/app/utils/timesheetUtils";
@@ -39,21 +39,20 @@ const quietButton = "rounded-lg bg-secondary/8 text-foreground transition-colors
 export default function LogTimeEntry({ project, onSuccess, projects, onProjectChange }: LogTimeEntryProps) {
   const queryClient = useQueryClient();
   const [date, setDate] = useState(() => getDateKey(new Date()));
-  const [taskId, setTaskId] = useState("");
+  const [taskId, setTaskId] = useState(project.tasks[0]?.id ?? "");
   const [taskStatus, setTaskStatus] = useState<TaskStatus>("In Progress");
   const [mode, setMode] = useState<"duration" | "range">("duration");
   const [startTime, setStartTime] = useState("09:30");
   const [endTime, setEndTime] = useState("13:30");
   const [duration, setDuration] = useState("4");
   const [location, setLocation] = useState<WorkMode>("Remote");
-  const [assignedBy, setAssignedBy] = useState("");
+  const [assignedBy, setAssignedBy] = useState(project.defaultAssignedById ?? project.assignableBy?.[0]?.id ?? "");
   const [description, setDescription] = useState("");
-  const [billable, setBillable] = useState(project.billingType === "Billable");
+  const [billable, setBillable] = useState(project.billable ?? false);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const members = [...new Set([project.lead, ...(project.teamMembers ?? []).map(member => member.name)])];
-  const remainingHours = project.budgetHours - project.loggedHours;
+  const remainingHours = project.remainingHours;
   const selectedDate = new Date(`${date}T00:00:00`);
   const weekDays = Number.isFinite(selectedDate.getTime()) ? getWeekDays(selectedDate) : [];
   const durationHours = Number(duration);
@@ -82,7 +81,7 @@ export default function LogTimeEntry({ project, onSuccess, projects, onProjectCh
       return;
     }
     const weekday = selectedDate.getDay();
-    if ((project.allowWeekend ?? project.governance?.weekendLogging) === false && (weekday === 0 || weekday === 6)) {
+    if (project.allowWeekendLogging === false && (weekday === 0 || weekday === 6)) {
       setMessage("Weekend logging is blocked.");
       return;
     }
@@ -94,12 +93,12 @@ export default function LogTimeEntry({ project, onSuccess, projects, onProjectCh
         action: "log",
         entry: {
           projectId: project.id, taskId, date, taskStatus,
-          assignedBy: assignedBy || project.lead,
+          assignedBy: assignedBy || project.defaultAssignedById || "",
           hours: totalHours,
           startTime: mode === "range" ? startTime : null,
           endTime: mode === "range" ? endTime : null,
           location,
-          billable: project.billingType === "Billable" && billable,
+          billable: Boolean(project.billable && billable),
           description: description.trim(),
         },
       });
@@ -149,26 +148,27 @@ export default function LogTimeEntry({ project, onSuccess, projects, onProjectCh
           <div className={fieldClass}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <label htmlFor="log-project" className={labelClass}>Project &amp; Client *</label>
-              <span className="text-sm font-medium text-secondary">{remainingHours}h left</span>
+              <span className="text-sm font-medium text-secondary">{remainingHours == null ? "Hours left unavailable" : `${remainingHours}h left`}</span>
             </div>
             {projects && onProjectChange ? (
               <select id="log-project" aria-label="Project & Client" className={inputClass} value={project.id} onChange={event => {
-                setTaskId("");
-                setAssignedBy("");
-                setBillable(projects.find(option => option.id === event.target.value)?.billingType !== "Non-Billable");
+                const selectedProject = projects.find(option => option.id === event.target.value);
+                setTaskId(selectedProject?.tasks[0]?.id ?? "");
+                setAssignedBy(selectedProject?.defaultAssignedById ?? selectedProject?.assignableBy?.[0]?.id ?? "");
+                setBillable(selectedProject?.billable ?? false);
                 onProjectChange(event.target.value);
               }}>
-                {projects.map(option => <option key={option.id} value={option.id}>{option.id} · {option.name}</option>)}
+                {projects.map(option => <option key={option.id} value={option.id}>{option.name}{option.client ? ` · ${option.client}` : ""}</option>)}
               </select>
-            ) : <input id="log-project" readOnly value={`${project.id} · ${project.name}`} className={inputClass} />}
-            <p className="text-sm text-gray-600 dark:text-gray-300">{[project.client, project.billingType, project.status].filter(Boolean).join(" · ")}</p>
+            ) : <input id="log-project" readOnly value={`${project.name}${project.client ? ` · ${project.client}` : ""}`} className={inputClass} />}
+            <p className="text-sm text-gray-600 dark:text-gray-300">{[project.client, project.billingModelName, project.status].filter(Boolean).join(" · ")}</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className={fieldClass}>
               <span className={labelClass}>Task / Work Package</span>
-              <select required={project.governance?.taskLinkage} value={taskId} onChange={event => setTaskId(event.target.value)} className={inputClass}>
+              <select required={project.taskLinkageRequired} value={taskId} onChange={event => setTaskId(event.target.value)} className={inputClass}>
                 <option value="">Select Task</option>
-                {project.workPackages?.map(task => <option key={task.id} value={task.id}>{task.taskCode ?? task.id} · {task.name}</option>)}
+                {project.tasks.map(task => <option key={task.id} value={task.id}>{task.name}</option>)}
               </select>
             </label>
             <label className={fieldClass}>
@@ -183,8 +183,9 @@ export default function LogTimeEntry({ project, onSuccess, projects, onProjectCh
           </div>
           <label className={fieldClass}>
             <span className={labelClass}>Task Assigned by</span>
-            <select value={assignedBy || project.lead} onChange={event => setAssignedBy(event.target.value)} className={inputClass}>
-              {members.map(member => <option key={member}>{member}</option>)}
+            <select value={assignedBy} onChange={event => setAssignedBy(event.target.value)} className={inputClass}>
+              <option value="">Select an assigner</option>
+              {project.assignableBy?.map(person => <option key={person.id} value={person.id}>{person.fullName}{person.jobTitle ? ` · ${person.jobTitle}` : ""}</option>)}
             </select>
           </label>
         </div>
@@ -238,10 +239,10 @@ export default function LogTimeEntry({ project, onSuccess, projects, onProjectCh
             <label className="flex min-h-16 items-center justify-between gap-3 rounded-xl border border-secondary/20 bg-white px-3 py-2.5 dark:border-white/15 dark:bg-slate-800">
               <span>
                 <span className="block font-medium">Billable Time</span>
-                <span className="block text-sm text-gray-600 dark:text-gray-300">{project.billingType === "Billable" ? `Auto-filled from ${project.id}` : "Locked to Non-Billable by project"}</span>
+                <span className="block text-sm text-gray-600 dark:text-gray-300">{!project.billable ? "Locked to Non-Billable by project" : project.billableLocked ? "Locked to Billable by project" : `Billable based on ${project.billingModelName || "project settings"}`}</span>
               </span>
               <span className="relative inline-flex shrink-0">
-                <input aria-label="Billable Time" role="switch" type="checkbox" disabled={project.billingType !== "Billable"} checked={project.billingType === "Billable" && billable} onChange={event => setBillable(event.target.checked)} className="peer sr-only" />
+                <input aria-label="Billable Time" role="switch" type="checkbox" disabled={!project.billable || project.billableLocked} checked={Boolean(project.billable && billable)} onChange={event => setBillable(event.target.checked)} className="peer sr-only" />
                 <span aria-hidden className="relative h-7 w-12 rounded-full bg-gray-300 after:absolute after:top-1 after:left-1 after:size-5 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-secondary peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-secondary peer-disabled:opacity-50" />
               </span>
             </label>
@@ -267,7 +268,7 @@ export default function LogTimeEntry({ project, onSuccess, projects, onProjectCh
         <textarea id="log-description" required minLength={10} maxLength={5000} rows={4} value={description} onChange={event => setDescription(event.target.value)} placeholder="Describe completed deliverables, ticket IDs, or milestone progress…" className={`${inputClass} bg-secondary/4`} />
       </div>
 
-      {validHours && Number.isFinite(remainingHours) && (totalHours > remainingHours ? (
+      {validHours && remainingHours != null && (totalHours > remainingHours ? (
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-base text-amber-800">Warning: This entry exceeds the remaining project hours budget.</p>
       ) : (
         <div className="flex items-start gap-3 rounded-xl border border-secondary/20 bg-secondary/5 px-4 py-3">

@@ -11,7 +11,13 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { initialProjects } from "@/app/data/projectData";
-import type { CreateProjectInput, Project } from "@/app/type/projectTypes";
+import type {
+  CreateProjectInput,
+  Project,
+  ProjectTaskInput,
+  ProjectTaskUpdateInput,
+  WorkPackage,
+} from "@/app/type/projectTypes";
 import { projectDatesOutOfOrder } from "@/app/utils/projectDates";
 
 const storageDirectory = join(process.cwd(), ".development-data", "projects");
@@ -71,6 +77,97 @@ async function saveStoredProject(project: Project, createdAt: number) {
     await rm(temporaryPath, { force: true });
     throw error;
   }
+}
+
+async function getDevelopmentProject(projectId: string) {
+  const stored = await readStoredProject(projectFilePath(projectId));
+  const project = stored?.project ?? initialProjects.find(({ id }) => id === projectId);
+  return project ? { project, createdAt: stored?.createdAt ?? Date.now() } : null;
+}
+
+export async function addDevelopmentProjectTask(
+  projectId: string,
+  input: ProjectTaskInput,
+): Promise<WorkPackage | null> {
+  const existing = await getDevelopmentProject(projectId);
+  if (!existing) return null;
+
+  const tasks = existing.project.workPackages ?? [];
+  const usedCodes = new Set(tasks.map((task) => task.taskCode));
+  let taskNumber = 101;
+  while (usedCodes.has(`TSK-${taskNumber}`)) taskNumber += 1;
+
+  const task: WorkPackage = {
+    id: randomUUID(),
+    taskCode: `TSK-${taskNumber}`,
+    name: input.title,
+    estimatedHours: input.estimated_hours,
+    hours: input.estimated_hours,
+    billable: input.is_billable,
+    billing: input.is_billable ? "Billable" : "Internal",
+    status: "NOT_STARTED",
+  };
+
+  await saveStoredProject(
+    { ...existing.project, workPackages: [...tasks, task] },
+    existing.createdAt,
+  );
+  return task;
+}
+
+export async function updateDevelopmentProjectTask(
+  projectId: string,
+  taskId: string,
+  input: ProjectTaskUpdateInput,
+): Promise<WorkPackage | null> {
+  const existing = await getDevelopmentProject(projectId);
+  if (!existing) return null;
+
+  const tasks = existing.project.workPackages ?? [];
+  const taskIndex = tasks.findIndex((task) => task.id === taskId);
+  if (taskIndex < 0) return null;
+
+  const currentTask = tasks[taskIndex];
+  const updatedTask: WorkPackage = {
+    ...currentTask,
+    ...(input.title !== undefined ? { name: input.title } : {}),
+    ...(input.estimated_hours !== undefined
+      ? { estimatedHours: input.estimated_hours, hours: input.estimated_hours }
+      : {}),
+    ...(input.is_billable !== undefined
+      ? {
+          billable: input.is_billable,
+          billing: input.is_billable ? "Billable" : "Internal",
+        }
+      : {}),
+    ...(input.status !== undefined ? { status: input.status } : {}),
+  };
+
+  const updatedTasks = [...tasks];
+  updatedTasks[taskIndex] = updatedTask;
+  await saveStoredProject(
+    { ...existing.project, workPackages: updatedTasks },
+    existing.createdAt,
+  );
+  return updatedTask;
+}
+
+export async function deleteDevelopmentProjectTask(
+  projectId: string,
+  taskId: string,
+): Promise<boolean> {
+  const existing = await getDevelopmentProject(projectId);
+  if (!existing) return false;
+
+  const tasks = existing.project.workPackages ?? [];
+  const updatedTasks = tasks.filter((task) => task.id !== taskId);
+  if (updatedTasks.length === tasks.length) return false;
+
+  await saveStoredProject(
+    { ...existing.project, workPackages: updatedTasks },
+    existing.createdAt,
+  );
+  return true;
 }
 
 export async function getDevelopmentProjects(): Promise<Project[]> {

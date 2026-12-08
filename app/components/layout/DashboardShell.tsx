@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import NavBar from "@/app/components/layout/NavBar";
 import Sidebar from "@/app/components/layout/Sidebar";
+import BreadcrumbHeader from "@/app/components/layout/BreadcrumbHeader";
 
 type DashboardShellProps = { children: ReactNode; role: string; email: string; name: string };
 
@@ -47,6 +48,14 @@ export default function DashboardShell({ children, role, email, name }: Dashboar
                 </button>
               </>
             } />
+            <Suspense fallback={
+              <div aria-hidden="true">
+                <div className="h-14 border-b border-emerald-100 bg-white dark:border-white/10 dark:bg-slate-900" />
+                <div className="h-12 bg-[#f4f8f5] dark:bg-slate-950/60" />
+              </div>
+            }>
+              <BreadcrumbHeader />
+            </Suspense>
             {children}
           </div>
         </main>

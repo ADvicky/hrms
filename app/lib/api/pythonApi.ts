@@ -171,6 +171,21 @@ export async function getPyApi<T>(
 
 }
 
+export async function getPyTextApi(
+  url: string,
+  accessToken?: string,
+): Promise<string> {
+  const response = await pythonApi.get<string>(url, {
+    responseType: "text",
+    headers: {
+      Accept: "text/csv, text/plain",
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
+  });
+
+  return response.data;
+}
+
 
 // POST API
 export async function postPyApi<T, D = unknown>(

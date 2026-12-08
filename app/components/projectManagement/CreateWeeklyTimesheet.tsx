@@ -10,8 +10,9 @@ import {
   CircleCheck,
 } from "lucide-react";
 
-import type { Project } from "@/app/type/projectTypes";
+import type { Project } from "@/app/type/timesheetTypes";
 import { addDays, getDateKey, getWeekStart } from "@/app/utils/timesheetUtils";
+import { cn } from "@/lib/utils";
 
 export type InitializeMode = "auto" | "copy" | "blank";
 export type WeeklyInitialization = { date: Date; mode: InitializeMode; note: string };
@@ -82,7 +83,7 @@ export default function CreateWeeklyTimesheet({
   ])].sort();
 
   const [initializeMode, setInitializeMode] =
-    useState<InitializeMode>("auto");
+    useState<InitializeMode>("blank");
 
   const [note, setNote] = useState("");
 
@@ -153,14 +154,12 @@ export default function CreateWeeklyTimesheet({
               {memberName ?? `${project.lead} (Project Lead)`}
             </option>
 
-            {!memberName && project.teamMembers
-              ?.filter((item) => item.name !== project.lead)
-              .map((item) => (
-
-                <option key={item.id} value={item.name}>
-                  {item.name} ({item.role})
+            {!memberName && project.assignees
+              ?.filter((assignee) => assignee !== project.lead)
+              .map((assignee) => (
+                <option key={assignee} value={assignee}>
+                  {assignee}
                 </option>
-
               ))}
 
           </select>
@@ -224,27 +223,27 @@ export default function CreateWeeklyTimesheet({
 
           const isSelected =
             initializeMode === option.value;
+          const isDisabled = option.value === "auto";
 
           return (
 
             <button
               key={option.value}
               type="button"
+              disabled={isDisabled}
               aria-pressed={isSelected}
               onClick={() =>
                 setInitializeMode(option.value)
               }
-              className={`
-                flex items-start gap-4
-                w-full p-5
-                text-left rounded-xl
-                border cursor-pointer
-                transition-colors
-
-                ${isSelected
+              className={cn(
+                "flex w-full items-start gap-4 rounded-xl border p-5 text-left transition-colors",
+                isSelected
                   ? "border-primary bg-primary/5"
-                  : "border-gray-200 dark:border-white/15"}
-              `}
+                  : "border-gray-200 dark:border-white/15",
+                isDisabled
+                  ? "cursor-not-allowed opacity-50"
+                  : "cursor-pointer",
+              )}
             >
 
               <Icon

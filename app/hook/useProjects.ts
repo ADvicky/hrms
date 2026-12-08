@@ -9,20 +9,32 @@ import {
 
 import {
   getProjectById,
+  getProjectPage,
+  getProjectSummary,
   getProjects,
   getProjectStaff,
   createProject,
+  addProjectTask,
   deleteProject,
+  deleteProjectTask,
   saveProjectDraft,
   updateProject,
+  updateProjectTask,
 } from "@/app/services/projectApi";
-import type { CreateProjectInput, Project } from "@/app/type/projectTypes";
+import type {
+  CreateProjectInput,
+  Project,
+  ProjectTaskInput,
+  ProjectTaskUpdateInput,
+} from "@/app/type/projectTypes";
+import type { ProjectPageQuery } from "@/app/services/projectApi";
 import { useSession } from "next-auth/react";
 
 // Query key
 export const projectKeys = {
   all: ["projects"] as const,
   viewer: (userId?: string) => ["projects", userId] as const,
+  summary: (userId?: string) => ["project-summary", userId] as const,
   detail: (userId: string | undefined, projectId: string) => ["project", userId, projectId] as const,
 };
 
@@ -34,7 +46,10 @@ function syncSavedProject(queryClient: QueryClient, savedProject: Project, userI
       ? projects.map((project) => project.id === savedProject.id ? savedProject : project)
       : [savedProject, ...projects];
   });
-  return queryClient.invalidateQueries({ queryKey: projectKeys.all });
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: projectKeys.all }),
+    queryClient.invalidateQueries({ queryKey: ["project-summary"] }),
+  ]);
 }
 
 // ======================================
@@ -50,12 +65,44 @@ export function useProjects() {
   });
 }
 
+export function useProjectPage(query: ProjectPageQuery) {
+  const { data: session, status } = useSession();
+  return useQuery({
+    queryKey: [
+      ...projectKeys.viewer(session?.user?.id),
+      "page",
+      query.page,
+      query.pageSize,
+      query.search ?? "",
+      query.status ?? "",
+      query.domain ?? "",
+      query.clientName ?? "",
+      query.sort ?? "",
+      query.order ?? "",
+    ],
+    queryFn: () => getProjectPage(query),
+    placeholderData: (previousPage) => previousPage,
+    enabled: status !== "loading",
+  });
+}
+
+export function useProjectSummary() {
+  const { data: session, status } = useSession();
+  return useQuery({
+    queryKey: projectKeys.summary(session?.user?.id),
+    queryFn: getProjectSummary,
+    enabled: status !== "loading",
+  });
+}
+
 export function useProjectById(projectId: string, enabled = true) {
   const { data: session, status } = useSession();
   return useQuery({
     queryKey: projectKeys.detail(session?.user?.id, projectId),
     queryFn: () => getProjectById(projectId),
     enabled: status === "authenticated" && enabled,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 }
 
@@ -80,9 +127,10 @@ export function useCreateProject() {
     mutationFn: createProject,
 
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: projectKeys.all,
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: projectKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ["project-summary"] }),
+      ]);
     },
   });
 }
@@ -103,13 +151,70 @@ export function useUpdateProject() {
   });
 }
 
+function invalidateProjectTaskQueries(
+  queryClient: QueryClient,
+  userId: string | undefined,
+  projectId: string,
+) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: projectKeys.all }),
+    queryClient.invalidateQueries({ queryKey: projectKeys.detail(userId, projectId) }),
+  ]);
+}
+
+export function useAddProjectTask() {
+  const queryClient = useQueryClient();
+  const { data: session } = useSession();
+
+  return useMutation({
+    mutationFn: ({ projectId, task }: { projectId: string; task: ProjectTaskInput }) =>
+      addProjectTask(projectId, task),
+    onSuccess: (_task, { projectId }) =>
+      invalidateProjectTaskQueries(queryClient, session?.user?.id, projectId),
+  });
+}
+
+export function useUpdateProjectTask() {
+  const queryClient = useQueryClient();
+  const { data: session } = useSession();
+
+  return useMutation({
+    mutationFn: ({
+      projectId,
+      taskId,
+      task,
+    }: {
+      projectId: string;
+      taskId: string;
+      task: ProjectTaskUpdateInput;
+    }) => updateProjectTask(projectId, taskId, task),
+    onSuccess: (_task, { projectId }) =>
+      invalidateProjectTaskQueries(queryClient, session?.user?.id, projectId),
+  });
+}
+
+export function useDeleteProjectTask() {
+  const queryClient = useQueryClient();
+  const { data: session } = useSession();
+
+  return useMutation({
+    mutationFn: ({ projectId, taskId }: { projectId: string; taskId: string }) =>
+      deleteProjectTask(projectId, taskId),
+    onSuccess: (_result, { projectId }) =>
+      invalidateProjectTaskQueries(queryClient, session?.user?.id, projectId),
+  });
+}
+
 export function useDeleteProject() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: deleteProject,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: projectKeys.all });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: projectKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ["project-summary"] }),
+      ]);
     },
   });
 }

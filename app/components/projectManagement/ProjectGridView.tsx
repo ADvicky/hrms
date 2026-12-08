@@ -1,6 +1,7 @@
 import { FolderKanban, Pencil, Trash2 } from "lucide-react";
 
 import type { Project, ProjectViewProps } from "../../type/projectTypes";
+import ProjectPagination from "./ProjectPagination";
 
 import { getBudgetPercentage, getInitials, statusConfig } from "@/app/utils/projectUtils";
 
@@ -16,6 +17,10 @@ function ProjectGridView({
   onLogTime,
   onEditProject,
   onDeleteProject,
+  page,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
 }: ProjectGridViewProps) {
   return (
     <div
@@ -123,12 +128,34 @@ function ProjectGridView({
                     text-primary
                   "
                   >
-                    {project.id}
+                    {/* {project.id} */}
                   </span>
 
-                  <span>·</span>
+                  {/* <span>·</span> */}
 
-                  <span>{project.client}</span>
+                  <span>{project.client}</span>-<span>{project.domain}</span>
+                </div>
+                <div
+                  className="
+                  flex flex-wrap items-center
+                  gap-x-1 gap-y-1
+                  text-sm
+                  text-gray-500
+                  dark:text-gray-400
+                "
+                >
+                  <span
+                    className="
+                    font-mono font-medium
+                    text-primary
+                  "
+                  >
+                    {/* {project.id} */}
+                  </span>
+
+                  {/* <span>·</span> */}
+
+                  <span>{project.domain}</span>
                 </div>
               </div>
 
@@ -319,29 +346,13 @@ function ProjectGridView({
         </div>
       )}
 
-      <div
-        className="
-        flex flex-col sm:flex-row
-        items-start sm:items-center
-        justify-between gap-2
-        px-4 lg:px-6 py-4
-        border-t border-gray-200
-        dark:border-white/15
-        text-sm
-        text-gray-500
-        dark:text-gray-400
-      "
-      >
-        <p>
-          Showing{" "}
-          <span className="font-semibold text-primary">{projects.length}</span>
-          {" of "}
-          <span className="font-semibold text-primary">{totalProjects}</span>
-          {" projects"}
-        </p>
-
-        <p>Project tasks, staffing, and governance rules</p>
-      </div>
+      <ProjectPagination
+        page={page}
+        pageSize={pageSize}
+        totalProjects={totalProjects}
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+      />
     </div>
   );
 }

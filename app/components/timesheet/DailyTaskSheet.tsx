@@ -1604,7 +1604,7 @@ export default function DailyTaskSheet({
               <span className="
                 text-secondary font-semibold
               ">
-                {project.id}
+                {project.code ?? project.id}
               </span>
 
               <span className="min-w-0 wrap-anywhere">{project.name}:</span>
@@ -2209,7 +2209,7 @@ export default function DailyTaskSheet({
                                         key={task.id}
                                         value={task.id}
                                       >
-                                        {task.id} · {task.name}
+                                        {task.name}
                                       </option>
 
                                     )
@@ -2326,7 +2326,7 @@ export default function DailyTaskSheet({
                                 }}
                               >
 
-                                {!project && <option value={entry.projectId} disabled>{entry.projectId || "Select a project"}</option>}
+                                {!project && <option value={entry.projectId} disabled>Unavailable project</option>}
                                 {projects.map((item) => (
 
                                   <option

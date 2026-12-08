@@ -16,6 +16,10 @@ const muted = "text-xs text-gray-600 dark:text-gray-400";
 const dateFormat = new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 const submitted = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 const formatDate = (date: string) => dateFormat.format(new Date(`${date}T00:00:00`));
+const formatSubmittedAt = (value: string) => {
+  const date = new Date(value);
+  return value && Number.isFinite(date.getTime()) ? submitted.format(date) : "Not available";
+};
 
 export function TimeLogsView({ logs, projects, onLog, onAction, busy, lockedWeeks }: {
   logs: TimeLog[]; projects: Project[]; onLog: () => void;
@@ -110,30 +114,42 @@ export function TeamApprovalsView({ role, approvals, projects, onAction, busy }:
       {approvals.map(sheet => {
         const total = sheet.projects.reduce((hours, project) => hours + project.hours, 0);
         const billable = sheet.projects.reduce((hours, project) => hours + project.billable, 0);
+        const actions = sheet.availableActions?.map(action => action.toUpperCase());
+        const canApprove = actions ? actions.includes("APPROVE") : sheet.status === "Pending";
+        const canRequestRevision = actions
+          ? actions.some(action => action === "REQUEST_REVISION" || action === "RETURN")
+          : sheet.status === "Pending";
+        const stage = sheet.stage?.toUpperCase();
+        const approvalLabel = stage === "PM_REVIEW" || role === "project_manager"
+          ? "Approve & Send to Super Admin"
+          : stage === "HR_REVIEW" || role === "super_admin" || role === "hr_manager"
+            ? "Final Approve & Lock"
+            : "Approve";
+        const approvalMessage = stage === "PM_REVIEW" || role === "project_manager"
+          ? `Approved ${sheet.name}'s timesheet and sent it for Super Admin review.`
+          : `Finalized ${sheet.name}'s timesheet.`;
         return <article key={sheet.id} className={`${panel} bg-secondary/3 p-4`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-white">{getInitials(sheet.name)}</span>
               <div><div className="flex flex-wrap items-center gap-2"><h2 className="text-sm font-semibold">{sheet.name}</h2>{sheet.position && <span className={muted}>{sheet.position}</span>}<span className={`rounded-md px-2 py-0.5 text-xs font-medium ${sheet.status === "Pending" ? "bg-amber-100 text-amber-900" : sheet.status === "Approved" ? "bg-secondary/12 text-secondary" : "bg-red-100 text-red-800"}`}>{sheet.status}</span></div>
-              <p className={muted}>{formatDate(sheet.week)} – {dateFormat.format(addDays(new Date(`${sheet.week}T00:00:00`), 6))} · Submitted {submitted.format(new Date(sheet.submittedAt))}</p></div>
+              <p className={muted}>{formatDate(sheet.week)} – {dateFormat.format(addDays(new Date(`${sheet.week}T00:00:00`), 6))} · Submitted {formatSubmittedAt(sheet.submittedAt)}</p></div>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <dl className="flex divide-x divide-secondary/15 rounded-lg border border-secondary/15 bg-white p-1 dark:bg-slate-900">
                 {([["Total", total], ["Billable", billable], ["Internal", total - billable]] as const).map(([label, value]) => <div key={label} className="px-2 py-1"><dt className={muted}>{label}</dt><dd className="font-mono text-sm font-medium">{value.toFixed(1)}h</dd></div>)}
               </dl>
-              {sheet.status === "Pending" && <>
-                <button type="button" className={control} aria-expanded={revision === sheet.id} onClick={() => { setRevision(revision === sheet.id ? null : sheet.id); setNote(""); }}>Request Revision</button>
-                <button type="button" disabled={busy} className={primary} onClick={() => onAction({ action: "review", id: sheet.id, decision: "Approved" }, `Approved ${sheet.name}’s timesheet.`)}>
-                  <Check size={15} aria-hidden /> {finalizesPayroll ? "Finalize Payroll" : "Approve"}
-                </button>
-              </>}
+              {canRequestRevision && <button type="button" className={control} aria-expanded={revision === sheet.id} onClick={() => { setRevision(revision === sheet.id ? null : sheet.id); setNote(""); }}>Request Revision</button>}
+              {canApprove && <button type="button" disabled={busy} className={primary} onClick={() => onAction({ action: "review", id: sheet.id, decision: "Approved" }, approvalMessage)}>
+                <Check size={15} aria-hidden /> {finalizesPayroll && stage === "HR_REVIEW" ? "Finalize Payroll" : approvalLabel}
+              </button>}
             </div>
           </div>
           <ul className="mt-3 flex flex-wrap gap-3 border-t border-secondary/10 pt-3 text-xs">{sheet.projects.map(project => <li key={project.id}><span className="font-medium text-secondary">{project.id}</span> {projects.find(p => p.id === project.id)?.name} · <strong>{project.hours.toFixed(1)}h</strong></li>)}</ul>
           {sheet.note && <p className="mt-2 text-sm">{sheet.note}</p>}
-          {revision === sheet.id && sheet.status === "Pending" && <form className="mt-3 flex flex-wrap items-start gap-2" onSubmit={event => { event.preventDefault(); onAction({ action: "review", id: sheet.id, decision: "Changes Requested", note }, `Requested a revision from ${sheet.name}.`); }}>
-            <textarea aria-label="Revision note" className={`${control} min-w-48 flex-1 bg-white dark:bg-slate-900`} value={note} onChange={e => setNote(e.target.value)} required maxLength={2000} placeholder="Explain what needs to change" />
-            <button type="submit" className={primary} disabled={!note.trim() || busy}>Send Revision Note</button>
+          {revision === sheet.id && canRequestRevision && <form className="mt-3 flex flex-wrap items-start gap-2" onSubmit={event => { event.preventDefault(); onAction({ action: "review", id: sheet.id, decision: "Changes Requested", note }, `Requested a revision from ${sheet.name}.`); }}>
+            <textarea aria-label="Revision note" className={`${control} min-w-48 flex-1 bg-white dark:bg-slate-900`} value={note} onChange={e => setNote(e.target.value)} required minLength={3} maxLength={1000} placeholder="Explain what needs to change" />
+            <button type="submit" className={primary} disabled={note.trim().length < 3 || busy}>Send Revision Note</button>
           </form>}
         </article>;
       })}

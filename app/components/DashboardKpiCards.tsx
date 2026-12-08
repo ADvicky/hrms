@@ -77,6 +77,7 @@ export interface KpiCard {
   value: string | number;
   icon: LucideIcon;
   color?: string;
+  iconColor?: string;
 
   unit?: string;
   subtitle?: string;
@@ -184,6 +185,7 @@ function DashboardKpiCards({
     <Icon
       size={18}
       className={
+        card.iconColor ??
         card.color ??
         "text-emerald-700 dark:text-white"
       }

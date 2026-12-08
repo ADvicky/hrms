@@ -28,6 +28,8 @@ export type Approval = {
   week: string;
   submittedAt: string;
   status: "Pending" | "Approved" | "Changes Requested";
+  stage?: string;
+  availableActions?: string[];
   note?: string;
   reviewedBy?: string;
   reviewer?: { name: string; role: TimesheetRole };

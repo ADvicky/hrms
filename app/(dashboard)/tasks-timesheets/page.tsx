@@ -2617,6 +2617,7 @@ import { useSession } from "next-auth/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { canReviewTimesheets, getTimesheetRole } from "@/lib/auth/timesheetRoles";
+import { useLoggableProjects } from "@/app/hook/useLoggableProjects";
 import { useProjects } from "@/app/hook/useProjects";
 import LogTimeDialog from "@/app/components/projectManagement/LogTimeDialog";
 import type { WeeklyInitialization } from "@/app/components/projectManagement/CreateWeeklyTimesheet";
@@ -2624,7 +2625,7 @@ import { TeamApprovalsView, TimeLogsView } from "@/app/components/timesheet/Time
 import { getTimesheetActivity, saveTimesheetActivity, type ActivityAction } from "@/app/services/timesheetActivity";
 import { formatTimesheetReviewer, isTimesheetLocked, type TimesheetActivity } from "@/app/type/timesheetActivity";
 import { calculateTaskHours } from "@/app/utils/dailyTaskUtils";
-import { Check, Clock8, Plus, ShieldCheck, StickyNotePlus, UserRoundCheck,Clock,
+import { Clock8, Plus, ShieldCheck, StickyNotePlus, UserRoundCheck,Clock,
   BriefcaseBusiness,
   UsersRound,
   CircleCheck, } from "lucide-react";
@@ -2657,20 +2658,41 @@ function TaskTimesheet({ requestedDate }: { requestedDate: Date | null }) {
   const { data: session } = useSession();
   const reviewAllowed = Boolean(session?.user?.role && canReviewTimesheets(session.user.role));
   const role = getTimesheetRole(session?.user?.role);
-  const { data: portfolio = [], isPending: loadingProjects, isError: projectError } = useProjects();
-  const activePortfolio = portfolio.filter(project => project.status !== "Draft" && project.status !== "Completed");
-  const projects = activePortfolio.map((project, index) => ({
-    id: project.id,
-    name: project.name,
-    client: project.client,
-    lead: project.lead,
-    status: project.status,
-    remainingHours: project.budgetHours - project.loggedHours,
-    color: `var(--color-timesheet-project-${index % 6 + 1})`,
-    billable: project.billingType !== "Non-Billable",
-    assignees: [...new Set([project.lead, ...(project.teamMembers ?? []).map(member => member.name)].filter(Boolean))],
-    tasks: (project.workPackages ?? []).map(task => ({ id: String(task.id), name: task.name })),
-  }));
+  const { data: portfolio = [] } = useProjects();
+  const { data: loggableProjects = [], isPending: loadingProjects, isError: projectError } = useLoggableProjects();
+  const projects = loggableProjects.map((project, index) => {
+    const defaultAssignee = project.assignable_by.find(person => person.id === project.default_assigned_by_id)
+      ?? project.assignable_by[0];
+    return {
+      id: project.id,
+      code: project.project_code,
+      name: project.name,
+      client: project.client_name ?? "No client",
+      lead: defaultAssignee?.full_name ?? "",
+      leadId: defaultAssignee?.id ?? project.default_assigned_by_id,
+      status: project.status.toLowerCase().split("_").map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" "),
+      remainingHours: project.hours_left,
+      color: `var(--color-timesheet-project-${index % 6 + 1})`,
+      billable: project.is_billable,
+      billingModelName: project.billing_model_name,
+      billableLocked: project.billable_locked,
+      taskLinkageRequired: project.enforce_task_linkage,
+      allowWeekendLogging: project.allow_weekend_logging,
+      defaultAssignedById: project.default_assigned_by_id,
+      assignableBy: project.assignable_by.map(person => ({
+        id: person.id,
+        fullName: person.full_name,
+        jobTitle: person.job_title,
+      })),
+      assignees: [...new Set(project.assignable_by.map(person => person.full_name))],
+      tasks: project.tasks.map(task => ({
+        id: task.id,
+        name: task.title,
+        code: task.code,
+        billable: task.is_billable,
+      })),
+    };
+  });
   const [dialog, setDialog] = useState<"log" | "weekly" | null>(null);
   const activityKey = ["timesheet-activity", session?.user?.id] as const;
   const activity = useQuery({
@@ -2714,8 +2736,8 @@ function TaskTimesheet({ requestedDate }: { requestedDate: Date | null }) {
   const pendingApprovals = activity.data?.approvals.filter(approval => approval.status === "Pending").length ?? 0;
 
   function openDialog(tab: "log" | "weekly") {
-    if (!activePortfolio.length) {
-      toast.error(projectError ? "Could not load projects." : loadingProjects ? "Projects are still loading." : "There are no active projects.");
+    if (!projects.length) {
+      toast.error(projectError ? "Could not load projects." : loadingProjects ? "Projects are still loading." : "There are no projects available for time entry.");
       return;
     }
     setDialog(tab);
@@ -2783,10 +2805,10 @@ function openNewWeek({ date, mode }: WeeklyInitialization) {
     const previousRows = weeklyData[getDateKey(addDays(date, -7))] ?? [];
     const rows: TimesheetRow[] = mode === "blank" ? [] : mode === "copy"
       ? previousRows.map(row => ({ ...row, id: crypto.randomUUID(), hours: [...row.hours] }))
-      : activePortfolio.map(project => ({
-        id: crypto.randomUUID(), projectId: project.id, taskId: "",
+      : projects.map(project => ({
+        id: crypto.randomUUID(), projectId: project.id, taskId: project.tasks[0]?.id ?? "",
         description: "", status: "In Progress", mode: "On-Site",
-        billable: project.billingType !== "Non-Billable", hours: Array(7).fill(0),
+        billable: project.billable ?? false, hours: Array(7).fill(0),
       }));
     return { ...previous, [key]: rows };
   });
@@ -2968,7 +2990,7 @@ function handleAddRow() {
     description: "",
     status: "In Progress",
     mode: "Remote",
-    billable: defaultProject.billable,
+    billable: defaultProject.billable ?? false,
     hours: [0, 0, 0, 0, 0, 0, 0],
   };
 
@@ -3103,7 +3125,7 @@ function handleSelectDay(dayIndex: number) {
       {type === "timelog" && <TimeLogsView logs={activity.data?.logs ?? []} projects={portfolio} onLog={() => openDialog("log")} onAction={manageActivity} busy={mutation.isPending} lockedWeeks={lockedWeeks} />}
       {type === "teamapprovals" && reviewAllowed && <TeamApprovalsView role={role} approvals={activity.data?.approvals ?? []} projects={portfolio} onAction={manageActivity} busy={mutation.isPending} />}
       {activity.isError && <p role="alert" className="rounded-lg border border-red-200 px-4 py-3 text-sm text-red-700">{activity.error.message} <button type="button" className="underline" onClick={() => void activity.refetch()}>Retry</button></p>}
-      {dialog && <LogTimeDialog key={dialog} project={activePortfolio[0] ?? null} projects={activePortfolio} initialTab={dialog} memberName={session?.user?.name ?? "Me"} existingWeeks={[...new Set([...Object.keys(weeklyData), ...lockedWeeks])]} open onOpenChange={open => { if (!open) setDialog(null); }} onCreateWeek={openNewWeek} />}
+      {dialog && <LogTimeDialog key={dialog} project={projects[0] ?? null} projects={projects} initialTab={dialog} memberName={session?.user?.name ?? "Me"} existingWeeks={[...new Set([...Object.keys(weeklyData), ...lockedWeeks])]} open onOpenChange={open => { if (!open) setDialog(null); }} onCreateWeek={openNewWeek} />}
 
       {type === "timesheet" && <>
       {/* <div className='flex bg-white w-full mt-2 rounded-2xl p-4'>
@@ -3493,6 +3515,21 @@ Submit for Approval
       <h4>Weekly Timesheet Notes for Reviewer</h4>
       <p>Optional</p>
     </div>
+  <textarea
+  placeholder="Provide content regarding client deliverables, overtime justification, or PTO."
+  rows={4}
+  className="
+    w-full rounded-md border border-secondary/20
+    bg-secondary/5 px-3 py-2 text-sm
+    text-gray-600 dark:text-gray-300
+    focus:outline-none focus:ring-2
+    focus:ring-gray-400 dark:focus:ring-green-300
+    disabled:cursor-not-allowed disabled:opacity-50
+    resize-vertical
+  "
+  disabled={editingDisabled}
+/>
+
     <button type="button" disabled={editingDisabled} className={`${buttonClass} self-end`}>
      Attach Notes
     </button>

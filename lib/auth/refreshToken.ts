@@ -46,9 +46,7 @@ export async function refreshTokenLogic(
 
 
     // 4. Validate response
-    const data = response?.data;
-
-    if (!data?.access_token) {
+    if (!response?.access_token) {
 
       throw new Error("Invalid refresh response");
 
@@ -56,13 +54,7 @@ export async function refreshTokenLogic(
 
 
     // 5. Calculate new expiration
-    const expiresAt = getTokenExpiry(
-
-      data.expires_at,
-
-      data.expires_in
-
-    );
+    const expiresAt = getTokenExpiry(response.expires_at);
 
 
     // 6. Return updated JWT
@@ -70,15 +62,13 @@ export async function refreshTokenLogic(
 
       ...token,
 
-      access_token: data.access_token,
+      access_token: response.access_token,
 
       refresh_token:
-        data.refresh_token ?? token.refresh_token,
+        response.refresh_token ?? token.refresh_token,
 
       token_type:
-        data.token_type ?? token.token_type,
-
-      expires_in: data.expires_in,
+        response.token_type ?? token.token_type,
 
       expires_at: expiresAt,
 

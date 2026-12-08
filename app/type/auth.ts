@@ -21,6 +21,8 @@ export interface AuthToken {
 
 export interface LoginResponse {
   access_token: string;
+  refresh_token: string;
+  refresh_expires_at: string;
   token_type?: string;
   expires_at: string;
   user: {
@@ -44,14 +46,9 @@ export interface RefreshPayload {
 }
 
 export interface RefreshResponse {
-  statusCode: number | string;
-  statusMessage: string;
-
-  data: {
-    access_token: string;
-    refresh_token?: string;
-    token_type?: string;
-    expires_in?: number;
-    expires_at?: number;
-  };
+  access_token: string;
+  refresh_token: string;
+  token_type?: string;
+  expires_at: string;
+  refresh_expires_at: string;
 }

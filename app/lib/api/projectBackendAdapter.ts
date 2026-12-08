@@ -21,6 +21,8 @@ export type ProjectLookups = {
   employees: DirectoryItem[];
 };
 
+export type ProjectFilterOption = { id: string; name: string };
+
 export type BackendProjectInput = {
   name: string;
   project_type: "CLIENT_BILLABLE" | "INTERNAL";
@@ -58,7 +60,14 @@ export type BackendProject = Omit<Partial<BackendProjectInput>, "team" | "tasks"
   practice_name?: string | null;
   lead_name?: string | null;
   team?: { employee_id: string; employee_name?: string; role_designation?: string | null; weekly_capacity_hours?: number }[];
-  tasks?: { id: string; code?: string | null; title: string; estimated_hours?: number; is_billable?: boolean }[];
+  tasks?: {
+    id: string;
+    code?: string | null;
+    title: string;
+    estimated_hours?: number;
+    is_billable?: boolean;
+    status?: string;
+  }[];
   weekly_capacity_total?: number;
   staff_count?: number;
   hours_logged?: number;
@@ -78,7 +87,22 @@ export type BackendProjectPage = {
   total: number;
   page: number;
   page_size: number;
+  status_counts?: Record<string, number>;
 };
+
+export async function getProjectPractices(accessToken: string) {
+  const practices = await getPyApi<NamedOption[]>("practices", accessToken);
+  return practices
+    .filter((practice) => practice.is_active)
+    .map(({ id, name }) => ({ id, name }));
+}
+
+export async function getProjectClients(accessToken: string): Promise<ProjectFilterOption[]> {
+  const clients = await getPyApi<NamedOption[]>("clients", accessToken);
+  return clients
+    .filter((client) => client.is_active)
+    .map(({ id, name }) => ({ id, name }));
+}
 
 export async function getProjectLookups(accessToken: string): Promise<ProjectLookups> {
   const [clients, practices, billingModels, directory] = await Promise.all([
@@ -132,16 +156,18 @@ const statusToApi: Record<ProjectStatus, string> = {
 
 export function toBackendProjectInput(input: CreateProjectInput, lookups: ProjectLookups): BackendProjectInput {
   const billable = input.billingType !== "Non-Billable";
-  const client = billable ? findNamedOption(lookups.clients, input.client) : undefined;
+  const isDraft = input.status === "Draft";
+  const client = findNamedOption(lookups.clients, input.client);
   const practice = findNamedOption(lookups.practices, input.domain);
-  const billingModel = billable
-    ? findBillingModel(lookups.billingModels, input.commercialBillingModel ?? "time")
-    : undefined;
+  const billingModel = findBillingModel(
+    lookups.billingModels,
+    input.commercialBillingModel ?? (billable ? "time" : "non"),
+  );
   const lead = findEmployee(lookups.employees, input.managerId ?? "", input.lead);
 
-  if (billable && !client) throw new Error(`Client "${input.client}" was not found in the backend options.`);
+  if (!isDraft && !client) throw new Error(`Client "${input.client}" was not found in the backend options.`);
   if (input.domain && !practice) throw new Error(`Practice "${input.domain}" was not found in the backend options.`);
-  if (billable && !billingModel) throw new Error("The selected billing model was not found in the backend options.");
+  if (!isDraft && !billingModel) throw new Error("The selected billing model was not found in the backend options.");
   if (!lead) throw new Error(`Project lead "${input.lead}" was not found in the employee directory.`);
 
   const team = (input.teamMembers ?? []).map((member) => {
@@ -261,6 +287,7 @@ export function fromBackendProject(project: BackendProject): Project {
     estimatedHours: task.estimated_hours ?? 0,
     hours: task.estimated_hours ?? 0,
     billable: task.is_billable ?? !isInternal,
+    status: task.status,
     billing: task.is_billable === false || isInternal ? "Internal" as const : "Billable" as const,
   }));
   const teamMembers = (project.team ?? []).map((member) => ({

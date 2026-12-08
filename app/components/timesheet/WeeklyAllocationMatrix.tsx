@@ -87,10 +87,10 @@ export default function WeeklyAllocationMatrix({
  
 
   const activeProjects = projects
-    .filter((project:any) =>
+    .filter((project) =>
       rows.some((row) => row.projectId === project.id)
     )
-    .map((project:any) => {
+    .map((project) => {
 
       const hours = rows
         .filter((row) => row.projectId === project.id)
@@ -152,7 +152,7 @@ export default function WeeklyAllocationMatrix({
               />
 
               <span className="text-secondary font-mono">
-                {project.id}
+                {project.code ?? project.id}
               </span>
 
               <span className="min-w-0 wrap-anywhere">{project.name}:</span>
@@ -335,14 +335,14 @@ export default function WeeklyAllocationMatrix({
                         }}
                       >
 
-                        {!project && <option value={row.projectId} disabled>{row.projectId || "Select a project"}</option>}
+                        {!project && <option value={row.projectId} disabled>Unavailable project</option>}
                         {projects.map((item) => (
 
                           <option
                             key={item.id}
                             value={item.id}
                           >
-                            {item.id} · {item.name}
+                            {item.name}{item.client ? ` · ${item.client}` : ""}
                           </option>
 
                         ))}
@@ -363,7 +363,7 @@ export default function WeeklyAllocationMatrix({
                         {project?.lead}
 
                         <p className="text-secondary font-mono">
-                          {project?.remainingHours}h left
+                        {project?.remainingHours == null ? "Hours left unavailable" : `${project.remainingHours}h left`}
                         </p>
 
                       </div>
@@ -382,13 +382,13 @@ export default function WeeklyAllocationMatrix({
                         }
                       >
 
-                        {project?.tasks.map((task:any) => (
+                        {project?.tasks.map((task) => (
 
                           <option
                             key={task.id}
                             value={task.id}
                           >
-                            {task.id} · {task.name}
+                            {task.name}
                           </option>
 
                         ))}

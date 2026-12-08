@@ -14,6 +14,7 @@ import type {
   ProjectStatus,
   ProjectViewProps,
 } from "@/app/type/projectTypes";
+import ProjectPagination from "./ProjectPagination";
 
 import {
   getBudgetPercentage,
@@ -168,6 +169,10 @@ function ProjectListView({
   onDeleteProject,
   onStatusChange,
   isStatusSaving,
+  page,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
 }: ProjectListViewProps) {
   return (
     <div
@@ -282,10 +287,10 @@ function ProjectListView({
                       "
                       >
                         <span className="font-mono text-primary">
-                          {project.id}
+                          {/* {project.id} */}
                         </span>
 
-                        <span>·</span>
+                        {/* <span>·</span> */}
 
                         <span>{project.client}</span>
 
@@ -478,26 +483,13 @@ function ProjectListView({
 
      
 
-      <div
-        className="
-        flex flex-wrap
-        items-center justify-between
-        gap-3 px-5 py-4
-        border-t border-gray-200
-        dark:border-white/15
-        text-sm text-gray-500
-        dark:text-gray-400
-      "
-      >
-        <p>
-          Showing{" "}
-          <span className="font-semibold text-primary">{projects.length}</span>
-          {" of "}
-          {totalProjects} projects
-        </p>
-
-        <p>Project tasks, staffing, and governance</p>
-      </div>
+      <ProjectPagination
+        page={page}
+        pageSize={pageSize}
+        totalProjects={totalProjects}
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+      />
     </div>
   );
 }

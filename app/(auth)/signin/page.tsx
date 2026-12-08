@@ -38,7 +38,7 @@ import { timesheetRoles } from "@/lib/auth/timesheetRoles";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useShowPassword } from "@/app/hook/useShowPassword";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 
 export default function Login() {
 const { showPassword, toggle, inputType } = useShowPassword();
@@ -58,13 +58,13 @@ const { showPassword, toggle, inputType } = useShowPassword();
       const result = await signIn("demo", { account, redirect: false });
       if (!result?.ok || result.error) {
         setError("Could not sign in to the demo account.");
+        setLoading(false);
         return;
       }
       router.replace("/tasks-timesheets");
       router.refresh();
     } catch {
       setError("Could not sign in to the demo account.");
-    } finally {
       setLoading(false);
     }
   }
@@ -87,6 +87,7 @@ const { showPassword, toggle, inputType } = useShowPassword();
 
       if (!result?.ok || result.error) {
         setError("Invalid email or password");
+        setLoading(false);
         return;
       }
 
@@ -96,11 +97,7 @@ const { showPassword, toggle, inputType } = useShowPassword();
     } catch {
 
       setError("Something went wrong. Please try again.");
-
-    } finally {
-
       setLoading(false);
-
     }
   }
 
@@ -154,6 +151,7 @@ const { showPassword, toggle, inputType } = useShowPassword();
 
             <button
               type="button"
+              disabled={loading}
               className="
                 w-full border flex gap-2 border-gray-300
                 rounded-lg justify-center items-center py-3
@@ -212,6 +210,7 @@ const { showPassword, toggle, inputType } = useShowPassword();
         )}
     <form
         onSubmit={handleLogin}
+        aria-busy={loading}
         className="
           flex flex-col gap-5
           w-full max-w-md
@@ -225,6 +224,7 @@ const { showPassword, toggle, inputType } = useShowPassword();
           <input
             id="email"
             type="string"
+            disabled={loading}
             value={email}
             autoComplete="email"
             onChange={(e) => setEmail(e.target.value)}
@@ -243,6 +243,7 @@ const { showPassword, toggle, inputType } = useShowPassword();
           <input
             id="password"
             type={inputType}
+            disabled={loading}
             value={password}
             autoComplete="current-password"
             onChange={(e) => setPassword(e.target.value)}
@@ -251,8 +252,9 @@ const { showPassword, toggle, inputType } = useShowPassword();
             required
           />
 
-           <button
+      <button
         type="button"
+        disabled={loading}
         onClick={toggle}
         className="absolute right-3 top-12  text-sm text-black"
         aria-label={showPassword ? "Hide password" : "Show password"}
@@ -267,6 +269,7 @@ const { showPassword, toggle, inputType } = useShowPassword();
           type="submit"
           disabled={loading}
           className="
+            inline-flex items-center justify-center gap-2
             bg-blue-600 text-white
             rounded-lg py-3
             hover:bg-blue-700
@@ -274,10 +277,11 @@ const { showPassword, toggle, inputType } = useShowPassword();
             disabled:cursor-not-allowed
           "
         >
+          {loading && <Loader2 size={18} aria-hidden="true" className="animate-spin" />}
           {loading ? "Signing in..." : "Sign In"}
         </button>
 </form>
-            {providers?.demo && (
+            {/* {providers?.demo && (
               <section aria-labelledby="demo-accounts" className="w-full space-y-2">
                 <h2 id="demo-accounts" className="text-sm font-semibold">Development accounts</h2>
                 <ul className="divide-y divide-secondary/15 rounded-lg border border-secondary/20">
@@ -296,10 +300,11 @@ const { showPassword, toggle, inputType } = useShowPassword();
                   ))}
                 </ul>
               </section>
-            )}
+            )} */}
           </div>
         </div>
       </div>
+
     </div>
   );
 }

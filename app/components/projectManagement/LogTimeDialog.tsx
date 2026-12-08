@@ -14,13 +14,54 @@ import ModalDialog from "../common/ModalDialog";
 import LogTimeEntry from "./LogTimeEntry";
 import CreateWeeklyTimesheet, { type WeeklyInitialization } from "@/app/components/projectManagement/CreateWeeklyTimesheet";
 
-import type { Project } from "@/app/type/projectTypes";
+import type { Project as ProjectManagementProject } from "@/app/type/projectTypes";
+import type { Project as TimesheetProject } from "@/app/type/timesheetTypes";
+
+type DialogProject = ProjectManagementProject | TimesheetProject;
+
+function toTimesheetProject(project: DialogProject): TimesheetProject {
+  if ("remainingHours" in project) return project;
+
+  const leadAssignee = project.lead
+    ? [{ id: project.lead, fullName: project.lead, jobTitle: "Project Lead" }]
+    : [];
+  const teamAssignees = (project.teamMembers ?? []).map(member => ({
+    id: String(member.id),
+    fullName: member.name,
+    jobTitle: member.role,
+  }));
+
+  return {
+    id: project.id,
+    name: project.name,
+    client: project.client,
+    lead: project.lead,
+    leadId: project.managerId == null ? null : String(project.managerId),
+    remainingHours: project.budgetHours - project.loggedHours,
+    status: project.status,
+    color: "var(--color-timesheet-project-1)",
+    billable: project.billingType === "Billable",
+    billingModelName: project.commercialBillingModel ?? null,
+    billableLocked: false,
+    taskLinkageRequired: project.governance?.taskLinkage ?? project.enforceTask ?? false,
+    allowWeekendLogging: project.allowWeekend ?? project.governance?.weekendLogging ?? true,
+    defaultAssignedById: project.lead || null,
+    assignableBy: [...leadAssignee, ...teamAssignees],
+    assignees: [...new Set([...leadAssignee, ...teamAssignees].map(person => person.fullName))],
+    tasks: (project.workPackages ?? []).map(task => ({
+      id: String(task.id),
+      name: task.name,
+      code: task.taskCode,
+      billable: task.billable,
+    })),
+  };
+}
 
 interface LogTimeDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  project: Project | null;
-  projects?: Project[];
+  project: DialogProject | null;
+  projects?: DialogProject[];
   initialTab?: ActiveTab;
   onCreateWeek?: (sheet: WeeklyInitialization) => void;
   memberName?: string;
@@ -43,7 +84,9 @@ export default function LogTimeDialog({
   const [activeTab, setActiveTab] =
     useState<ActiveTab>(initialTab);
   const [projectId, setProjectId] = useState("");
-  const selectedProject = projects?.find(({ id }) => id === projectId) ?? project;
+  const normalizedProjects = projects?.map(toTimesheetProject);
+  const selectedProject = normalizedProjects?.find(({ id }) => id === projectId)
+    ?? (project ? toTimesheetProject(project) : null);
 
   function handleOpenChange(nextOpen: boolean) {
     if (!nextOpen) setActiveTab("log");
@@ -220,7 +263,7 @@ export default function LogTimeDialog({
 
         <LogTimeEntry
           project={selectedProject}
-          projects={projects}
+          projects={normalizedProjects}
           onProjectChange={setProjectId}
           onSuccess={closeDialog}
         />

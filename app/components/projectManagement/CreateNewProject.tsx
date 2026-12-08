@@ -2107,13 +2107,19 @@ import type {
   ProjectFormWorkPackage,
   ProjectPriority,
   ProjectStatus,
+  ProjectTaskApiResponse,
+  ProjectTaskUpdateInput,
+  WorkPackage,
 } from "@/app/type/projectTypes";
 import {
+  useAddProjectTask,
   useCreateProject,
+  useDeleteProjectTask,
   useProjectById,
   useSaveProjectDraft,
   useProjectStaff,
   useUpdateProject,
+  useUpdateProjectTask,
 } from "@/app/hook/useProjects";
 import { getProjectCreationDefaults } from "@/app/services/projectApi";
 import { useProjectStore } from "@/app/store/projectStore";
@@ -2164,6 +2170,19 @@ function nextWorkPackageId(workPackages: ProjectFormWorkPackage[]) {
   }, 103) + 1;
 }
 
+function fromProjectTaskApi(task: ProjectTaskApiResponse): WorkPackage {
+  return {
+    id: task.id,
+    taskCode: task.code ?? `TSK-${task.id}`,
+    name: task.title,
+    estimatedHours: task.estimated_hours,
+    hours: task.estimated_hours,
+    billable: task.is_billable,
+    billing: task.is_billable ? "Billable" : "Internal",
+    status: task.status,
+  };
+}
+
 function CreateNewProject() {
   const projectId = useSearchParams().get("edit");
   const [storageReady, setStorageReady] = useState(false);
@@ -2193,14 +2212,18 @@ function EditProject({ projectId }: { projectId: string }) {
   const isDemo = session?.demo === true;
   const projectQuery = useProjectById(projectId, !isDemo);
 
-  if (sessionStatus === "loading" || (sessionStatus === "authenticated" && !isDemo && projectQuery.isPending)) {
+  if (
+    sessionStatus === "loading" ||
+    (sessionStatus === "authenticated" && !isDemo &&
+      (projectQuery.isPending || projectQuery.isFetching))
+  ) {
     return <p className="p-6" role="status">Loading project…</p>;
   }
 
   const legacyProject = isDemo
     ? createdProjects.find(({ id }) => id === projectId)
     : undefined;
-  const project = projectQuery.data ?? legacyProject;
+  const project = projectQuery.isError ? undefined : projectQuery.data ?? legacyProject;
 
   if (!project) {
     return (
@@ -2222,11 +2245,19 @@ function ProjectForm({ project }: { project?: Project }) {
   const staffQuery = useProjectStaff();
   const projectManagers = staffQuery.data ?? [];
   const isDraftProject = project?.status === "Draft";
+  const pageTitle = project ? "Edit Project" : "Create New Project";
   const createProjectMutation = useCreateProject();
+  const addProjectTaskMutation = useAddProjectTask();
+  const updateProjectTaskMutation = useUpdateProjectTask();
+  const deleteProjectTaskMutation = useDeleteProjectTask();
   const updateProjectMutation = useUpdateProject();
   const saveDraftMutation = useSaveProjectDraft();
   const saveDraftPending = saveDraftMutation.isPending;
-  const isSaving = createProjectMutation.isPending || updateProjectMutation.isPending || saveDraftPending;
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const isSaving = createProjectMutation.isPending ||
+    updateProjectMutation.isPending ||
+    saveDraftPending ||
+    isSubmitting;
   const completionDateInput = useRef<HTMLInputElement>(null);
   const creationDefaults = useProjectStore((state) => state.creationDefaults);
   const addCreatedProject = useProjectStore((state) => state.addCreatedProject);
@@ -2317,8 +2348,14 @@ function ProjectForm({ project }: { project?: Project }) {
       name: task.name,
       hours: task.hours ?? task.estimatedHours,
       billable: task.billable ?? (task.billing === "Billable"),
+      status: task.status,
     }));
   });
+  const persistedTasksRef = useRef<WorkPackage[]>(
+    (project?.workPackages ?? []).map((task) => ({ ...task })),
+  );
+  const taskIdAliasesRef = useRef(new Map<string, string>());
+  const taskOperationsRef = useRef(new Map<string, Promise<void>>());
   const [nextTaskId, setNextTaskId] = useState(() => initialDraft?.nextTaskId ?? nextWorkPackageId(workPackages));
 
   useEffect(() => {
@@ -2437,6 +2474,93 @@ function ProjectForm({ project }: { project?: Project }) {
       ? Math.round((allocatedHours / Number(budgetHours)) * 100)
       : 0;
 
+  const enqueueProjectTaskOperation = (
+    formTaskId: string,
+    operation: () => Promise<void>,
+  ) => {
+    const previous = taskOperationsRef.current.get(formTaskId) ?? Promise.resolve();
+    const pending = previous.catch(() => undefined).then(operation);
+    taskOperationsRef.current.set(formTaskId, pending);
+    void pending.finally(() => {
+      if (taskOperationsRef.current.get(formTaskId) === pending) {
+        taskOperationsRef.current.delete(formTaskId);
+      }
+    }).catch(() => undefined);
+    return pending;
+  };
+
+  const persistProjectTask = (task: ProjectFormWorkPackage) => {
+    if (!project) return Promise.resolve();
+
+    const formTaskId = String(task.id);
+    return enqueueProjectTaskOperation(formTaskId, async () => {
+      const backendTaskId = taskIdAliasesRef.current.get(formTaskId) ?? formTaskId;
+      const existingTask = persistedTasksRef.current.find(({ id }) => id === backendTaskId);
+      const title = task.name.trim();
+      const estimatedHours = Number(task.hours) || 0;
+
+      if (!existingTask) {
+        if (!title) return;
+
+        const createdTask = await addProjectTaskMutation.mutateAsync({
+          projectId: project.id,
+          task: {
+            title,
+            estimated_hours: estimatedHours,
+            is_billable: task.billable,
+          },
+        });
+        const savedTask = fromProjectTaskApi(createdTask);
+        persistedTasksRef.current = [...persistedTasksRef.current, savedTask];
+        taskIdAliasesRef.current.set(formTaskId, savedTask.id);
+        taskIdAliasesRef.current.set(savedTask.id, savedTask.id);
+        setWorkPackages((current) => current.map((currentTask) =>
+          String(currentTask.id) === formTaskId
+            ? {
+                ...currentTask,
+                id: savedTask.id,
+                taskCode: savedTask.taskCode ?? currentTask.taskCode,
+                name: savedTask.name,
+                hours: savedTask.hours ?? savedTask.estimatedHours,
+                billable: savedTask.billable ?? currentTask.billable,
+                status: savedTask.status,
+              }
+            : currentTask,
+        ));
+        return;
+      }
+
+      const patch: ProjectTaskUpdateInput = {};
+      if (title && existingTask.name !== title) patch.title = title;
+      if ((existingTask.hours ?? existingTask.estimatedHours) !== estimatedHours) {
+        patch.estimated_hours = estimatedHours;
+      }
+      if ((existingTask.billable ?? existingTask.billing === "Billable") !== task.billable) {
+        patch.is_billable = task.billable;
+      }
+      if (Object.keys(patch).length === 0) return;
+
+      const updatedTask = await updateProjectTaskMutation.mutateAsync({
+        projectId: project.id,
+        taskId: existingTask.id,
+        task: patch,
+      });
+      const savedTask = fromProjectTaskApi(updatedTask);
+      persistedTasksRef.current = persistedTasksRef.current.map((currentTask) =>
+        currentTask.id === existingTask.id ? savedTask : currentTask,
+      );
+    });
+  };
+
+  const handleTaskBlur = (task: ProjectFormWorkPackage) => {
+    if (!project) return;
+    void persistProjectTask(task).catch((error: unknown) => {
+      toast.error("Could not save task", {
+        description: error instanceof Error ? error.message : undefined,
+      });
+    });
+  };
+
   const updateTaskName = (id: ProjectFormWorkPackage["id"], name: string) => {
     setWorkPackages((prev) =>
       prev.map((task) => (task.id === id ? { ...task, name } : task)),
@@ -2457,11 +2581,14 @@ function ProjectForm({ project }: { project?: Project }) {
   };
 
   const toggleBillable = (id: ProjectFormWorkPackage["id"]) => {
+    const task = workPackages.find((item) => item.id === id);
+    const updatedTask = task ? { ...task, billable: !task.billable } : undefined;
     setWorkPackages((prev) =>
       prev.map((task) =>
         task.id === id ? { ...task, billable: !task.billable } : task,
       ),
     );
+    if (updatedTask) handleTaskBlur(updatedTask);
   };
   const toggleEnforce = () => {
     setEnforceTask((prev) => !prev);
@@ -2477,7 +2604,59 @@ function ProjectForm({ project }: { project?: Project }) {
   };
 
   const removeTask = (id: ProjectFormWorkPackage["id"]) => {
+    const formTaskId = String(id);
+    const taskToRemove = workPackages.find((task) => task.id === id);
     setWorkPackages((prev) => prev.filter((task) => task.id !== id));
+
+    if (!project) return;
+
+    const backendTaskId = taskIdAliasesRef.current.get(formTaskId) ?? formTaskId;
+    const hasPendingWrite = taskOperationsRef.current.has(formTaskId);
+    const isPersisted = persistedTasksRef.current.some((task) => task.id === backendTaskId);
+    if (!hasPendingWrite && !isPersisted) return;
+
+    const pendingDelete = enqueueProjectTaskOperation(formTaskId, async () => {
+      const resolvedTaskId = taskIdAliasesRef.current.get(formTaskId) ?? formTaskId;
+      const persistedTask = persistedTasksRef.current.find((task) => task.id === resolvedTaskId);
+      if (!persistedTask) return;
+
+      await deleteProjectTaskMutation.mutateAsync({
+        projectId: project.id,
+        taskId: resolvedTaskId,
+      });
+      persistedTasksRef.current = persistedTasksRef.current.filter(
+        (task) => task.id !== resolvedTaskId,
+      );
+    });
+
+    void pendingDelete.catch((error: unknown) => {
+      if (taskToRemove) {
+        const restoredId = taskIdAliasesRef.current.get(formTaskId) ?? formTaskId;
+        const restoredTask = persistedTasksRef.current.find((task) => task.id === restoredId) ?? {
+          taskCode: taskToRemove.taskCode,
+          id: restoredId,
+          name: taskToRemove.name,
+          estimatedHours: Number(taskToRemove.hours) || 0,
+          hours: Number(taskToRemove.hours) || 0,
+          billable: taskToRemove.billable,
+          billing: taskToRemove.billable ? "Billable" as const : "Internal" as const,
+          status: taskToRemove.status,
+        };
+        setWorkPackages((current) => current.some((task) => String(task.id) === restoredId)
+          ? current
+          : [...current, {
+              id: restoredTask.id,
+              taskCode: restoredTask.taskCode ?? taskToRemove.taskCode,
+              name: restoredTask.name,
+              hours: restoredTask.hours ?? restoredTask.estimatedHours,
+              billable: restoredTask.billable ?? taskToRemove.billable,
+              status: restoredTask.status,
+            }]);
+      }
+      toast.error("Could not delete task", {
+        description: error instanceof Error ? error.message : undefined,
+      });
+    });
   };
 
   const addWorkPackage = () => {
@@ -2576,7 +2755,96 @@ function ProjectForm({ project }: { project?: Project }) {
     toast.error(message, { id: projectFormErrorToastId });
   };
 
+  const syncProjectTasks = async (
+    projectId: string,
+    desiredTasks: WorkPackage[],
+  ): Promise<WorkPackage[]> => {
+    const desiredById = new Map(desiredTasks.map((task) => [String(task.id), task]));
+    let persistedTasks = [...persistedTasksRef.current];
+    const resolvedTasks = new Map<string, WorkPackage>();
+
+    for (const existingTask of [...persistedTasks]) {
+      if (desiredById.has(existingTask.id)) continue;
+      await deleteProjectTaskMutation.mutateAsync({ projectId, taskId: existingTask.id });
+      persistedTasks = persistedTasks.filter((task) => task.id !== existingTask.id);
+      persistedTasksRef.current = persistedTasks;
+    }
+
+    for (const desiredTask of desiredTasks) {
+      const desiredId = String(desiredTask.id);
+      const existingTask = persistedTasks.find((task) => task.id === desiredId);
+      if (!existingTask) continue;
+
+      const patch: ProjectTaskUpdateInput = {};
+      const desiredTitle = desiredTask.name.trim();
+      const desiredHours = Number(desiredTask.hours ?? desiredTask.estimatedHours) || 0;
+      const desiredBillable = desiredTask.billable ?? desiredTask.billing === "Billable";
+
+      if (existingTask.name !== desiredTitle) patch.title = desiredTitle;
+      if ((existingTask.hours ?? existingTask.estimatedHours) !== desiredHours) {
+        patch.estimated_hours = desiredHours;
+      }
+      if ((existingTask.billable ?? existingTask.billing === "Billable") !== desiredBillable) {
+        patch.is_billable = desiredBillable;
+      }
+
+      let savedTask = existingTask;
+      if (Object.keys(patch).length > 0) {
+        const updatedTask = await updateProjectTaskMutation.mutateAsync({
+          projectId,
+          taskId: existingTask.id,
+          task: patch,
+        });
+        savedTask = fromProjectTaskApi(updatedTask);
+        persistedTasks = persistedTasks.map((task) =>
+          task.id === existingTask.id ? savedTask : task,
+        );
+        persistedTasksRef.current = persistedTasks;
+      }
+
+      resolvedTasks.set(desiredId, savedTask);
+    }
+
+    for (const desiredTask of desiredTasks) {
+      const desiredId = String(desiredTask.id);
+      if (resolvedTasks.has(desiredId)) continue;
+
+      const createdTask = await addProjectTaskMutation.mutateAsync({
+        projectId,
+        task: {
+          title: desiredTask.name.trim(),
+          estimated_hours: Number(desiredTask.hours ?? desiredTask.estimatedHours) || 0,
+          is_billable: desiredTask.billable ?? desiredTask.billing === "Billable",
+        },
+      });
+      const savedTask = fromProjectTaskApi(createdTask);
+      persistedTasks = [...persistedTasks, savedTask];
+      persistedTasksRef.current = persistedTasks;
+      taskIdAliasesRef.current.set(desiredId, savedTask.id);
+      taskIdAliasesRef.current.set(savedTask.id, savedTask.id);
+      resolvedTasks.set(desiredId, savedTask);
+      setWorkPackages((current) => current.map((task) =>
+        String(task.id) === desiredId
+          ? {
+              ...task,
+              id: savedTask.id,
+              taskCode: savedTask.taskCode ?? task.taskCode,
+              name: savedTask.name,
+              hours: savedTask.hours ?? savedTask.estimatedHours,
+              billable: savedTask.billable ?? task.billable,
+              status: savedTask.status,
+            }
+          : task,
+      ));
+    }
+
+    return desiredTasks.map((task) =>
+      resolvedTasks.get(String(task.id)) ?? task,
+    );
+  };
+
   const handleSaveProject = async (saveAsDraft = false) => {
+    if (isSubmitting) return;
     setSubmitError("");
 
     if (minStartDate && startDate && startDate < minStartDate) {
@@ -2619,10 +2887,12 @@ function ProjectForm({ project }: { project?: Project }) {
       return;
     }
 
+    setIsSubmitting(true);
+
     const billable = projectType === "billable" && commercialBillingModel !== "non";
     const projectInput: CreateProjectInput = {
       name: projectName.trim(),
-      client: billable ? client : (project && client) || "Internal",
+      client,
       description: description.trim(),
       domain: domain.trim() || "General",
       lead: leadName,
@@ -2673,24 +2943,38 @@ function ProjectForm({ project }: { project?: Project }) {
         weekendLogging: allowWeekend,
       },
     };
+    const projectInputWithoutTasks = { ...projectInput };
+    delete projectInputWithoutTasks.workPackages;
 
     try {
+      const pendingTaskOperations = [...taskOperationsRef.current.values()];
+      if (pendingTaskOperations.length > 0) {
+        await Promise.all(pendingTaskOperations);
+      }
+
       let savedProject: Project;
       if (saveAsDraft) {
         savedProject = await saveDraftMutation.mutateAsync({
           id: project?.id,
-          project: projectInput,
+          project: project ? projectInputWithoutTasks : projectInput,
         });
       } else if (project) {
         savedProject = await updateProjectMutation.mutateAsync({
           id: project.id,
-          project: projectInput,
+          project: projectInputWithoutTasks,
         });
       } else {
         savedProject = await createProjectMutation.mutateAsync(projectInput);
       }
 
       if (project) {
+        savedProject = {
+          ...savedProject,
+          workPackages: await syncProjectTasks(
+            project.id,
+            projectInput.workPackages ?? [],
+          ),
+        };
         updateCreatedProject(savedProject);
       } else {
         addCreatedProject(savedProject);
@@ -2709,6 +2993,8 @@ function ProjectForm({ project }: { project?: Project }) {
       showSubmitError(
         error instanceof Error ? error.message : "Could not save project.",
       );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -2763,7 +3049,7 @@ function ProjectForm({ project }: { project?: Project }) {
       <div className="space-y-2 mb-6">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold">
-            {project ? "Edit Project" : "Create New Project"}
+            {pageTitle}
           </h1>
           {isDraftProject && (
             <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ${draftBadgeClass}`}>
@@ -2880,7 +3166,12 @@ function ProjectForm({ project }: { project?: Project }) {
                     <button
                       type="button"
                       aria-pressed={projectType === "billable"}
-                      onClick={() => setProjectType("billable")}
+                      onClick={() => {
+                        setProjectType("billable");
+                        if (commercialBillingModel === "non") {
+                          setCommercialBillingModel("time");
+                        }
+                      }}
                       className={`
                         flex items-center justify-center
                         gap-1 rounded-md
@@ -2903,7 +3194,10 @@ function ProjectForm({ project }: { project?: Project }) {
                     <button
                       type="button"
                       aria-pressed={projectType === "internal"}
-                      onClick={() => setProjectType("internal")}
+                      onClick={() => {
+                        setProjectType("internal");
+                        setCommercialBillingModel("non");
+                      }}
                       className={`
                         flex items-center justify-center
                         gap-1 rounded-md
@@ -3832,12 +4126,14 @@ function ProjectForm({ project }: { project?: Project }) {
 
                             <input
                               type="text"
+                              disabled={isSubmitting}
                               aria-label={`${task.taskCode} title`}
                               placeholder="Enter work package title..."
                               value={task.name}
                               onChange={(e) =>
                                 updateTaskName(task.id, e.target.value)
                               }
+                              onBlur={() => handleTaskBlur(task)}
                               className="
                       flex-1 w-full min-w-0
                       px-3 py-2.5
@@ -3859,11 +4155,13 @@ function ProjectForm({ project }: { project?: Project }) {
                             <input
                               type="number"
                               min={0}
+                              disabled={isSubmitting}
                               aria-label={`${task.taskCode} estimated hours`}
                               value={task.hours}
                               onChange={(e) =>
                                 updateTaskHours(task.id, e.target.value)
                               }
+                              onBlur={() => handleTaskBlur(task)}
                               className="
                       w-20
                       px-2 py-2.5
@@ -3898,6 +4196,7 @@ function ProjectForm({ project }: { project?: Project }) {
                           <div className="flex items-center justify-center">
                             <button
                               type="button"
+                              disabled={isSubmitting}
                               role="switch"
                               aria-label={`${task.taskCode} billable`}
                               aria-checked={task.billable}
@@ -3937,6 +4236,7 @@ function ProjectForm({ project }: { project?: Project }) {
                         <td className="px-3 py-3">
                           <button
                             type="button"
+                            disabled={isSubmitting}
                             aria-label={`Delete ${task.taskCode}`}
                             onClick={() => removeTask(task.id)}
                             className="
@@ -4054,6 +4354,7 @@ function ProjectForm({ project }: { project?: Project }) {
 
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={addWorkPackage}
                 className="
         flex items-center gap-2

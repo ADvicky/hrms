@@ -11,17 +11,31 @@ export type WorkMode =
 
 export interface Project {
   id: string;
+  code?: string;
   name: string;
   client: string;
   lead: string;
-  remainingHours: number;
+  leadId?: string | null;
+  remainingHours: number | null;
   status: string;
   color: string;
   billable?: boolean;
+  billingModelName?: string | null;
+  billableLocked?: boolean;
+  taskLinkageRequired?: boolean;
+  allowWeekendLogging?: boolean;
+  defaultAssignedById?: string | null;
+  assignableBy?: {
+    id: string;
+    fullName: string;
+    jobTitle: string | null;
+  }[];
   assignees?: string[];
   tasks: {
     id: string;
     name: string;
+    code?: string;
+    billable?: boolean;
   }[];
 }
 

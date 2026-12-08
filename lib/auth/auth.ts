@@ -314,10 +314,13 @@ export const authOptions: NextAuthOptions = {
          
           const userDetails = loginRes?.user;
           const roleName = userDetails?.role || userDetails?.roles?.[0] || "user";
-          console.log("access token:", loginRes?.access_token);
-          console.log("user details:", userDetails);
 
-          if (!loginRes?.access_token || !userDetails?.user_id || !userDetails.email) {
+          if (
+            !loginRes?.access_token ||
+            !loginRes.refresh_token ||
+            !userDetails?.user_id ||
+            !userDetails.email
+          ) {
             console.error("Login API returned an incomplete response");
             return null;
           }
@@ -327,6 +330,7 @@ export const authOptions: NextAuthOptions = {
           );
           const token: AuthToken = {
             access_token: loginRes.access_token,
+            refresh_token: loginRes.refresh_token,
             token_type: loginRes.token_type ?? "bearer",
             expires_at: getTokenExpiry(loginRes.expires_at),
             userDetails: {
@@ -489,6 +493,8 @@ export const authOptions: NextAuthOptions = {
 
     // },
     async jwt({ token, user }) {
+
+      console.log("JWT callback invoked with token:", token, "and user:", user);
   if (isAuthBypassed && user?.demoRole) {
     return {
       sub: user.id,
@@ -515,9 +521,7 @@ export const authOptions: NextAuthOptions = {
     const t = user.token;
 
     token.access_token = t.access_token;
-
     token.refresh_token = t.refresh_token;
-    console.log("refresh token:", t.refresh_token);
 
     token.token_type = t.token_type;
 

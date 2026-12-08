@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 // import { Plus, Search,LayoutGrid, List, ArrowUpDown, ArrowDownToLine } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -13,18 +13,19 @@ import {
   FolderKanban,
   UsersRound,
   Clock,
-  CircleCheck,
+  TriangleAlert,
   ArrowUpDown,
   ArrowDownToLine,
-  CalendarDays,
-  TriangleAlert,
   Check,
   ChevronDown,
+  X,
+  RotateCcw,
 } from "lucide-react";
 import DashboardKpiCards, {
   type KpiCard,
 } from "@/app/components/DashboardKpiCards";
-import type { Project, ProjectStatus } from "@/app/type/projectTypes";
+import type { Project, ProjectStatus, ProjectSummary } from "@/app/type/projectTypes";
+import { exportProjectsCsv } from "@/app/services/projectApi";
 
 import ProjectListView from "@/app/components/projectManagement/ProjectListView";
 
@@ -34,7 +35,7 @@ import * as XLSX from "xlsx";
 import ProjectDetailsDrawer from "@/app/components/projectManagement/ProjectDetailsDrawer";
 
 import LogTimeDialog from "@/app/components/projectManagement/LogTimeDialog";
-import { useDeleteProject, useProjects, useUpdateProject } from "@/app/hook/useProjects";
+import { useDeleteProject, useProjectPage, useProjectSummary, useUpdateProject } from "@/app/hook/useProjects";
 import { canManageProjects, getTimesheetRole } from "@/lib/auth/timesheetRoles";
 import ModalDialog from "@/app/components/common/ModalDialog";
 
@@ -76,82 +77,98 @@ const sortOptions: {
   },
 ];
 
-function getProjectKpis(projects: Project[]): KpiCard[] {
-  const active = projects.filter(
-    (project) => project.status !== "Draft" && project.status !== "Completed",
-  );
-  const logged = projects.reduce(
-    (sum, project) => sum + project.loggedHours,
-    0,
-  );
-  const budget = projects.reduce(
-    (sum, project) => sum + project.budgetHours,
-    0,
-  );
-  const utilization = budget > 0 ? (logged / budget) * 100 : 0;
-  const atRisk = active.filter(
-    (project) => project.status === "At Risk",
-  ).length;
+function getProjectKpis(summary?: ProjectSummary, isLoading = true): KpiCard[] {
+  const summaryUnavailableLabel = isLoading
+    ? "Loading project summary"
+    : "Project summary unavailable";
+
   return [
     {
       title: "Active Projects",
-      value: active.length,
-      subtitle: projects.length + " visible projects",
+      value: summary?.active_projects ?? "—",
+      subtitle: summary ? "In your project scope" : summaryUnavailableLabel,
       icon: FolderKanban,
       type: "summary",
-      footerLabel: "Portfolio Staffing",
-      footerValue:
-        new Set(active.map((project) => project.lead).filter(Boolean)).size +
-        " assigned leads",
+      footerLabel: "Organization total",
+      footerValue: summary?.org_active_projects.toLocaleString() ?? "—",
     },
     {
-      title: "Weekly Allocation",
-      value: active.reduce((sum, project) => sum + project.weeklyHours, 0),
-      unit: "hrs",
+      title: "Team Utilization",
+      value: summary?.team_utilization_percent ?? "—",
+      unit: summary ? "%" : undefined,
+      subtitle: summary ? `${summary.assigned_people} assigned people` : summaryUnavailableLabel,
       icon: UsersRound,
       type: "summary",
-      footerLabel: "Across active projects",
+      footerLabel: "Utilization target",
+      footerValue: summary ? `${summary.utilization_target_percent}%` : "—",
     },
     {
       title: "Logged Hours",
-      value: logged,
-      unit: "hrs",
+      value: summary?.hours_logged ?? "—",
+      unit: summary ? "hrs" : undefined,
       icon: Clock,
       type: "progress",
-      progress: utilization,
-      footerLabel: "Budget " + budget.toLocaleString() + " hrs",
-      footerValue: utilization.toFixed(1) + "% used",
+      progress: summary?.burned_percent ?? 0,
+      footerLabel: summary
+        ? `Budget ${summary.hours_budget.toLocaleString()} hrs`
+        : isLoading
+          ? "Loading budget"
+          : "Budget unavailable",
+      footerValue: summary ? `${summary.burned_percent.toFixed(1)}% used` : "—",
     },
     {
       title: "Projects at Risk",
-      value: atRisk,
-      icon: CircleCheck,
+      value: summary?.at_risk ?? "—",
+      icon: TriangleAlert,
       type: "status",
-      statusData: [
+      statusData: summary ? [
         {
           id: 1,
           label: "On Track",
-          value: active.filter((project) => project.status === "On Track")
-            .length,
+          value: summary.on_track,
           color: "text-green-600",
         },
         {
           id: 2,
-          label: "In Progress",
-          value: active.filter((project) => project.status === "In Progress")
-            .length,
-          color: "text-secondary",
+          label: "At Risk",
+          value: summary.at_risk,
+          color: "text-red-600",
         },
         {
           id: 3,
           label: "Planning",
-          value: active.filter((project) => project.status === "Planning")
-            .length,
+          value: summary.planning,
           color: "text-gray-500",
         },
-      ],
+      ] : [],
     },
   ];
+}
+
+function backendProjectStatus(status: string) {
+  const statuses: Record<string, string> = {
+    Draft: "DRAFT",
+    Planning: "PLANNING",
+    "In Progress": "IN_PROGRESS",
+    "On Track": "ON_TRACK",
+    "At Risk": "AT_RISK",
+    Completed: "COMPLETED",
+  };
+  return statuses[status];
+}
+
+function sortProjects(projects: Project[], sortBy: SortType) {
+  return [...projects].sort((a, b) => {
+    switch (sortBy) {
+      case "date-asc": return a.dueDate.localeCompare(b.dueDate);
+      case "date-desc": return b.dueDate.localeCompare(a.dueDate);
+      case "name-asc": return a.name.localeCompare(b.name);
+      case "name-desc": return b.name.localeCompare(a.name);
+      case "hours-asc": return a.loggedHours - b.loggedHours;
+      case "hours-desc": return b.loggedHours - a.loggedHours;
+      default: return 0;
+    }
+  });
 }
 
 // const statusConfig = {
@@ -352,18 +369,51 @@ function ProjectManagement() {
   const { data: session } = useSession();
   const role = getTimesheetRole(session?.user?.role);
   const projectManagementAllowed = canManageProjects(session?.user?.role);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
+  const [view, setView] = useState<"grid" | "list">("grid");
+  const [sortBy, setSortBy] = useState<SortType>("date-asc");
+  const [showSort, setShowSort] = useState(false);
+  const [activeStatus, setActiveStatus] = useState("All Projects");
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [domain, setDomain] = useState("");
+  const [clientName, setClientName] = useState("");
 
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => window.clearTimeout(timeout);
+  }, [search]);
+
+  const backendSort = sortBy.startsWith("date")
+    ? "target_end_date"
+    : sortBy.startsWith("name")
+      ? "name"
+      : "created_at";
+  const backendOrder: "asc" | "desc" = sortBy.endsWith("asc") ? "asc" : "desc";
+  const statusFilter = activeStatus === "All Projects" ? undefined : backendProjectStatus(activeStatus);
   const {
-    data: apiProjects = [],
+    data: projectPage,
     isPending,
     isError,
     error,
     refetch,
-  } = useProjects();
+  } = useProjectPage({
+    page,
+    pageSize,
+    search: debouncedSearch,
+    status: statusFilter,
+    domain,
+    clientName,
+    sort: backendSort,
+    order: backendOrder,
+  });
+  const projectSummary = useProjectSummary();
   const updateProject = useUpdateProject();
   const deleteProject = useDeleteProject();
   const pendingStatusSave = useRef<Promise<Project> | null>(null);
-  const projects = apiProjects;
+  const projects = projectPage?.items ?? [];
+  const totalProjects = projectPage?.total ?? 0;
   const [logTimeOpen, setLogTimeOpen] = useState(false);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -406,6 +456,9 @@ function ProjectManagement() {
 
     try {
       await deleteProject.mutateAsync(project.id);
+      if (projects.length === 1 && page > 1) {
+        setPage((currentPage) => Math.max(1, currentPage - 1));
+      }
       if (selectedProject?.id === project.id) {
         setDrawerOpen(false);
         setSelectedProject(null);
@@ -451,61 +504,30 @@ function ProjectManagement() {
       });
   };
 
-  const [view, setView] = useState<"grid" | "list">("grid");
+  const sortedProjects = sortProjects(projects, sortBy);
 
-  const [sortBy, setSortBy] = useState<SortType>("date-asc");
+  const domains = projectPage?.domains ?? [...new Set(projects.map((project) => project.domain))];
+  const clients = projectPage?.clients ?? [];
+  const statusCounts = projectPage?.status_counts ?? {};
+  const hasActiveFilters =
+    activeStatus !== "All Projects" ||
+    Boolean(domain) ||
+    Boolean(clientName) ||
+    Boolean(search.trim());
 
-  const [showSort, setShowSort] = useState(false);
+  const resetFilters = () => {
+    setActiveStatus("All Projects");
+    setDomain("");
+    setClientName("");
+    setSearch("");
+    setDebouncedSearch("");
+    setPage(1);
+  };
 
-  const [activeStatus, setActiveStatus] = useState("All Projects");
-
-  const [search, setSearch] = useState("");
-
-  const [domain, setDomain] = useState("");
-
-  const filteredProjects = projects.filter((project) => {
-    const searchValue = search.trim().toLowerCase();
-
-    const matchesSearch =
-      project.name.toLowerCase().includes(searchValue) ||
-      project.id.toLowerCase().includes(searchValue) ||
-      project.client.toLowerCase().includes(searchValue) ||
-      project.lead.toLowerCase().includes(searchValue);
-
-    const matchesStatus =
-      activeStatus === "All Projects" || project.status === activeStatus;
-
-    const matchesDomain = domain === "" || project.domain === domain;
-
-    return matchesSearch && matchesStatus && matchesDomain;
-  });
-
-  const sortedProjects = [...filteredProjects].sort((a, b) => {
-    switch (sortBy) {
-      case "date-asc":
-        return a.dueDate.localeCompare(b.dueDate);
-
-      case "date-desc":
-        return b.dueDate.localeCompare(a.dueDate);
-
-      case "name-asc":
-        return a.name.localeCompare(b.name);
-
-      case "name-desc":
-        return b.name.localeCompare(a.name);
-
-      case "hours-asc":
-        return a.loggedHours - b.loggedHours;
-
-      case "hours-desc":
-        return b.loggedHours - a.loggedHours;
-
-      default:
-        return 0;
-    }
-  });
-
-  const domains = [...new Set(projects.map((project) => project.domain))];
+  const statusCountFor = (status: string) => {
+    if (status === "All Projects") return totalProjects;
+    return statusCounts[backendProjectStatus(status)] ?? 0;
+  };
 
   //     const actionButtonClass = `
   //   flex items-center justify-center
@@ -564,55 +586,40 @@ function ProjectManagement() {
   //   });
   // };
 
-  const exportExcel = () => {
-    const data = sortedProjects.map((project) => ({
-      "Project ID": project.id,
-      "Project Name": project.name,
-      Client: project.client,
-      Domain: project.domain,
-      "Project Lead": project.lead,
-      "Team Members": project.staff,
-      "Weekly Capacity": project.weeklyHours,
-      "Logged Hours": project.loggedHours,
-      "Budget Hours": project.budgetHours,
-      "Budget Utilization (%)":
-        project.budgetHours > 0
-          ? Math.round((project.loggedHours / project.budgetHours) * 100)
-          : 0,
-      Status: project.status,
-      "Due Date": project.dueDate,
-    }));
+  const exportExcel = async () => {
+    try {
+      const csv = await exportProjectsCsv({
+        search: search.trim(),
+        status: statusFilter,
+        domain,
+        clientName,
+      });
+      if (!csv.trim()) {
+        toast.info("No project data to export");
+        return;
+      }
 
-    // Create worksheet
-    const worksheet = XLSX.utils.json_to_sheet(data);
+      const parsedWorkbook = XLSX.read(csv.replace(/^\uFEFF/, ""), {
+        type: "string",
+        raw: true,
+      });
+      const sourceSheetName = parsedWorkbook.SheetNames[0];
+      const worksheet = sourceSheetName
+        ? parsedWorkbook.Sheets[sourceSheetName]
+        : undefined;
+      if (!worksheet) throw new Error("The project export returned an empty CSV.");
 
-    // Set column widths
-    worksheet["!cols"] = [
-      { wch: 18 },
-      { wch: 35 },
-      { wch: 30 },
-      { wch: 25 },
-      { wch: 25 },
-      { wch: 16 },
-      { wch: 18 },
-      { wch: 16 },
-      { wch: 16 },
-      { wch: 24 },
-      { wch: 18 },
-      { wch: 16 },
-    ];
-
-    // Create workbook
-    const workbook = XLSX.utils.book_new();
-
-    // Add worksheet to workbook
-    XLSX.utils.book_append_sheet(workbook, worksheet, "iprotecs_Projects");
-
-    // Download Excel file
-    XLSX.writeFile(workbook, "iprotecs_Projects.xlsx");
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "iprotecs_Projects");
+      XLSX.writeFile(workbook, "iprotecs_Projects.xlsx");
+    } catch (exportError) {
+      toast.error("Could not export projects", {
+        description: exportError instanceof Error ? exportError.message : undefined,
+      });
+    }
   };
 
-  if (isPending && projects.length === 0) {
+  if (isPending && !projectPage) {
     return (
       <div className="flex justify-center items-center min-h-64">
         <div className="flex items-center gap-3">
@@ -624,7 +631,7 @@ function ProjectManagement() {
     );
   }
 
-  if (isError && projects.length === 0) {
+  if (isError && !projectPage) {
     return (
       <div className="flex flex-col items-center justify-center min-h-64 gap-3">
         <p className="text-red-600">{error.message}</p>
@@ -700,13 +707,19 @@ function ProjectManagement() {
       <div className="flex bg-white w-full min-w-0 p-2 rounded-xl justify-start items-center px-5 py-3 gap-3">
         <div className="relative w-full min-w-0 lg:max-w-xl">
           <input
+            aria-label="Search projects by name or code"
             className=" w-full min-w-0
     pl-10 pr-3 py-1.5
     border border-gray-300
     rounded-lg
     outline-none
     focus:border-primary"
-            placeholder="search"
+            placeholder="Search projects by name or code"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
           />
           <Search
             size={18}
@@ -715,6 +728,20 @@ function ProjectManagement() {
     text-gray-400
     pointer-events-none"
           />
+          {search.length > 0 && (
+            <button
+              type="button"
+              aria-label="Clear project search"
+              onClick={() => {
+                setSearch("");
+                setDebouncedSearch("");
+                setPage(1);
+              }}
+              className="absolute top-1/2 right-1 -translate-y-1/2 rounded-lg px-2 py-1.5 text-gray-500 transition-colors hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:hover:bg-white/10"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          )}
         </div>
         {/* <div className="  grid grid-cols-1
   sm:grid-cols-[1fr_1.5fr]
@@ -791,7 +818,19 @@ function ProjectManagement() {
         </div>
       </div>
       <div className="mt-5 mb-5">
-        <DashboardKpiCards cards={getProjectKpis(projects)} />
+        <DashboardKpiCards cards={getProjectKpis(projectSummary.data, projectSummary.isPending)} />
+        {projectSummary.isError && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-red-600" role="alert">
+            <span>Could not load project summary: {projectSummary.error.message}</span>
+            <button
+              type="button"
+              className="font-semibold underline underline-offset-2"
+              onClick={() => void projectSummary.refetch()}
+            >
+              Retry
+            </button>
+          </div>
+        )}
       </div>
 
       <div>
@@ -810,7 +849,7 @@ function ProjectManagement() {
         >
           <div
             className="
-    flex flex-col sm:flex-row
+    flex flex-col sm:flex-row sm:flex-wrap
     items-stretch sm:items-center
     gap-3 min-w-0
   "
@@ -818,7 +857,10 @@ function ProjectManagement() {
             <div className="w-full sm:w-[200px] min-w-0">
               <select
                 value={activeStatus}
-                onChange={(e) => setActiveStatus(e.target.value)}
+                onChange={(e) => {
+                  setActiveStatus(e.target.value);
+                  setPage(1);
+                }}
                 className="
           w-full min-w-0
           px-3 py-2
@@ -839,12 +881,9 @@ function ProjectManagement() {
                   "At Risk",
                   "Planning",
                   "Completed",
+                  "Draft",
                 ].map((status) => {
-                  const count =
-                    status === "All Projects"
-                      ? projects.length
-                      : projects.filter((project) => project.status === status)
-                          .length;
+                  const count = statusCountFor(status);
 
                   return (
                     <option key={status} value={status}>
@@ -859,7 +898,10 @@ function ProjectManagement() {
               <select
                 className={filterClass}
                 value={domain}
-                onChange={(e) => setDomain(e.target.value)}
+                onChange={(e) => {
+                  setDomain(e.target.value);
+                  setPage(1);
+                }}
               >
                 <option value="">All Domains</option>
 
@@ -870,6 +912,42 @@ function ProjectManagement() {
                 ))}
               </select>
             </div>
+
+            <div className="w-full sm:w-[220px] min-w-0">
+              <select
+                aria-label="Filter by Client / Account Entity"
+                className={filterClass}
+                value={clientName}
+                onChange={(event) => {
+                  setClientName(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">All Clients / Account Entities</option>
+                {clients.map((client) => (
+                  <option key={client.id} value={client.name}>
+                    {client.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              type="button"
+              onClick={resetFilters}
+              disabled={!hasActiveFilters}
+              className="
+                inline-flex min-h-9 w-full sm:w-auto shrink-0 items-center justify-center gap-2
+                  px-3 py-2 text-sm font-medium
+                text-primary transition-colors hover:bg-primary/5
+                focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary
+                disabled:cursor-not-allowed disabled:opacity-50
+                dark:border-white/15 dark:text-emerald-300 dark:hover:bg-white/10
+              "
+            >
+              <RotateCcw size={15} aria-hidden="true" />
+              
+            </button>
           </div>
 
           <div
@@ -952,6 +1030,7 @@ function ProjectManagement() {
                       onClick={() => {
                         setSortBy(option.value);
                         setShowSort(false);
+                        setPage(1);
                       }}
                       className={`
                 flex items-center justify-between
@@ -983,7 +1062,7 @@ function ProjectManagement() {
             <button
               type="button"
               onClick={exportExcel}
-              disabled={sortedProjects.length === 0}
+              disabled={totalProjects === 0}
               className="
         flex items-center justify-center
         gap-2 px-4 py-2
@@ -1027,6 +1106,11 @@ function ProjectManagement() {
                 </tr>
             </tbody>
         </table> */}
+        {isError && projectPage && (
+          <p role="alert" className="mb-3 text-sm text-red-600 dark:text-red-400">
+            Could not refresh project results. {error.message}
+          </p>
+        )}
         {updateProject.isError && (
           <p
             role="alert"
@@ -1095,7 +1179,14 @@ function ProjectManagement() {
           {view === "list" ? (
             <ProjectListView
               projects={sortedProjects}
-              totalProjects={projects.length}
+              totalProjects={totalProjects}
+              page={projectPage?.page ?? page}
+              pageSize={projectPage?.page_size ?? pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
               onProjectClick={handleProjectClick}
               onLogTime={handleLogTime}
               onDeleteProject={
@@ -1112,7 +1203,14 @@ function ProjectManagement() {
           ) : (
             <ProjectGridView
               projects={sortedProjects}
-              totalProjects={projects.length}
+              totalProjects={totalProjects}
+              page={projectPage?.page ?? page}
+              pageSize={projectPage?.page_size ?? pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
               onProjectClick={handleProjectClick}
               onLogTime={handleLogTime}
               onDeleteProject={
