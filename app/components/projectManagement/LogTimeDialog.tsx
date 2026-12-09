@@ -66,6 +66,7 @@ interface LogTimeDialogProps {
   onCreateWeek?: (sheet: WeeklyInitialization) => void;
   memberName?: string;
   existingWeeks?: readonly string[];
+  initialDate?: string;
 }
 
 type ActiveTab = "log" | "weekly";
@@ -79,6 +80,7 @@ export default function LogTimeDialog({
   onCreateWeek,
   memberName,
   existingWeeks,
+  initialDate,
 }: LogTimeDialogProps) {
 
   const [activeTab, setActiveTab] =
@@ -266,6 +268,7 @@ export default function LogTimeDialog({
           projects={normalizedProjects}
           onProjectChange={setProjectId}
           onSuccess={closeDialog}
+          initialDate={initialDate}
         />
 
       ) : (

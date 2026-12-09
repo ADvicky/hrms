@@ -27,6 +27,7 @@ const timeEntriesEndpoint = process.env.PYTHON_TIME_ENTRIES_ENDPOINT?.trim() || 
 const timesheetsEndpoint = process.env.PYTHON_TIMESHEETS_ENDPOINT?.trim() || "timesheets";
 const approvalsEndpoint = process.env.PYTHON_TIMESHEET_APPROVALS_ENDPOINT?.trim() || `${timesheetsEndpoint}/approvals`;
 const periodsEndpoint = process.env.PYTHON_TIMESHEET_PERIODS_ENDPOINT?.trim() || `${timesheetsEndpoint}/periods`;
+const historyEndpoint = process.env.PYTHON_TIMESHEET_HISTORY_ENDPOINT?.trim() || `${timesheetsEndpoint}/history`;
 const weekEndpoint = process.env.PYTHON_TIMESHEET_WEEK_ENDPOINT?.trim() || `${timesheetsEndpoint}/week`;
 type BackendTaskStatus = "NOT_STARTED" | "IN_PROGRESS" | "ON_HOLD" | "UNDER_REVIEW" | "COMPLETED" | "BLOCKED";
 type BackendWorkMode = "REMOTE" | "ON_SITE" | "CLIENT_SITE";
@@ -80,7 +81,7 @@ type BackendApproval = {
   stage: string;
   week_total: number;
   billable_hours: number;
-  project_hours: { project_code: string; project_name: string; hours: number; billable_hours: number }[];
+  project_hours: { project_id?: string; project_code: string; project_name: string; hours: number; billable_hours: number }[];
   submitted_at: string | null;
   note: string | null;
   available_actions: string[];
@@ -178,8 +179,8 @@ function mapDailyEntry(entry: BackendTimeEntry): DailyTaskEntry | null {
   };
 }
 
-function mapBackendRow(row: BackendRow): TimesheetRow {
-  const orderedDays = [...row.days].sort((a, b) => a.work_date.localeCompare(b.work_date));
+function mapBackendRow(row: BackendRow, weekStart: string): TimesheetRow {
+  const start = new Date(`${weekStart}T00:00:00`);
   return {
     id: row.id,
     projectId: row.project_id,
@@ -188,17 +189,26 @@ function mapBackendRow(row: BackendRow): TimesheetRow {
     status: frontendTaskStatus(row.task_status),
     mode: frontendWorkMode(row.work_mode),
     billable: row.is_billable,
-    hours: orderedDays.map(day => day.hours),
+    // API day arrays may omit zero-hour dates. Keep each value at its actual
+    // Monday-Sunday position instead of shifting sparse dates to the left.
+    hours: Array.from({ length: 7 }, (_, index) => {
+      const workDate = getDateKey(addDays(start, index));
+      return row.days.find(day => day.work_date === workDate)?.hours ?? 0;
+    }),
   };
 }
 
 function summarizeSheet(sheet: BackendTimesheet, ownerId: string): Approval {
   const projects = new Map<string, Approval["projects"][number]>();
   for (const row of sheet.rows) {
-    if (row.total_hours <= 0) continue;
+    const days = Array.isArray(row.days) ? row.days : [];
+    const hours = Number.isFinite(row.total_hours)
+      ? row.total_hours
+      : days.reduce((total, day) => total + (Number.isFinite(day.hours) ? day.hours : 0), 0);
+    if (hours <= 0) continue;
     const current = projects.get(row.project_id) ?? { id: row.project_id, hours: 0, billable: 0 };
-    current.hours += row.total_hours;
-    if (row.is_billable) current.billable += row.total_hours;
+    current.hours += hours;
+    if (row.is_billable) current.billable += hours;
     projects.set(row.project_id, current);
   }
   const latestReview = [...(sheet.history ?? [])].reverse().find(event => event.actor_name);
@@ -230,11 +240,110 @@ function mapApproval(item: BackendApproval): Approval {
     availableActions: item.available_actions,
     ...(item.note ? { note: item.note } : {}),
     projects: item.project_hours.map(project => ({
-      id: project.project_code || project.project_name,
+      id: project.project_id || project.project_code || project.project_name,
+      ...(project.project_code ? { code: project.project_code } : {}),
+      ...(project.project_name ? { name: project.project_name } : {}),
       hours: project.hours,
       billable: project.billable_hours,
     })),
   };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function getHistoryRecords(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  if (!isRecord(value)) return [];
+  for (const key of ["items", "history", "timesheets", "records", "results", "data"]) {
+    const nested = value[key];
+    if (Array.isArray(nested)) return nested;
+    if (isRecord(nested)) {
+      const records = getHistoryRecords(nested);
+      if (records.length) return records;
+    }
+  }
+  return [];
+}
+
+function mapHistoryRecord(value: unknown): Approval | null {
+  if (!isRecord(value)) return null;
+  if (isRecord(value.timesheet)) return mapHistoryRecord(value.timesheet);
+  if (String(value.status ?? "").toUpperCase() === "DRAFT") return null;
+  const employee = isRecord(value.employee) ? value.employee : {};
+  if (Array.isArray(value.rows) && typeof employee.full_name === "string") {
+    const ownerId = typeof employee.id === "string" ? employee.id : "";
+    return summarizeSheet(value as unknown as BackendTimesheet, ownerId);
+  }
+
+  const week = typeof value.week_start === "string"
+    ? value.week_start
+    : typeof value.week === "string" ? value.week : "";
+  if (!isDate(week)) return null;
+
+  const projectsById = new Map<string, Approval["projects"][number]>();
+  const sourceProjects = Array.isArray(value.project_hours)
+    ? value.project_hours
+    : Array.isArray(value.projects) ? value.projects : [];
+  for (const item of sourceProjects) {
+    if (!isRecord(item)) continue;
+    const id = String(item.project_code ?? item.project_name ?? item.project_id ?? item.id ?? "");
+    if (!id) continue;
+    const hours = Number(item.hours ?? item.total_hours ?? 0);
+    const billable = Number(item.billable_hours ?? item.billable ?? 0);
+    projectsById.set(id, { id, hours: Number.isFinite(hours) ? hours : 0, billable: Number.isFinite(billable) ? billable : 0 });
+  }
+  if (Array.isArray(value.rows)) {
+    for (const item of value.rows) {
+      if (!isRecord(item)) continue;
+      const id = String(item.project_id ?? item.project_code ?? "");
+      if (!id) continue;
+      const total = Number(item.total_hours ?? (Array.isArray(item.days)
+        ? item.days.reduce((sum: number, day) => sum + (isRecord(day) ? Number(day.hours ?? 0) : 0), 0)
+        : 0));
+      const billable = item.is_billable ? total : 0;
+      const current = projectsById.get(id) ?? { id, hours: 0, billable: 0 };
+      current.hours += Number.isFinite(total) ? total : 0;
+      current.billable += Number.isFinite(billable) ? billable : 0;
+      projectsById.set(id, current);
+    }
+  }
+  if (projectsById.size === 0) {
+    const totalHours = Number(value.week_total ?? value.total_hours ?? value.hours ?? 0);
+    const billableHours = Number(value.billable_hours ?? 0);
+    if (Number.isFinite(totalHours) && totalHours > 0) {
+      projectsById.set("Total", {
+        id: "Total",
+        hours: totalHours,
+        billable: Number.isFinite(billableHours) ? billableHours : 0,
+      });
+    }
+  }
+
+  return {
+    id: String(value.id ?? value.timesheet_id ?? week),
+    ownerId: String(employee.id ?? value.employee_id ?? value.owner_id ?? ""),
+    name: String(employee.full_name ?? value.employee_name ?? value.name ?? "My Timesheet"),
+    position: String(employee.job_title ?? value.position ?? ""),
+    week,
+    submittedAt: String(value.submitted_at ?? value.submittedAt ?? ""),
+    status: statusForUi(String(value.status ?? "PENDING")),
+    ...(typeof value.note === "string" ? { note: value.note } : {}),
+    ...(typeof value.reviewed_by === "string"
+      ? { reviewedBy: value.reviewed_by }
+      : typeof value.reviewer_name === "string" ? { reviewedBy: value.reviewer_name } : {}),
+    projects: [...projectsById.values()],
+  };
+}
+
+async function getTimesheetHistory(accessToken: string): Promise<unknown> {
+  try {
+    return await getPyApi<unknown>(historyEndpoint, accessToken);
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response?.status === 404) return null;
+    throw error;
+  }
 }
 
 async function getAllItems<T>(
@@ -253,6 +362,24 @@ async function getAllItems<T>(
   return items;
 }
 
+async function getAllItemsWithTotal<T>(
+  endpoint: string,
+  accessToken: string,
+  filters: Record<string, string>,
+  pageSize: number,
+): Promise<{ items: T[]; total: number }> {
+  const items: T[] = [];
+  let total = 0;
+  for (let page = 1; ; page += 1) {
+    const params = new URLSearchParams({ ...filters, page: String(page), page_size: String(pageSize) });
+    const result = await getPyApi<BackendPage<T>>(`${endpoint}?${params.toString()}`, accessToken);
+    if (page === 1) total = result.total;
+    items.push(...result.items);
+    if (items.length >= result.total || result.items.length === 0) break;
+  }
+  return { items, total };
+}
+
 async function getWeekTimesheet(week: string, accessToken: string) {
   // Let the backend scope this request from the bearer token. The auth user ID
   // is not guaranteed to be the employee_id expected by the timesheet API.
@@ -265,28 +392,63 @@ async function getWeekTimesheet(week: string, accessToken: string) {
   }
 }
 
-const getPythonActivity = withAuthApi(async (_request, context) => {
-  const [backendLogs, periods, backendApprovals] = await Promise.all([
-    getAllItems<BackendTimeEntry>(timeEntriesEndpoint, context.accessToken, {}, 200),
+const getPythonActivity = withAuthApi(async (request, context) => {
+  const requestedWeek = request.nextUrl.searchParams.get("week_start") ?? getDateKey(getWeekStart(new Date()));
+  if (!isDate(requestedWeek)) {
+    return NextResponse.json({ message: "Use a valid week_start date in YYYY-MM-DD format." }, { status: 400 });
+  }
+  const selectedWeekDate = getWeekStart(new Date(`${requestedWeek}T00:00:00`));
+  const selectedWeek = getDateKey(selectedWeekDate);
+  const selectedWeekEnd = getDateKey(addDays(selectedWeekDate, 6));
+  const [timeEntries, periods, approvals, selectedSheet, historyResponse] = await Promise.all([
+    getAllItemsWithTotal<BackendTimeEntry>(timeEntriesEndpoint, context.accessToken, {
+      date_from: selectedWeek,
+      date_to: selectedWeekEnd,
+    }, 200),
     getPyApi<BackendPeriod[]>(periodsEndpoint, context.accessToken),
     canReviewTimesheets(context.role)
-      ? getAllItems<BackendApproval>(approvalsEndpoint, context.accessToken, {}, 100)
-      : Promise.resolve([]),
+      ? getAllItemsWithTotal<BackendApproval>(approvalsEndpoint, context.accessToken, {}, 100)
+      : Promise.resolve({ items: [] as BackendApproval[], total: 0 }),
+    getWeekTimesheet(selectedWeek, context.accessToken),
+    getTimesheetHistory(context.accessToken),
   ]);
-  const sheets = await Promise.all(
-    periods.filter(period => period.has_timesheet).map(period =>
+  // The approval summary contains project totals, while the expanders need the
+  // individual submitted task descriptions. Fetch those rows for each distinct
+  // review week; if this optional detail endpoint is restricted, keep the queue
+  // usable and show its empty-detail state.
+  const approvalWeeks = [...new Set(approvals.items.map(item => item.week_start).filter(isDate))];
+  const approvalEntryPages = await Promise.all(approvalWeeks.map(async week => {
+    const weekEnd = getDateKey(addDays(new Date(`${week}T00:00:00`), 6));
+    try {
+      const result = await getAllItemsWithTotal<BackendTimeEntry>(timeEntriesEndpoint, context.accessToken, {
+        date_from: week,
+        date_to: weekEnd,
+      }, 200);
+      return { week, items: result.items, unavailable: false };
+    } catch {
+      return { week, items: [] as BackendTimeEntry[], unavailable: true };
+    }
+  }));
+  const approvalEntries = [...new Map(
+    approvalEntryPages.flatMap(page => page.items).map(entry => [entry.id, mapTimeEntry(entry)] as const),
+  ).values()];
+  const approvalEntryUnavailableWeeks = approvalEntryPages
+    .filter(page => page.unavailable)
+    .map(page => page.week);
+  const historicalSheets = await Promise.all(
+    periods.filter(period => period.has_timesheet && period.week_start !== selectedWeek).map(period =>
       getWeekTimesheet(period.week_start, context.accessToken),
     ),
   );
+  const sheets = [selectedSheet, ...historicalSheets];
+  const backendLogs = timeEntries.items;
   const logs = backendLogs.map(mapTimeEntry);
   const drafts = new Map<string, TimesheetDraft>();
-  const ownSubmissions: Approval[] = [];
 
   for (const sheet of sheets) {
     if (!sheet) continue;
-    const rows = sheet.rows.map(mapBackendRow);
+    const rows = sheet.rows.map(row => mapBackendRow(row, sheet.week_start));
     drafts.set(sheet.week_start, { week: sheet.week_start, rows, entries: [] });
-    if (sheet.status !== "DRAFT") ownSubmissions.push(summarizeSheet(sheet, sheet.employee.id));
   }
 
   for (const backendLog of backendLogs) {
@@ -298,10 +460,70 @@ const getPythonActivity = withAuthApi(async (_request, context) => {
     drafts.set(week, draft);
   }
 
+  // Time-entry records are the detailed source for hours. Project them into
+  // the matching weekly matrix cell so the day, full-week view, and matrix
+  // show the same hours. max() avoids counting logs twice when the matrix has
+  // already been saved with those totals.
+  const loggedHoursByCell = new Map<string, { log: BackendTimeEntry; hours: number }>();
+  for (const log of backendLogs) {
+    const week = weekOf(log.work_date);
+    const key = `${week}|${log.project_id}|${log.task_id ?? ""}|${log.work_date}`;
+    const current = loggedHoursByCell.get(key);
+    if (current) current.hours += log.hours;
+    else loggedHoursByCell.set(key, { log, hours: log.hours });
+  }
+  for (const [key, { log, hours }] of loggedHoursByCell) {
+    const week = key.slice(0, 10);
+    const draft = drafts.get(week) ?? { week, rows: [], entries: [] };
+    drafts.set(week, draft);
+    const dates = Array.from({ length: 7 }, (_, index) =>
+      getDateKey(addDays(new Date(`${week}T00:00:00`), index)),
+    );
+    const dayIndex = dates.indexOf(log.work_date);
+    if (dayIndex < 0) continue;
+    let row = draft.rows.find(item =>
+      item.projectId === log.project_id && item.taskId === (log.task_id ?? ""),
+    );
+    if (!row) {
+      row = {
+        id: `time-entry:${log.project_id}:${log.task_id ?? "general"}`,
+        projectId: log.project_id,
+        taskId: log.task_id ?? "",
+        description: log.description ?? "",
+        status: frontendTaskStatus(log.task_status),
+        mode: frontendWorkMode(log.work_mode),
+        billable: log.is_billable,
+        hours: Array(7).fill(0),
+      };
+      draft.rows.push(row);
+    }
+    row.hours = Array.from({ length: 7 }, (_, index) =>
+      index === dayIndex ? Math.max(row.hours[index] ?? 0, hours) : row.hours[index] ?? 0,
+    );
+  }
+
+  const historySubmissions = getHistoryRecords(historyResponse)
+    .map(mapHistoryRecord)
+    .filter((item): item is Approval => item !== null);
+  const ownSubmissionsByWeek = new Map<string, Approval>();
+  for (const sheet of sheets) {
+    if (sheet && sheet.status !== "DRAFT") {
+      const summary = summarizeSheet(sheet, sheet.employee.id);
+      ownSubmissionsByWeek.set(summary.week, summary);
+    }
+  }
+  for (const submission of historySubmissions) {
+    ownSubmissionsByWeek.set(submission.week, submission);
+  }
+
   const activity: TimesheetActivity = {
     logs,
-    approvals: backendApprovals.map(mapApproval),
-    ownSubmissions,
+    logTotal: timeEntries.total,
+    approvalEntries,
+    approvalEntryUnavailableWeeks,
+    approvals: approvals.items.map(mapApproval),
+    approvalTotal: approvals.total,
+    ownSubmissions: [...ownSubmissionsByWeek.values()],
     drafts: [...drafts.values()].sort((a, b) => b.week.localeCompare(a.week)),
   };
   return NextResponse.json(activity, privateResponse);
@@ -498,9 +720,17 @@ const postPythonActivity = withAuthApi(async (request, context) => {
 
   if (body.action === "log") {
     const entry = (body as { entry?: TimeLogInput }).entry;
+    const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+    const startTime = entry?.startTime ?? "";
+    const endTime = entry?.endTime ?? "";
+    const hasValidTimes = timePattern.test(startTime) && timePattern.test(endTime);
+    const hoursFromTimes = hasValidTimes
+      ? calculateTaskHours(startTime, endTime)
+      : 0;
     if (!entry || !isDate(entry.date) || !entry.projectId || !entry.description?.trim() ||
-      entry.description.trim().length < 10 || !Number.isFinite(entry.hours) || entry.hours <= 0 || entry.hours > 24) {
-      return NextResponse.json({ message: "Enter a valid date, project, 10-character description, and working hours." }, { status: 400 });
+      entry.description.trim().length < 10 || !Number.isFinite(entry.hours) || entry.hours <= 0 || entry.hours > 24 ||
+      !hasValidTimes || hoursFromTimes <= 0 || Math.abs(hoursFromTimes - entry.hours) > 0.01) {
+      return NextResponse.json({ message: "Enter a valid date, project, 10-character description, start and end time, and working hours." }, { status: 400 });
     }
     const input = mapDraftEntry({
       id: "",
@@ -516,11 +746,6 @@ const postPythonActivity = withAuthApi(async (request, context) => {
       logout: entry.endTime ?? "",
     });
     input.assigned_by_id = await resolveAssignedById(entry.projectId, entry.assignedBy, context.accessToken);
-    if (!entry.startTime || !entry.endTime) {
-      input.hours = entry.hours;
-      input.start_time = null;
-      input.end_time = null;
-    }
     await postPyApi<BackendTimeEntry, BackendTimeEntryInput>(timeEntriesEndpoint, input, context.accessToken);
     return NextResponse.json({ saved: true });
   }

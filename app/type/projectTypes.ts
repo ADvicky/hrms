@@ -173,9 +173,40 @@ export interface ProjectStaffMember {
   department: string;
 }
 
+export interface ProjectBillingModelOption {
+  id: string;
+  name: string;
+  code: string;
+  requiresHourlyRate: boolean;
+}
+
+export type ProjectMasterOptionKind = "clients" | "practices" | "billing-models";
+
+export interface ProjectMasterOption {
+  id: string;
+  name: string;
+  is_active: boolean;
+  code?: string;
+  requires_hourly_rate?: boolean;
+}
+
+export interface ProjectMasterOptions {
+  clients: ProjectMasterOption[];
+  practices: ProjectMasterOption[];
+  billingModels: ProjectMasterOption[];
+}
+
+export interface ProjectMasterOptionInput {
+  name?: string;
+  code?: string;
+  is_active?: boolean;
+  requires_hourly_rate?: boolean;
+}
+
 export interface ProjectCreationDefaults {
   clients: string[];
   domains: string[];
+  billingModels: ProjectBillingModelOption[];
   managerId: number | string;
   enforceTask: boolean;
   requirePM: boolean;

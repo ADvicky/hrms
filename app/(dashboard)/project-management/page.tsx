@@ -20,6 +20,7 @@ import {
   ChevronDown,
   X,
   RotateCcw,
+  SlidersHorizontal,
 } from "lucide-react";
 import DashboardKpiCards, {
   type KpiCard,
@@ -35,6 +36,7 @@ import * as XLSX from "xlsx";
 import ProjectDetailsDrawer from "@/app/components/projectManagement/ProjectDetailsDrawer";
 
 import LogTimeDialog from "@/app/components/projectManagement/LogTimeDialog";
+import ProjectMasterOptionsDialog from "@/app/components/projectManagement/ProjectMasterOptionsDialog";
 import { useDeleteProject, useProjectPage, useProjectSummary, useUpdateProject } from "@/app/hook/useProjects";
 import { canManageProjects, getTimesheetRole } from "@/lib/auth/timesheetRoles";
 import ModalDialog from "@/app/components/common/ModalDialog";
@@ -46,36 +48,6 @@ type SortType =
   | "name-desc"
   | "hours-asc"
   | "hours-desc";
-
-const sortOptions: {
-  label: string;
-  value: SortType;
-}[] = [
-  {
-    label: "Due Date: Earliest First",
-    value: "date-asc",
-  },
-  {
-    label: "Due Date: Latest First",
-    value: "date-desc",
-  },
-  {
-    label: "Project Name: A to Z",
-    value: "name-asc",
-  },
-  {
-    label: "Project Name: Z to A",
-    value: "name-desc",
-  },
-  {
-    label: "Logged Hours: Highest First",
-    value: "hours-desc",
-  },
-  {
-    label: "Logged Hours: Lowest First",
-    value: "hours-asc",
-  },
-];
 
 function getProjectKpis(summary?: ProjectSummary, isLoading = true): KpiCard[] {
   const summaryUnavailableLabel = isLoading
@@ -122,28 +94,43 @@ function getProjectKpis(summary?: ProjectSummary, isLoading = true): KpiCard[] {
       icon: TriangleAlert,
       type: "status",
       statusData: summary ? [
-        {
-          id: 1,
-          label: "On Track",
-          value: summary.on_track,
-          color: "text-green-600",
-        },
-        {
-          id: 2,
-          label: "At Risk",
-          value: summary.at_risk,
-          color: "text-red-600",
-        },
-        {
-          id: 3,
-          label: "Planning",
-          value: summary.planning,
-          color: "text-gray-500",
-        },
+        { id: 1, label: "On Track", value: summary.on_track, color: "text-green-600" },
+        { id: 2, label: "At Risk", value: summary.at_risk, color: "text-red-600" },
+        { id: 3, label: "Planning", value: summary.planning, color: "text-gray-500" },
       ] : [],
     },
   ];
 }
+
+const sortOptions: {
+  label: string;
+  value: SortType;
+}[] = [
+  {
+    label: "Due Date: Earliest First",
+    value: "date-asc",
+  },
+  {
+    label: "Due Date: Latest First",
+    value: "date-desc",
+  },
+  {
+    label: "Project Name: A to Z",
+    value: "name-asc",
+  },
+  {
+    label: "Project Name: Z to A",
+    value: "name-desc",
+  },
+  {
+    label: "Logged Hours: Highest First",
+    value: "hours-desc",
+  },
+  {
+    label: "Logged Hours: Lowest First",
+    value: "hours-asc",
+  },
+];
 
 function backendProjectStatus(status: string) {
   const statuses: Record<string, string> = {
@@ -415,6 +402,7 @@ function ProjectManagement() {
   const projects = projectPage?.items ?? [];
   const totalProjects = projectPage?.total ?? 0;
   const [logTimeOpen, setLogTimeOpen] = useState(false);
+  const [masterOptionsOpen, setMasterOptionsOpen] = useState(false);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -681,26 +669,24 @@ function ProjectManagement() {
         </div>
 
         {projectManagementAllowed && (
-          <button
-            type="button"
-            className="
-            flex items-center justify-center
-            gap-2 shrink-0
-            w-full sm:w-auto
-            px-4 py-2.5
-            rounded-md
-            bg-secondary text-white
-            text-sm font-medium
-            whitespace-nowrap
-            hover:bg-secondary/90
-            transition-colors duration-200
-            cursor-pointer
-          "
-            onClick={() => router.push("/project-management/create-project/")}
-          >
-            <Plus size={18} className="shrink-0" />
-            New Project
-          </button>
+          <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row">
+            <button
+              type="button"
+              onClick={() => setMasterOptionsOpen(true)}
+              className="inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-secondary/30 bg-white px-4 py-2 text-sm font-medium text-secondary transition-colors hover:bg-secondary/5 focus-visible:outline-2 focus-visible:outline-secondary dark:bg-slate-900 dark:hover:bg-white/10"
+            >
+              <SlidersHorizontal size={16} aria-hidden="true" />
+              Master Options
+            </button>
+            <button
+              type="button"
+              className="inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-secondary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-secondary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary"
+              onClick={() => router.push("/project-management/create-project/")}
+            >
+              <Plus size={18} className="shrink-0" />
+              New Project
+            </button>
+          </div>
         )}
       </div>
 
@@ -1236,6 +1222,11 @@ function ProjectManagement() {
           open={logTimeOpen}
           onOpenChange={setLogTimeOpen}
           project={selectedProject}
+        />
+
+        <ProjectMasterOptionsDialog
+          open={masterOptionsOpen}
+          onOpenChange={setMasterOptionsOpen}
         />
 
         <ModalDialog

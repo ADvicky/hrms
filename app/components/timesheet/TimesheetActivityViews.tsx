@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Download, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Download, Plus, Trash2 } from "lucide-react";
 import type { Project } from "@/app/type/projectTypes";
 import { taskStatuses, type Approval, type TimeLog } from "@/app/type/timesheetActivity";
 import type { ActivityAction } from "@/app/services/timesheetActivity";
@@ -95,23 +95,95 @@ export function TimeLogsView({ logs, projects, onLog, onAction, busy, lockedWeek
   );
 }
 
-export function TeamApprovalsView({ role, approvals, projects, onAction, busy }: {
+export function TeamApprovalsView({ role, approvals, approvalEntries, approvalEntryUnavailableWeeks, projects, onAction, busy }: {
   role: TimesheetRole;
-  approvals: Approval[]; projects: Project[]; onAction: (action: ActivityAction, message: string) => void; busy: boolean;
+  approvals: Approval[];
+  approvalEntries?: TimeLog[];
+  approvalEntryUnavailableWeeks?: string[];
+  projects: Project[];
+  onAction: (action: ActivityAction, message: string) => void;
+  busy: boolean;
 }) {
   const [revision, setRevision] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [queue, setQueue] = useState<"pm" | "hr" | "all">("all");
   const pending = approvals.filter(s => s.status === "Pending").length;
   const finalizesPayroll = role === "hr_manager";
   const reviewLabel = finalizesPayroll ? "HR Payroll Finalization"
-    : role === "super_admin" ? "Super Admin Review" : "Project Manager Review";
+    : role === "super_admin" ? "Super Admin Override"
+      : "Project Manager Review";
+  const reviewDescription = finalizesPayroll
+    ? "Level 2 review · Final approval locks the timesheet for payroll."
+    : role === "super_admin"
+      ? "Level 1 Project Lead review advances sheets to Level 2 HR payroll finalization. Self-approval is disabled."
+      : "Level 1 review · Approve team submissions to advance them for final review.";
+
+  function queueFor(sheet: Approval): "pm" | "hr" {
+    const stage = sheet.stage?.toUpperCase().replace(/[\s-]+/g, "_");
+    if (["HR_REVIEW", "HR_FINALIZATION", "HR_FINALIZE", "MANAGER_APPROVED"].includes(stage ?? "")) return "hr";
+    if (["APPROVED", "HR_FINALIZED", "FINALIZED"].includes(stage ?? "") || sheet.status === "Approved") return "hr";
+    return "pm";
+  }
+
+  function isActionable(sheet: Approval) {
+    const actions = sheet.availableActions?.map(action => action.toUpperCase());
+    return actions
+      ? actions.includes("APPROVE") || actions.includes("REQUEST_REVISION") || actions.includes("RETURN")
+      : sheet.status === "Pending";
+  }
+
+  const pmCount = approvals.filter(sheet => queueFor(sheet) === "pm").length;
+  const hrCount = approvals.filter(sheet => queueFor(sheet) === "hr").length;
+  const actionableCount = approvals.filter(isActionable).length;
+  const showStageTabs = role === "super_admin" || role === "project_manager";
+  const activeQueue = role === "hr_manager" ? "hr" : queue;
+  const visibleApprovals = approvals.filter(sheet => activeQueue === "all" || queueFor(sheet) === activeQueue);
+
+  function projectLabel(item: Approval["projects"][number]) {
+    const project = projects.find(candidate => candidate.id === item.id || candidate.code === item.id ||
+      candidate.code === item.code || candidate.name === item.name);
+    const code = item.code || project?.code;
+    const name = item.name || project?.name;
+    return [code, name].filter(Boolean).join(" ") || "Project";
+  }
+
+  function taskLabel(entry: TimeLog) {
+    const project = projects.find(candidate => candidate.id === entry.projectId);
+    const task = project?.workPackages?.find(candidate =>
+      String(candidate.id) === entry.taskId || candidate.taskCode === entry.taskId,
+    );
+    return task
+      ? [task.taskCode, task.name].filter(Boolean).join(" · ")
+      : entry.taskId && !/^[0-9a-f-]{32,}$/i.test(entry.taskId) ? entry.taskId : "General";
+  }
+
   return (
     <section className={`${panel} space-y-3 p-4`} aria-labelledby="team-approvals-heading">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div><h1 id="team-approvals-heading" className="text-lg font-semibold">Team Timesheet Approvals</h1><p className={muted}>{reviewLabel} · Review submitted hours and verify the billable and internal split.</p></div>
+        <div><h1 id="team-approvals-heading" className="text-lg font-semibold">Two-Stage Team Timesheet Approvals</h1><p className={muted}>{reviewLabel} · {reviewDescription}</p></div>
         <p className="font-mono text-xs text-secondary">{pending} pending review</p>
       </div>
-      {approvals.map(sheet => {
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-secondary/10 pb-3">
+        {showStageTabs ? (
+          <div role="group" aria-label="Filter approvals by review stage" className="flex flex-wrap gap-1 rounded-lg bg-secondary/5 p-1">
+            {([
+              { value: "pm", label: "PM Queue", count: pmCount },
+              { value: "hr", label: "HR Finalization", count: hrCount },
+              { value: "all", label: "All", count: approvals.length },
+            ] as const).map(option => (
+              <button key={option.value} type="button" aria-pressed={queue === option.value}
+                onClick={() => setQueue(option.value)}
+                className={`min-h-9 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${queue === option.value ? "bg-white text-secondary shadow-sm dark:bg-slate-800 dark:text-green-300" : "text-gray-600 hover:bg-white/70 dark:text-gray-300 dark:hover:bg-slate-800"}`}>
+                {option.label} ({option.count})
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="px-3 py-2 text-xs font-medium text-secondary">HR Finalization ({hrCount})</p>
+        )}
+        <p className="text-xs font-mono text-secondary">{actionableCount} actionable</p>
+      </div>
+      {visibleApprovals.map(sheet => {
         const total = sheet.projects.reduce((hours, project) => hours + project.hours, 0);
         const billable = sheet.projects.reduce((hours, project) => hours + project.billable, 0);
         const actions = sheet.availableActions?.map(action => action.toUpperCase());
@@ -120,14 +192,30 @@ export function TeamApprovalsView({ role, approvals, projects, onAction, busy }:
           ? actions.some(action => action === "REQUEST_REVISION" || action === "RETURN")
           : sheet.status === "Pending";
         const stage = sheet.stage?.toUpperCase();
-        const approvalLabel = stage === "PM_REVIEW" || role === "project_manager"
+        // The reviewer role determines the action label. A PM forwards a team
+        // member's submission; a Super Admin reviews the item already in their
+        // queue, so it must never say it is sending it to a Super Admin again.
+        const approvalLabel = role === "project_manager"
           ? "Approve & Send to Super Admin"
-          : stage === "HR_REVIEW" || role === "super_admin" || role === "hr_manager"
-            ? "Final Approve & Lock"
-            : "Approve";
-        const approvalMessage = stage === "PM_REVIEW" || role === "project_manager"
+          : role === "super_admin"
+            ? "Approve"
+            : role === "hr_manager" && stage === "HR_REVIEW"
+              ? "Final Approve & Lock"
+              : stage === "PM_REVIEW"
+                ? "Approve & Send to Super Admin"
+                : "Approve";
+        const approvalMessage = role === "project_manager"
           ? `Approved ${sheet.name}'s timesheet and sent it for Super Admin review.`
-          : `Finalized ${sheet.name}'s timesheet.`;
+          : role === "super_admin"
+            ? `Approved ${sheet.name}'s timesheet.`
+            : `Finalized ${sheet.name}'s timesheet.`;
+        const currentQueue = queueFor(sheet);
+        const weekEnd = getDateKey(addDays(new Date(`${sheet.week}T00:00:00`), 6));
+        const hrStepLabel = sheet.status === "Approved" ? "HR Finalized" : "HR Finalization";
+        const dailyEntries = (approvalEntries ?? []).filter(entry =>
+          entry.ownerId === sheet.ownerId && entry.date >= sheet.week && entry.date <= weekEnd,
+        ).sort((a, b) => a.date.localeCompare(b.date) || (a.startTime ?? "").localeCompare(b.startTime ?? ""));
+        const detailsUnavailable = approvalEntryUnavailableWeeks?.includes(sheet.week) ?? false;
         return <article key={sheet.id} className={`${panel} bg-secondary/3 p-4`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
@@ -145,15 +233,55 @@ export function TeamApprovalsView({ role, approvals, projects, onAction, busy }:
               </button>}
             </div>
           </div>
-          <ul className="mt-3 flex flex-wrap gap-3 border-t border-secondary/10 pt-3 text-xs">{sheet.projects.map(project => <li key={project.id}><span className="font-medium text-secondary">{project.id}</span> {projects.find(p => p.id === project.id)?.name} · <strong>{project.hours.toFixed(1)}h</strong></li>)}</ul>
-          {sheet.note && <p className="mt-2 text-sm">{sheet.note}</p>}
+          <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-2 border-t border-secondary/10 pt-3 text-xs">
+            {sheet.projects.map((project, index) => <li key={`${project.id}-${index}`}>
+              <span className="font-medium text-secondary">{projectLabel(project)}</span>: <strong>{project.hours.toFixed(1)}h</strong>
+            </li>)}
+          </ul>
+          <div className="mt-3 border-t border-secondary/10 pt-3">
+            <ol aria-label={`Approval progress for ${sheet.name}`} className="flex flex-wrap items-center gap-2 text-xs">
+              <li className="font-medium text-secondary">Submitted</li><li aria-hidden="true" className={muted}>→</li>
+              <li className="font-medium text-secondary">PM Review</li><li aria-hidden="true" className={muted}>→</li>
+              <li className={sheet.status === "Approved" || currentQueue === "hr" ? "font-medium text-secondary" : muted}>{hrStepLabel}</li>
+            </ol>
+            <details className="group mt-2">
+              <summary className="ml-auto flex min-h-9 w-fit cursor-pointer list-none items-center gap-1.5 rounded-md border border-secondary/20 bg-white px-3 py-1.5 text-xs font-medium text-secondary transition-colors hover:bg-secondary/8 focus-visible:outline-2 focus-visible:outline-secondary dark:bg-slate-900">
+                <span className="group-open:hidden">View Daily Tasks & Notes</span>
+                <span className="hidden group-open:inline">Hide Daily Tasks & Notes</span>
+                <ChevronDown size={14} aria-hidden className="transition-transform group-open:rotate-180" />
+              </summary>
+              <div id={`approval-details-${sheet.id}`} className="mt-3 rounded-lg border border-secondary/10 bg-white p-3 dark:bg-slate-900">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold">Daily Task Descriptions ({dailyEntries.length})</h3>
+              <span className={muted}>Submitted task logs & deliverables</span>
+            </div>
+            {dailyEntries.length ? <ul className="divide-y divide-secondary/10">
+              {dailyEntries.map(entry => {
+                const project = projects.find(candidate => candidate.id === entry.projectId);
+                const summary = sheet.projects.find(item => item.id === entry.projectId || item.code === entry.projectId);
+                const projectTitle = [project?.code || summary?.code, project?.name || summary?.name].filter(Boolean).join(" ") || "Project";
+                return <li key={entry.id} className="grid gap-1 py-3 text-sm sm:grid-cols-[120px_minmax(0,1fr)_auto] sm:items-start sm:gap-3">
+                  <span className={muted}>{formatDate(entry.date)}{entry.startTime && entry.endTime ? ` · ${entry.startTime}–${entry.endTime}` : ""}</span>
+                  <span className="min-w-0"><strong className="font-medium">{projectTitle} · {taskLabel(entry)}</strong><span className="mt-1 block text-gray-600 dark:text-gray-300">{entry.description || "No description entered"}</span></span>
+                  <span className="whitespace-nowrap font-mono text-xs">{entry.hours.toFixed(1)}h · {entry.billable ? "Billable" : "Internal"}</span>
+                </li>;
+              })}
+            </ul> : <p className="rounded-md bg-secondary/5 px-3 py-3 text-sm text-gray-600 dark:text-gray-300">
+              {detailsUnavailable
+                ? "Daily task details could not be loaded for this week. Review the Weekly Matrix note below."
+                : "No individual daily log rows recorded—review Weekly Matrix work notes below."}
+            </p>}
+            {sheet.note && <p className="mt-3 rounded-md bg-secondary/5 px-3 py-2 text-sm"><strong>Weekly Matrix note:</strong> {sheet.note}</p>}
+              </div>
+            </details>
+          </div>
           {revision === sheet.id && canRequestRevision && <form className="mt-3 flex flex-wrap items-start gap-2" onSubmit={event => { event.preventDefault(); onAction({ action: "review", id: sheet.id, decision: "Changes Requested", note }, `Requested a revision from ${sheet.name}.`); }}>
             <textarea aria-label="Revision note" className={`${control} min-w-48 flex-1 bg-white dark:bg-slate-900`} value={note} onChange={e => setNote(e.target.value)} required minLength={3} maxLength={1000} placeholder="Explain what needs to change" />
             <button type="submit" className={primary} disabled={note.trim().length < 3 || busy}>Send Revision Note</button>
           </form>}
         </article>;
       })}
-      {!approvals.length && <p className="p-5 text-sm text-gray-600 dark:text-gray-400">No team timesheets are available for review.</p>}
+      {!visibleApprovals.length && <p className="p-5 text-sm text-gray-600 dark:text-gray-400">{approvals.length ? `No timesheets are currently in the ${activeQueue === "pm" ? "PM Queue" : activeQueue === "hr" ? "HR Finalization" : "selected"} stage.` : "No team timesheets are available for review."}</p>}
     </section>
   );
 }

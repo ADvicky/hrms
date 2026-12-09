@@ -2101,6 +2101,7 @@ import type {
   CreateProjectInput,
   Currency,
   Project,
+  ProjectBillingModelOption,
   ProjectCreationDefaults,
   ProjectFormDraft,
   ProjectFormTeamMember,
@@ -2132,8 +2133,6 @@ import { getDateKey } from "@/app/utils/timesheetUtils";
 
 import {
   IdCard,
-  LockKeyhole,
-  KeyRound,
   Check,
   Wallet,
   AlertTriangle,
@@ -2181,6 +2180,16 @@ function fromProjectTaskApi(task: ProjectTaskApiResponse): WorkPackage {
     billing: task.is_billable ? "Billable" : "Internal",
     status: task.status,
   };
+}
+
+function getCommercialBillingModelValue(
+  model: ProjectBillingModelOption,
+): CommercialBillingModel {
+  const normalized = (model.code + " " + model.name).toLocaleLowerCase();
+
+  if (normalized.includes("fixed")) return "fixed";
+  if (normalized.includes("non") || normalized.includes("internal")) return "non";
+  return "time";
 }
 
 function CreateNewProject() {
@@ -2281,7 +2290,7 @@ function ProjectForm({ project }: { project?: Project }) {
   const [projectName, setProjectName] = useState(initialDraft?.projectName ?? project?.name ?? "");
   const [client, setClient] = useState(initialDraft?.client ?? project?.client ?? "");
   const [description, setDescription] = useState(initialDraft?.description ?? project?.description ?? "");
-  const [domain, setDomain] = useState(initialDraft?.domain ?? project?.domain ?? "General");
+  const [domain, setDomain] = useState(initialDraft?.domain ?? project?.domain ?? "");
   const [startDate, setStartDate] = useState(initialDraft?.startDate ?? project?.startDate?.slice(0, 10) ?? "");
   const [minStartDate] = useState(() => project ? undefined : getDateKey(new Date()));
   const [dueDate, setDueDate] = useState(initialDraft?.dueDate ?? project?.dueDate?.slice(0, 10) ?? "");
@@ -2371,6 +2380,13 @@ function ProjectForm({ project }: { project?: Project }) {
         setCreationDefaults(defaults);
         if (!project && !initialDraft) {
           setManagerValue(String(defaults.managerId));
+          setDomain(defaults.domains[0] ?? "");
+          const defaultBillingModel =
+            defaults.billingModels.find((model) => getCommercialBillingModelValue(model) === "time") ??
+            defaults.billingModels[0];
+          if (defaultBillingModel) {
+            setCommercialBillingModel(getCommercialBillingModelValue(defaultBillingModel));
+          }
           setEnforceTask(defaults.enforceTask);
           setRequirePM(defaults.requirePM);
           setProactive(defaults.proactive);
@@ -2413,7 +2429,11 @@ function ProjectForm({ project }: { project?: Project }) {
   const clients = new Set(creationDefaults?.clients ?? []);
   if (project?.client) clients.add(project.client);
   if (initialDraft?.client) clients.add(initialDraft.client);
-  const domains = new Set(["General", ...(creationDefaults?.domains ?? [])]);
+  const domains = new Set(creationDefaults?.domains ?? []);
+  const billingModelOptions = (creationDefaults?.billingModels ?? []).map((option) => ({
+    ...option,
+    value: getCommercialBillingModelValue(option),
+  }));
   if (project?.domain) domains.add(project.domain);
   if (initialDraft?.domain) domains.add(initialDraft.domain);
   const hasDateOrderError = projectDatesOutOfOrder(startDate, dueDate);
@@ -3103,50 +3123,7 @@ function ProjectForm({ project }: { project?: Project }) {
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="flex flex-col min-w-0 gap-2">
-                  <div className="flex flex-wrap items-center justify-between gap-1">
-                    <label htmlFor="projectCode" className={labelClass}>
-                      Project ID
-                      <span className="text-red-600 ml-1">*</span>
-                    </label>
-
-                    <span className="flex items-center gap-1 text-xs text-gray-500">
-                      <LockKeyhole size={12} />
-                      Auto-generated
-                    </span>
-                  </div>
-
-                  <div className="relative">
-                    <input
-                      id="projectCode"
-                      type="text"
-                      value="Assigned on save"
-                      readOnly
-                      className="
-                        w-full min-w-0
-                        border border-green-200
-                        rounded-md
-                        bg-green-50
-                        dark:bg-green-900/20
-                        dark:border-green-800
-                        py-3 pl-3 pr-10
-                        text-sm
-                        outline-none
-                      "
-                    />
-
-                    <KeyRound
-                      size={17}
-                      className="
-                        absolute right-3 top-1/2
-                        -translate-y-1/2
-                        text-gray-500
-                      "
-                    />
-                  </div>
-                </div>
-
+              <div className="flex flex-col gap-2">
                 <div className="flex flex-col min-w-0 gap-2">
                   <span id="projectTypeLabel" className={labelClass}>
                     Project Type
@@ -3265,6 +3242,7 @@ function ProjectForm({ project }: { project?: Project }) {
                     required
                     className={inputClass}
                   >
+                    <option value="" disabled>Select practice / domain</option>
                     {Array.from(domains, (option) => (
                       <option key={option} value={option}>{option}</option>
                     ))}
@@ -3508,19 +3486,23 @@ function ProjectForm({ project }: { project?: Project }) {
       value={commercialBillingModel}
       onChange={(event) =>
         setCommercialBillingModel(
-          event.target.value as CommercialBillingModel
+          event.target.value as CommercialBillingModel,
         )
       }
-      className={`${inputClass} w-full min-w-0`}
+      className={inputClass}
       required
     >
-      <option value="time">
-        Time &amp; Material (Hourly Rate)
-      </option>
-
-      <option value="fixed">Fixed Fee</option>
-
-      <option value="non">Non-Billable</option>
+      {billingModelOptions.length > 0 ? (
+        billingModelOptions.map((option) => (
+          <option key={option.id} value={option.value}>
+            {option.name}
+          </option>
+        ))
+      ) : (
+        <option value={commercialBillingModel} disabled>
+          {isLoadingDefaults ? "Loading billing models..." : "No billing models available"}
+        </option>
+      )}
     </select>
   </div>
 
@@ -4798,16 +4780,15 @@ function ProjectForm({ project }: { project?: Project }) {
               }}
               className="
           rounded-lg
-          border border-gray-300
           dark:border-white/20
-          px-4 py-3
+          px-4 py-2
           text-sm font-medium
           cursor-pointer transition-colors
           hover:bg-secondary/10 dark:hover:bg-secondary/20
           focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary
         "
             >
-              Cancel
+              Discard and Exit
             </button>
 
             <button
@@ -4818,7 +4799,7 @@ function ProjectForm({ project }: { project?: Project }) {
           rounded-lg
           border border-gray-300
           dark:border-white/20
-          px-4 py-3
+          px-4 py-2
           text-sm font-medium
           whitespace-nowrap
           cursor-pointer
@@ -4838,7 +4819,7 @@ function ProjectForm({ project }: { project?: Project }) {
               className="
           rounded-lg
           bg-green-700
-          px-4 py-3
+          px-4 py-2
           text-sm font-semibold
           text-white
           whitespace-nowrap

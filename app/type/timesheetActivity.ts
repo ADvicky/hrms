@@ -34,14 +34,19 @@ export type Approval = {
   reviewedBy?: string;
   reviewer?: { name: string; role: TimesheetRole };
   reviewedAt?: string;
-  projects: { id: string; hours: number; billable: number }[];
+  projects: { id: string; code?: string; name?: string; hours: number; billable: number }[];
 };
 
 export type TimesheetDraft = { week: string; rows: TimesheetRow[]; entries: DailyTaskEntry[] };
 
 export type TimesheetActivity = {
   logs: TimeLog[];
+  logTotal?: number;
+  /** Detailed time-entry rows for the weeks represented in the review queue. */
+  approvalEntries?: TimeLog[];
+  approvalEntryUnavailableWeeks?: string[];
   approvals: Approval[];
+  approvalTotal?: number;
   ownSubmissions: Approval[];
   drafts: TimesheetDraft[];
 };

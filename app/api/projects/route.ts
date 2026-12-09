@@ -6,9 +6,13 @@ import {
   getPyApi,
   postPyApi,
 } from "@/app/lib/api/pythonApi";
-import { addDevelopmentProject } from "@/app/data/developmentProjects";
+import {
+  addDevelopmentProject,
+  getDevelopmentProjectsForUser,
+} from "@/app/data/developmentProjects";
 import type {
   CreateProjectInput,
+  ProjectStatus,
 } from "@/app/type/projectTypes";
 import {
   fromBackendProject,
@@ -23,8 +27,10 @@ import {
   projectDateOrderMessage,
   projectDatesOutOfOrder,
 } from "@/app/utils/projectDates";
-import { withProjectWriteAccess } from "@/lib/auth/projectWriteAccess";
-import { withAuthApi } from "@/lib/middleware/withAuthApi";
+import {
+  withProjectReadAccess,
+  withProjectWriteAccess,
+} from "@/lib/auth/projectWriteAccess";
 
 const projectsEndpoint =
   process.env.PYTHON_PROJECTS_ENDPOINT || "projects";
@@ -64,8 +70,16 @@ const backendProjectSorts = new Set([
   "target_end_date",
   "status",
 ]);
+const projectStatusToApi: Record<ProjectStatus, string> = {
+  Draft: "DRAFT",
+  Planning: "PLANNING",
+  "In Progress": "IN_PROGRESS",
+  "On Track": "ON_TRACK",
+  "At Risk": "AT_RISK",
+  Completed: "COMPLETED",
+};
 
-const getPythonProjects = withAuthApi(async (request, context) => {
+export const GET = withProjectReadAccess(async (request, context) => {
   const query = request.nextUrl.searchParams;
   if (query.has("page") || query.has("page_size")) {
     const page = Number(query.get("page") ?? 1);
@@ -167,9 +181,96 @@ const getPythonProjects = withAuthApi(async (request, context) => {
 
   const projects = await getAllBackendProjects(context.accessToken);
   return NextResponse.json(projects.map(fromBackendProject));
-});
+}, async (request, user) => {
+  const query = request.nextUrl.searchParams;
+  const page = Number(query.get("page") ?? 1);
+  const pageSize = Number(query.get("page_size") ?? 20);
+  const sort = query.get("sort") ?? "created_at";
+  const order = query.get("order") ?? "desc";
 
-export const GET = getPythonProjects;
+  if (
+    (query.has("page") || query.has("page_size")) &&
+    (!Number.isInteger(page) || page < 1 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100)
+  ) {
+    return NextResponse.json(
+      { message: "Page must be positive and page size must be between 1 and 100." },
+      { status: 400 },
+    );
+  }
+  if (
+    (query.has("page") || query.has("page_size")) &&
+    (!backendProjectSorts.has(sort) || (order !== "asc" && order !== "desc"))
+  ) {
+    return NextResponse.json({ message: "Choose a valid project sort order." }, { status: 400 });
+  }
+
+  const status = query.get("status")?.toUpperCase();
+  if (status && !backendProjectStatuses.has(status)) {
+    return NextResponse.json({ message: "Choose a valid project status." }, { status: 400 });
+  }
+
+  const allProjects = await getDevelopmentProjectsForUser(user.userId);
+  const search = query.get("search")?.trim().toLocaleLowerCase();
+  const client = query.get("client")?.trim().toLocaleLowerCase();
+  const clientId = query.get("client_id")?.trim();
+  const domain = query.get("domain")?.trim().toLocaleLowerCase();
+  const practiceId = query.get("practice_id")?.trim();
+  const leadId = query.get("lead_id")?.trim();
+
+  const filteredWithoutStatus = allProjects.filter((project) => {
+    if (search && !`${project.name} ${project.id}`.toLocaleLowerCase().includes(search)) return false;
+    if (client && project.client.toLocaleLowerCase() !== client) return false;
+    if (clientId && project.client !== clientId) return false;
+    if (domain && project.domain.toLocaleLowerCase() !== domain) return false;
+    if (practiceId && project.domain !== practiceId) return false;
+    if (leadId && String(project.managerId ?? "") !== leadId) return false;
+    return true;
+  });
+
+  const statusCounts = Object.fromEntries(
+    [...backendProjectStatuses].map((projectStatus) => [
+      projectStatus,
+      filteredWithoutStatus.filter((project) => projectStatusToApi[project.status] === projectStatus).length,
+    ]),
+  );
+  const filteredProjects = status
+    ? filteredWithoutStatus.filter((project) => projectStatusToApi[project.status] === status)
+    : filteredWithoutStatus;
+
+  const sortedProjects = [...filteredProjects];
+  if (sort === "created_at") {
+    if (order === "asc") sortedProjects.reverse();
+  } else {
+    sortedProjects.sort((left, right) => {
+      let comparison = 0;
+      if (sort === "name") comparison = left.name.localeCompare(right.name);
+      if (sort === "project_code") comparison = left.id.localeCompare(right.id);
+      if (sort === "target_end_date") comparison = left.dueDate.localeCompare(right.dueDate);
+      if (sort === "status") comparison = projectStatusToApi[left.status].localeCompare(projectStatusToApi[right.status]);
+      return order === "asc" ? comparison : -comparison;
+    });
+  }
+
+  if (!query.has("page") && !query.has("page_size")) {
+    return NextResponse.json(sortedProjects);
+  }
+
+  const clients = [...new Set(allProjects.map((project) => project.client))]
+    .filter(Boolean)
+    .map((name) => ({ id: name, name }));
+  const domains = [...new Set(allProjects.map((project) => project.domain))].filter(Boolean);
+  const start = (page - 1) * pageSize;
+
+  return NextResponse.json({
+    items: sortedProjects.slice(start, start + pageSize),
+    total: sortedProjects.length,
+    page,
+    page_size: pageSize,
+    status_counts: statusCounts,
+    domains,
+    clients,
+  });
+});
 
 export const POST = withProjectWriteAccess(async (request, context) => {
   const projectInput =

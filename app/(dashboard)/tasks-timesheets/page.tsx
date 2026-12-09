@@ -2637,6 +2637,7 @@ import WeeklyAllocationMatrix from "@/app/components/timesheet/WeeklyAllocationM
 import DailyTaskSheet from "@/app/components/timesheet/DailyTaskSheet";
 
 import type {
+  Project,
   TimesheetRow,
   WeeklyTimesheetData,
 } from "@/app/type/timesheetTypes";
@@ -2652,6 +2653,301 @@ import {
 import type {
   DailyTaskEntry,
 } from "@/app/type/dailyTaskTypes";
+
+function getTimesheetProject(projects: Project[], projectId: string) {
+  return projects.find(project => project.id === projectId || project.code === projectId);
+}
+
+function normalizeTimesheetProjectId(projects: Project[], projectId: string) {
+  return getTimesheetProject(projects, projectId)?.id ?? projectId;
+}
+
+function normalizeTimesheetTaskId(projects: Project[], projectId: string, taskId: string) {
+  const project = getTimesheetProject(projects, projectId);
+  const task = project?.tasks.find(item => item.id === taskId || item.code === taskId);
+  if (task) return task.id;
+  return !taskId && project?.tasks.length === 1 ? project.tasks[0].id : taskId;
+}
+
+function syncDailyTaskHoursToRows(
+  rows: TimesheetRow[],
+  previousEntries: DailyTaskEntry[],
+  currentEntries: DailyTaskEntry[],
+  weekStart: string,
+  projects: Project[],
+): TimesheetRow[] {
+  const groups = new Map<string, {
+    projectId: string;
+    taskId: string;
+    dayIndex: number;
+    previousHours: number;
+    currentHours: number;
+    previousEntries: DailyTaskEntry[];
+    currentEntries: DailyTaskEntry[];
+  }>();
+  const dates = Array.from({ length: 7 }, (_, index) =>
+    getDateKey(addDays(new Date(`${weekStart}T00:00:00`), index)),
+  );
+
+  const addEntries = (entries: DailyTaskEntry[], source: "previous" | "current") => {
+    for (const entry of entries) {
+      const dayIndex = dates.indexOf(entry.date);
+      if (dayIndex < 0 || !entry.projectId) continue;
+      const projectId = normalizeTimesheetProjectId(projects, entry.projectId);
+      const taskId = normalizeTimesheetTaskId(projects, projectId, entry.taskId);
+      const key = JSON.stringify([projectId, taskId, dayIndex]);
+      const group = groups.get(key) ?? {
+        projectId,
+        taskId,
+        dayIndex,
+        previousHours: 0,
+        currentHours: 0,
+        previousEntries: [],
+        currentEntries: [],
+      };
+      const hours = calculateTaskHours(entry.login, entry.logout);
+      if (source === "previous") {
+        group.previousHours += hours;
+        group.previousEntries.push(entry);
+      }
+      else {
+        group.currentHours += hours;
+        group.currentEntries.push(entry);
+      }
+      groups.set(key, group);
+    }
+  };
+
+  addEntries(previousEntries, "previous");
+  addEntries(currentEntries, "current");
+
+  const nextRows = rows.map(row => ({
+    ...row,
+    hours: Array.from({ length: 7 }, (_, index) => row.hours[index] ?? 0),
+  }));
+
+  for (const group of groups.values()) {
+    let rowIndex = nextRows.findIndex(row =>
+      normalizeTimesheetProjectId(projects, row.projectId) === group.projectId &&
+      normalizeTimesheetTaskId(projects, row.projectId, row.taskId) === group.taskId,
+    );
+    const created = rowIndex < 0 && group.currentEntries.length > 0;
+    if (rowIndex < 0 && !created) continue;
+
+    if (group.currentEntries.length === 0 && group.previousEntries.length > 0) {
+      const hasRemainingDailyEntries = currentEntries.some(entry =>
+        normalizeTimesheetProjectId(projects, entry.projectId) === group.projectId &&
+        normalizeTimesheetTaskId(projects, entry.projectId, entry.taskId) === group.taskId,
+      );
+      const row = rowIndex >= 0 ? nextRows[rowIndex] : undefined;
+      if (!hasRemainingDailyEntries && row?.id.startsWith("daily-entry:")) {
+        nextRows.splice(rowIndex, 1);
+        continue;
+      }
+    }
+
+    if (created) {
+      const entry = group.currentEntries[group.currentEntries.length - 1];
+      nextRows.push({
+        id: `daily-entry:${group.projectId}:${group.taskId || "general"}`,
+        projectId: group.projectId,
+        taskId: group.taskId,
+        description: entry.description,
+        status: entry.status,
+        mode: entry.mode,
+        billable: entry.billable,
+        hours: Array(7).fill(0),
+      });
+      rowIndex = nextRows.length - 1;
+    }
+
+    const dailyHoursChanged = Math.abs(group.currentHours - group.previousHours) > 0.001;
+    if (created || dailyHoursChanged) {
+      nextRows[rowIndex].hours[group.dayIndex] = group.currentHours;
+    }
+
+    const currentIds = new Set(group.currentEntries.map(entry => entry.id));
+    const changedEntry = [...group.currentEntries].reverse().find(entry => {
+      const previous = group.previousEntries.find(candidate => candidate.id === entry.id);
+      return !previous || previous.description !== entry.description ||
+        previous.status !== entry.status || previous.mode !== entry.mode ||
+        previous.billable !== entry.billable;
+    });
+    const removedEntry = group.previousEntries.some(entry => !currentIds.has(entry.id));
+    const metadataEntry = changedEntry ?? (removedEntry ? group.currentEntries[group.currentEntries.length - 1] : undefined);
+    if (created || metadataEntry) {
+      const entry = metadataEntry ?? group.currentEntries[group.currentEntries.length - 1];
+      if (entry) {
+        nextRows[rowIndex] = {
+          ...nextRows[rowIndex],
+          projectId: group.projectId,
+          taskId: group.taskId,
+          description: entry.description,
+          status: entry.status,
+          mode: entry.mode,
+          billable: entry.billable,
+        };
+      }
+    }
+  }
+
+  return nextRows;
+}
+
+function minutesToTime(minutes: number) {
+  const safeMinutes = Math.max(0, Math.min(1439, minutes));
+  const hours = Math.floor(safeMinutes / 60);
+  const remainder = safeMinutes % 60;
+  return `${String(hours).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
+}
+
+function timeRangeForHours(entry: DailyTaskEntry | undefined, hours: number) {
+  const durationMinutes = Math.max(1, Math.min(1439, Math.round(hours * 60)));
+  const [rawHours, rawMinutes] = (entry?.login ?? "09:00").split(":").map(Number);
+  const currentStart = rawHours * 60 + rawMinutes;
+  const startMinutes = Number.isFinite(currentStart)
+    ? Math.max(0, Math.min(currentStart, 1439 - durationMinutes))
+    : Math.min(9 * 60, 1439 - durationMinutes);
+
+  return {
+    login: minutesToTime(startMinutes),
+    logout: minutesToTime(startMinutes + durationMinutes),
+  };
+}
+
+function syncWeeklyRowsToDailyEntries(
+  previousEntries: DailyTaskEntry[],
+  previousRows: TimesheetRow[],
+  currentRows: TimesheetRow[],
+  weekStart: string,
+  projects: Project[],
+): DailyTaskEntry[] {
+  let nextEntries = [...previousEntries];
+  const weekDates = Array.from({ length: 7 }, (_, index) =>
+    getDateKey(addDays(new Date(`${weekStart}T00:00:00`), index)),
+  );
+  const sameAssignment = (entry: DailyTaskEntry, row: TimesheetRow) =>
+    normalizeTimesheetProjectId(projects, entry.projectId) ===
+      normalizeTimesheetProjectId(projects, row.projectId) &&
+    normalizeTimesheetTaskId(projects, entry.projectId, entry.taskId) ===
+      normalizeTimesheetTaskId(projects, row.projectId, row.taskId);
+  const makeEntry = (row: TimesheetRow, date: string): DailyTaskEntry => {
+    const project = getTimesheetProject(projects, row.projectId);
+    return {
+      id: crypto.randomUUID(),
+      date,
+      projectId: normalizeTimesheetProjectId(projects, row.projectId),
+      taskId: normalizeTimesheetTaskId(projects, row.projectId, row.taskId),
+      description: row.description,
+      assignedBy: project?.lead ?? "",
+      status: row.status,
+      mode: row.mode,
+      billable: row.billable,
+      login: "",
+      logout: "",
+    };
+  };
+
+  // Deleting a matrix row also removes its daily-sheet entries for this week.
+  const currentRowIds = new Set(currentRows.map(row => row.id));
+  for (const removedRow of previousRows.filter(row => !currentRowIds.has(row.id))) {
+    nextEntries = nextEntries.filter(entry =>
+      entry.date < weekStart || entry.date > weekDates[6] || !sameAssignment(entry, removedRow),
+    );
+  }
+
+  for (const row of currentRows) {
+    const previousRow = previousRows.find(item => item.id === row.id);
+    const assignmentChanged = Boolean(previousRow) && (
+      normalizeTimesheetProjectId(projects, previousRow!.projectId) !==
+        normalizeTimesheetProjectId(projects, row.projectId) ||
+      normalizeTimesheetTaskId(projects, previousRow!.projectId, previousRow!.taskId) !==
+        normalizeTimesheetTaskId(projects, row.projectId, row.taskId)
+    );
+    const metadataChanged = Boolean(previousRow) && (
+      previousRow!.description !== row.description ||
+      previousRow!.status !== row.status ||
+      previousRow!.mode !== row.mode ||
+      previousRow!.billable !== row.billable ||
+      assignmentChanged
+    );
+    const priorAssignment = previousRow;
+    const matchesRow = (entry: DailyTaskEntry) =>
+      sameAssignment(entry, row) || Boolean(priorAssignment && sameAssignment(entry, priorAssignment));
+
+    // Propagate row-level values to every matching day. If the project or task
+    // changed in the matrix, move those entries to the new assignment too.
+    nextEntries = nextEntries.map(entry => {
+      if (entry.date < weekStart || entry.date > weekDates[6] || !matchesRow(entry)) return entry;
+      const projectChanged = Boolean(priorAssignment) &&
+        normalizeTimesheetProjectId(projects, entry.projectId) !==
+          normalizeTimesheetProjectId(projects, row.projectId);
+      const project = getTimesheetProject(projects, row.projectId);
+      return {
+        ...entry,
+        projectId: normalizeTimesheetProjectId(projects, row.projectId),
+        taskId: normalizeTimesheetTaskId(projects, row.projectId, row.taskId),
+        description: row.description,
+        status: row.status,
+        mode: row.mode,
+        billable: row.billable,
+        ...(projectChanged ? { assignedBy: project?.lead ?? entry.assignedBy } : {}),
+      };
+    });
+
+    for (let dayIndex = 0; dayIndex < 7; dayIndex += 1) {
+      const date = weekDates[dayIndex];
+      const requestedHours = row.hours[dayIndex] ?? 0;
+      const priorHours = previousRow?.hours[dayIndex] ?? 0;
+      const hoursChanged = previousRow
+        ? Math.abs(requestedHours - priorHours) > 0.001
+        : requestedHours > 0;
+      const matchingIndexes = nextEntries.flatMap((entry, index) =>
+        entry.date === date && sameAssignment(entry, row) ? [index] : [],
+      );
+      const missingLoggedCell = metadataChanged && requestedHours > 0 && matchingIndexes.length === 0;
+      if (!hoursChanged && !missingLoggedCell) continue;
+
+      if (requestedHours <= 0) {
+        if (!hoursChanged) continue;
+        const matchingIds = new Set(matchingIndexes.map(index => nextEntries[index].id));
+        nextEntries = nextEntries.filter(entry => !matchingIds.has(entry.id));
+        continue;
+      }
+
+      if (!matchingIndexes.length) {
+        const entry = makeEntry(row, date);
+        nextEntries.push({ ...entry, ...timeRangeForHours(entry, requestedHours) });
+        continue;
+      }
+      if (!hoursChanged) continue;
+
+      const durations = matchingIndexes.map(index =>
+        Math.round(calculateTaskHours(nextEntries[index].login, nextEntries[index].logout) * 60),
+      );
+      const oldTotal = durations.reduce((total, value) => total + value, 0);
+      let remainingMinutes = Math.max(matchingIndexes.length, Math.min(1439, Math.round(requestedHours * 60)));
+      const allocations = durations.map((duration, index) => {
+        if (index === durations.length - 1) return remainingMinutes;
+        const remainingEntries = durations.length - index - 1;
+        const proportional = oldTotal > 0
+          ? Math.round(requestedHours * 60 * duration / oldTotal)
+          : index === 0 ? Math.round(requestedHours * 60) : 0;
+        const allocated = Math.max(1, Math.min(remainingMinutes - remainingEntries, proportional));
+        remainingMinutes -= allocated;
+        return allocated;
+      });
+      nextEntries = nextEntries.map((entry, index) => {
+        const matchingIndex = matchingIndexes.indexOf(index);
+        if (matchingIndex < 0) return entry;
+        return { ...entry, ...timeRangeForHours(entry, allocations[matchingIndex]) };
+      });
+    }
+
+  }
+
+  return nextEntries;
+}
 
 
 function TaskTimesheet({ requestedDate }: { requestedDate: Date | null }) {
@@ -2694,10 +2990,15 @@ function TaskTimesheet({ requestedDate }: { requestedDate: Date | null }) {
     };
   });
   const [dialog, setDialog] = useState<"log" | "weekly" | null>(null);
-  const activityKey = ["timesheet-activity", session?.user?.id] as const;
+  const [selectedWeek, setSelectedWeek] = useState<Date>(
+    () => getWeekStart(requestedDate ?? new Date())
+  );
+  const selectedWeekStart = getWeekStart(selectedWeek);
+  const selectedWeekKey = getDateKey(selectedWeekStart);
+  const activityKey = ["timesheet-activity", session?.user?.id, selectedWeekKey] as const;
   const activity = useQuery({
     queryKey: activityKey,
-    queryFn: getTimesheetActivity,
+    queryFn: () => getTimesheetActivity(selectedWeekKey),
     enabled: Boolean(session?.user?.id),
     retry: false,
     refetchOnMount: "always",
@@ -2726,6 +3027,16 @@ function TaskTimesheet({ requestedDate }: { requestedDate: Date | null }) {
           return next;
         });
       }
+      if (action.action === "delete") {
+        // A deleted backend time log can still be present in the locally edited
+        // daily draft. Remove it there too so the next save/submit cannot recreate it.
+        setDailyEdits(previous => Object.fromEntries(
+          Object.entries(previous).map(([week, entries]) => [
+            week,
+            entries.filter(entry => entry.id !== action.id),
+          ]),
+        ));
+      }
       return queryClient.invalidateQueries({ queryKey: ["timesheet-activity"] });
     },
   });
@@ -2733,7 +3044,8 @@ function TaskTimesheet({ requestedDate }: { requestedDate: Date | null }) {
     onSuccess: () => action.action === "saveDraft" ? toast.warning(message) : toast.success(message),
     onError: (error) => toast.error(error.message),
   });
-  const pendingApprovals = activity.data?.approvals.filter(approval => approval.status === "Pending").length ?? 0;
+  const pendingApprovals = activity.data?.approvalTotal ??
+    activity.data?.approvals.filter(approval => approval.status === "Pending").length ?? 0;
 
   function openDialog(tab: "log" | "weekly") {
     if (!projects.length) {
@@ -2748,16 +3060,14 @@ function TaskTimesheet({ requestedDate }: { requestedDate: Date | null }) {
 const [dailyEdits, setDailyEdits] = useState<Record<string, DailyTaskEntry[]>>({});
   const [type,setType] = useState<"timesheet"|"teamapprovals"|"timelog">("timesheet")
   const [taskSheet, setTaskSheet] = useState<"weeklymatrix" | "daily">(requestedDate ? "daily" : "weeklymatrix");
-  const [selectedWeek, setSelectedWeek] = useState<Date>(
-  () => getWeekStart(requestedDate ?? new Date())
-);
 
 const [weeklyEdits, setWeeklyEdits] = useState<WeeklyTimesheetData>({});
 
 const [selectedDay, setSelectedDay] = useState(() => requestedDate ? (requestedDate.getDay() + 6) % 7 : 0);
 
-const weekKey = getDateKey(selectedWeek);
-const weekEnd = getDateKey(addDays(selectedWeek, 6));
+const weekKey = selectedWeekKey;
+const weekEnd = getDateKey(addDays(selectedWeekStart, 6));
+const selectedEntryDate = getDateKey(addDays(selectedWeekStart, selectedDay));
 const submissions = activity.data?.ownSubmissions ?? [];
 const submission = submissions.find(sheet => sheet.week === weekKey);
 const reviewer = submission && formatTimesheetReviewer(submission);
@@ -2776,30 +3086,61 @@ for (const week of lockedWeeks) {
   weeklyData[week] = savedRows[week] ?? [];
   dailyByWeek[week] = savedEntries[week] ?? [];
 }
-const currentRows = weeklyData[weekKey] ?? [];
+const weekDailyEntries = dailyByWeek[weekKey] ?? [];
+const currentRows = (weeklyData[weekKey] ?? []).filter(row => {
+  const projectIsAvailable = Boolean(getTimesheetProject(projects, row.projectId));
+  const rowProjectId = normalizeTimesheetProjectId(projects, row.projectId);
+  const rowTaskId = normalizeTimesheetTaskId(projects, row.projectId, row.taskId);
+  const hasMatchingDailyEntry = weekDailyEntries.some(entry =>
+    normalizeTimesheetProjectId(projects, entry.projectId) === rowProjectId &&
+    normalizeTimesheetTaskId(projects, entry.projectId, entry.taskId) === rowTaskId,
+  );
+
+  // Keep logged backend hours, but don't seed the matrix with stale empty rows
+  // whose project no longer exists in the available project list.
+  return projectIsAvailable || getRowTotal(row) > 0 || hasMatchingDailyEntry;
+});
 const dailyTasks = Object.values(dailyByWeek).flat();
 const draft = { week: weekKey, rows: currentRows, entries: dailyByWeek[weekKey] ?? [] };
 
 function updateWeeklyRows(update: (rows: TimesheetRow[]) => TimesheetRow[]) {
   if (editingDisabled) return;
-  setWeeklyEdits(previous => ({
-    ...previous,
-    [weekKey]: update(previous[weekKey] ?? currentRows),
-  }));
+  const previousRows = weeklyEdits[weekKey] ?? currentRows;
+  const nextRows = update(previousRows);
+  const previousWeekEntries = dailyByWeek[weekKey] ?? [];
+  const nextEntries = syncWeeklyRowsToDailyEntries(
+    previousWeekEntries,
+    previousRows,
+    nextRows,
+    weekKey,
+    projects,
+  );
+
+  setWeeklyEdits(previous => ({ ...previous, [weekKey]: nextRows }));
+  setDailyEdits(previous => ({ ...previous, [weekKey]: nextEntries }));
 }
 
 function updateDailyTasks(update: SetStateAction<DailyTaskEntry[]>) {
   if (editingDisabled) return;
-  setDailyEdits(previous => {
-    const entries = typeof update === "function"
-      ? update(Object.values({ ...dailyByWeek, ...previous }).flat())
-      : update;
-    return { ...previous, [weekKey]: entries.filter(entry => entry.date >= weekKey && entry.date <= weekEnd) };
-  });
+  const previousEntries = Object.values(dailyByWeek).flat();
+  const entries = typeof update === "function" ? update(previousEntries) : update;
+  const weekEntries = entries.filter(entry => entry.date >= weekKey && entry.date <= weekEnd);
+  setDailyEdits(previous => ({ ...previous, [weekKey]: weekEntries }));
+  setWeeklyEdits(previous => ({
+    ...previous,
+    [weekKey]: syncDailyTaskHoursToRows(
+      previous[weekKey] ?? currentRows,
+      previousEntries.filter(entry => entry.date >= weekKey && entry.date <= weekEnd),
+      weekEntries,
+      weekKey,
+      projects,
+    ),
+  }));
 }
 
 function openNewWeek({ date, mode }: WeeklyInitialization) {
-  const key = getDateKey(date);
+  const weekStart = getWeekStart(date);
+  const key = getDateKey(weekStart);
   setWeeklyEdits(previous => {
     if (lockedWeeks.has(key) || Object.hasOwn(weeklyData, key) || Object.hasOwn(previous, key)) return previous;
     const previousRows = weeklyData[getDateKey(addDays(date, -7))] ?? [];
@@ -2812,10 +3153,10 @@ function openNewWeek({ date, mode }: WeeklyInitialization) {
       }));
     return { ...previous, [key]: rows };
   });
-  setSelectedWeek(date);
+  setSelectedWeek(weekStart);
   setTaskSheet("weeklymatrix");
   setType("timesheet");
-  toast.success(`Opened timesheet for the week of ${date.toLocaleDateString("en-IN")}.`);
+  toast.success(`Opened timesheet for the week of ${weekStart.toLocaleDateString("en-IN")}.`);
 }
 
 const statusCounts = [
@@ -3104,7 +3445,7 @@ function handleSelectDay(dayIndex: number) {
             <Icon size={16} className="shrink-0" aria-hidden />
             {label}
             {value === "teamapprovals" && pendingApprovals > 0 && <span className="rounded-full bg-secondary px-1.5 text-xs text-white">{pendingApprovals}</span>}
-            {value === "timelog" && activity.data && <span className="rounded-full bg-secondary/10 px-1.5 text-xs">{activity.data.logs.length}</span>}
+            {value === "timelog" && activity.data && <span className="rounded-full bg-secondary/10 px-1.5 text-xs">{activity.data.logTotal ?? activity.data.logs.length}</span>}
           </button>
         ))}
       </div>
@@ -3122,10 +3463,23 @@ function handleSelectDay(dayIndex: number) {
       </div>
       </div>
 
-      {type === "timelog" && <TimeLogsView logs={activity.data?.logs ?? []} projects={portfolio} onLog={() => openDialog("log")} onAction={manageActivity} busy={mutation.isPending} lockedWeeks={lockedWeeks} />}
-      {type === "teamapprovals" && reviewAllowed && <TeamApprovalsView role={role} approvals={activity.data?.approvals ?? []} projects={portfolio} onAction={manageActivity} busy={mutation.isPending} />}
+      {type === "timelog" && <>
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-white p-3 dark:bg-slate-900">
+          <WeekSelector
+            selectedWeek={selectedWeekStart}
+            onWeekChange={date => setSelectedWeek(getWeekStart(date))}
+          />
+          <span className="text-sm text-gray-600 dark:text-gray-300">
+            Time logs for {selectedWeekStart.toLocaleDateString("en-IN", { dateStyle: "medium" })}
+            {" - "}
+            {addDays(selectedWeekStart, 6).toLocaleDateString("en-IN", { dateStyle: "medium" })}
+          </span>
+        </div>
+        <TimeLogsView logs={activity.data?.logs ?? []} projects={portfolio} onLog={() => openDialog("log")} onAction={manageActivity} busy={mutation.isPending} lockedWeeks={lockedWeeks} />
+      </>}
+      {type === "teamapprovals" && reviewAllowed && <TeamApprovalsView role={role} approvals={activity.data?.approvals ?? []} approvalEntries={activity.data?.approvalEntries ?? []} approvalEntryUnavailableWeeks={activity.data?.approvalEntryUnavailableWeeks ?? []} projects={portfolio} onAction={manageActivity} busy={mutation.isPending} />}
       {activity.isError && <p role="alert" className="rounded-lg border border-red-200 px-4 py-3 text-sm text-red-700">{activity.error.message} <button type="button" className="underline" onClick={() => void activity.refetch()}>Retry</button></p>}
-      {dialog && <LogTimeDialog key={dialog} project={projects[0] ?? null} projects={projects} initialTab={dialog} memberName={session?.user?.name ?? "Me"} existingWeeks={[...new Set([...Object.keys(weeklyData), ...lockedWeeks])]} open onOpenChange={open => { if (!open) setDialog(null); }} onCreateWeek={openNewWeek} />}
+      {dialog && <LogTimeDialog key={dialog} project={projects[0] ?? null} projects={projects} initialTab={dialog} initialDate={selectedEntryDate} memberName={session?.user?.name ?? "Me"} existingWeeks={[...new Set([...Object.keys(weeklyData), ...lockedWeeks])]} open onOpenChange={open => { if (!open) setDialog(null); }} onCreateWeek={openNewWeek} />}
 
       {type === "timesheet" && <>
       {/* <div className='flex bg-white w-full mt-2 rounded-2xl p-4'>
@@ -3177,8 +3531,8 @@ Submit for Approvel
   <div className="flex min-w-0 flex-wrap items-center gap-2">
     {/* <WeekSelector /> */}
     <WeekSelector
-  selectedWeek={selectedWeek}
-  onWeekChange={setSelectedWeek}
+  selectedWeek={selectedWeekStart}
+  onWeekChange={(date) => setSelectedWeek(getWeekStart(date))}
 />
 
    
@@ -3464,7 +3818,7 @@ Submit for Approval
   <WeeklyAllocationMatrix
     rows={currentRows}
     projects={projects}
-    selectedWeek={selectedWeek}
+    selectedWeek={selectedWeekStart}
     readOnly={editingDisabled}
     onUpdateRow={handleUpdateRow}
     onDeleteRow={handleDeleteRow}
@@ -3482,7 +3836,7 @@ Submit for Approval
       entries={dailyTasks}
       setEntries={updateDailyTasks}
       readOnly={editingDisabled}
-      selectedWeek={selectedWeek}
+      selectedWeek={selectedWeekStart}
       selectedDay={selectedDay}
       onDayChange={setSelectedDay}
     />
@@ -3508,6 +3862,17 @@ Submit for Approval
           <p>{sheet.projects.reduce((hours, project) => hours + project.hours, 0).toFixed(1)}h</p>
           {reviewerName && <p>{sheet.status === "Approved" ? "Approved by" : "Reviewed by"} {reviewerName}</p>}
           {sheet.note && <p>{sheet.note}</p>}
+          <button
+            type="button"
+            className="self-start rounded-md px-2 py-1 text-sm font-medium text-secondary hover:bg-secondary/10 focus-visible:outline-2 focus-visible:outline-secondary"
+            onClick={() => {
+              setSelectedWeek(getWeekStart(new Date(`${sheet.week}T00:00:00`)));
+              setType("timesheet");
+              setTaskSheet("daily");
+            }}
+          >
+            View this week's entries
+          </button>
         </article>
       );
     })}

@@ -43,10 +43,10 @@ export default function SideDrawer({
         />
 
         <Dialog.Content
-          style={{ maxWidth: width }}
+          style={{ width, maxWidth: "40vw" }}
           className="
             fixed top-0 right-0 z-[60]
-            h-dvh w-[550px] max-w-full
+            h-dvh w-[500px] max-w-full
             flex flex-col
             min-h-0 min-w-0
             bg-white dark:bg-slate-900

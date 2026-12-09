@@ -16,6 +16,7 @@ interface LogTimeEntryProps {
   onSuccess: () => void;
   projects?: Project[];
   onProjectChange?: (id: string) => void;
+  initialDate?: string;
 }
 
 const hoursStep = 0.25;
@@ -36,9 +37,15 @@ const labelClass = "text-base font-medium";
 const inputClass = "min-h-12 w-full min-w-0 rounded-xl border border-secondary/20 bg-white px-3 py-2.5 text-base outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20 dark:border-white/15 dark:bg-slate-800";
 const quietButton = "rounded-lg bg-secondary/8 text-foreground transition-colors hover:bg-secondary/18 focus-visible:outline-2 focus-visible:outline-secondary disabled:opacity-40";
 
-export default function LogTimeEntry({ project, onSuccess, projects, onProjectChange }: LogTimeEntryProps) {
+function formatTimeFromMinutes(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+  return `${String(hours).padStart(2, "0")}:${String(remainingMinutes).padStart(2, "0")}`;
+}
+
+export default function LogTimeEntry({ project, onSuccess, projects, onProjectChange, initialDate }: LogTimeEntryProps) {
   const queryClient = useQueryClient();
-  const [date, setDate] = useState(() => getDateKey(new Date()));
+  const [date, setDate] = useState(() => initialDate ?? getDateKey(new Date()));
   const [taskId, setTaskId] = useState(project.tasks[0]?.id ?? "");
   const [taskStatus, setTaskStatus] = useState<TaskStatus>("In Progress");
   const [mode, setMode] = useState<"duration" | "range">("duration");
@@ -56,10 +63,11 @@ export default function LogTimeEntry({ project, onSuccess, projects, onProjectCh
   const selectedDate = new Date(`${date}T00:00:00`);
   const weekDays = Number.isFinite(selectedDate.getTime()) ? getWeekDays(selectedDate) : [];
   const durationHours = Number(duration);
-  const totalHours = mode === "duration" ? durationHours : calculateTaskHours(startTime, endTime);
-  const validHours = Number.isFinite(totalHours) && totalHours > 0 && totalHours <= maxHours;
   const startMinutes = timeToMinutes(startTime);
   const estimatedEnd = startMinutes + Math.round(durationHours * 60);
+  const totalHours = mode === "duration" ? durationHours : calculateTaskHours(startTime, endTime);
+  const validHours = Number.isFinite(totalHours) && totalHours > 0 && totalHours <= maxHours &&
+    (mode !== "duration" || (Number.isFinite(startMinutes) && estimatedEnd < 24 * 60));
   const timingPreview = mode === "duration" && validHours && Number.isFinite(startMinutes);
 
   function stepDuration(direction: -1 | 1) {
@@ -73,7 +81,9 @@ export default function LogTimeEntry({ project, onSuccess, projects, onProjectCh
     setMessage("");
 
     if (!validHours) {
-      setMessage("Enter working hours greater than zero and up to 24 hours.");
+      setMessage(mode === "duration" && estimatedEnd >= 24 * 60
+        ? "Choose a start time and duration that fit within one day."
+        : "Enter working hours greater than zero and up to 24 hours.");
       return;
     }
     if (description.trim().length < 10) {
@@ -87,6 +97,7 @@ export default function LogTimeEntry({ project, onSuccess, projects, onProjectCh
     }
 
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const submittedEndTime = mode === "duration" ? formatTimeFromMinutes(estimatedEnd) : endTime;
     setSaving(true);
     try {
       await saveTimesheetActivity({
@@ -95,8 +106,8 @@ export default function LogTimeEntry({ project, onSuccess, projects, onProjectCh
           projectId: project.id, taskId, date, taskStatus,
           assignedBy: assignedBy || project.defaultAssignedById || "",
           hours: totalHours,
-          startTime: mode === "range" ? startTime : null,
-          endTime: mode === "range" ? endTime : null,
+          startTime,
+          endTime: submittedEndTime,
           location,
           billable: Boolean(project.billable && billable),
           description: description.trim(),
@@ -207,6 +218,10 @@ export default function LogTimeEntry({ project, onSuccess, projects, onProjectCh
           <div className={fieldClass}>
             {mode === "duration" ? (
               <>
+                <label className={fieldClass}>
+                  <span className={labelClass}>Start Time *</span>
+                  <input type="time" required value={startTime} onChange={event => setStartTime(event.target.value)} className={inputClass} />
+                </label>
                 <label htmlFor="log-duration" className={labelClass}>Hours Logged *</label>
                 <div className="flex min-h-15 items-center gap-2 rounded-xl border border-secondary/20 bg-white p-2 dark:border-white/15 dark:bg-slate-800">
                   <button type="button" aria-label="Decrease duration by 15 minutes" disabled={durationHours <= hoursStep} onClick={() => stepDuration(-1)} className={`${quietButton} grid size-10 shrink-0 place-items-center`}><Minus size={21} aria-hidden /></button>

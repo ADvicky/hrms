@@ -14,11 +14,13 @@ import { initialProjects } from "@/app/data/projectData";
 import type {
   CreateProjectInput,
   Project,
+  ProjectSummary,
   ProjectTaskInput,
   ProjectTaskUpdateInput,
   WorkPackage,
 } from "@/app/type/projectTypes";
 import { projectDatesOutOfOrder } from "@/app/utils/projectDates";
+import { canViewDemoProject } from "@/lib/auth/demoAccounts";
 
 const storageDirectory = join(process.cwd(), ".development-data", "projects");
 const deletedProjectIdsPath = join(storageDirectory, "_deleted-projects.json");
@@ -83,6 +85,19 @@ async function getDevelopmentProject(projectId: string) {
   const stored = await readStoredProject(projectFilePath(projectId));
   const project = stored?.project ?? initialProjects.find(({ id }) => id === projectId);
   return project ? { project, createdAt: stored?.createdAt ?? Date.now() } : null;
+}
+
+export async function getDevelopmentProjectById(projectId: string): Promise<Project | null> {
+  const existing = await getDevelopmentProject(projectId);
+  return existing?.project ?? null;
+}
+
+export async function getDevelopmentProjectByIdForUser(
+  projectId: string,
+  userId: string,
+): Promise<Project | null> {
+  const project = await getDevelopmentProjectById(projectId);
+  return project && canViewDemoProject(userId, project) ? project : null;
 }
 
 export async function addDevelopmentProjectTask(
@@ -198,6 +213,54 @@ export async function getDevelopmentProjects(): Promise<Project[]> {
     .map(({ project }) => project);
 
   return [...newProjects, ...seededProjects];
+}
+
+export async function getDevelopmentProjectsForUser(userId: string): Promise<Project[]> {
+  const projects = await getDevelopmentProjects();
+  return projects.filter((project) => canViewDemoProject(userId, project));
+}
+
+export async function getDevelopmentProjectSummary(userId: string): Promise<ProjectSummary> {
+  const projects = await getDevelopmentProjectsForUser(userId);
+  const activeProjects = projects.filter(
+    (project) => project.status !== "Draft" && project.status !== "Completed",
+  );
+  const onTrack = activeProjects.filter((project) => project.status === "On Track").length;
+  const atRisk = activeProjects.filter((project) => project.status === "At Risk").length;
+  const planning = activeProjects.filter((project) => project.status === "Planning").length;
+  const hoursLogged = projects.reduce((total, project) => total + (project.loggedHours ?? 0), 0);
+  const hoursBudget = projects.reduce((total, project) => total + (project.budgetHours ?? 0), 0);
+  const weeklyCapacity = activeProjects.reduce((total, project) => total + (project.weeklyHours ?? 0), 0);
+  const assignedPeople = new Set(
+    activeProjects.flatMap((project) => {
+      if (project.teamMembers?.length) {
+        return project.teamMembers.map((member) => String(member.id || member.name));
+      }
+      return Array.from(
+        { length: Math.max(0, project.staff ?? 0) },
+        (_, index) => `${project.id}-staff-${index}`,
+      );
+    }),
+  ).size;
+
+  return {
+    active_projects: activeProjects.length,
+    org_active_projects: activeProjects.length,
+    assigned_people: assignedPeople,
+    team_utilization_percent: assignedPeople > 0
+      ? (weeklyCapacity / (assignedPeople * 40)) * 100
+      : 0,
+    utilization_target_percent: 80,
+    hours_logged: hoursLogged,
+    hours_budget: hoursBudget,
+    burned_percent: hoursBudget > 0 ? (hoursLogged / hoursBudget) * 100 : 0,
+    on_schedule_percent: activeProjects.length > 0
+      ? ((activeProjects.length - atRisk) / activeProjects.length) * 100
+      : 0,
+    on_track: onTrack,
+    at_risk: atRisk,
+    planning,
+  };
 }
 
 export async function deleteDevelopmentProject(projectId: string): Promise<boolean> {

@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { deleteDevelopmentProject, updateDevelopmentProject } from "@/app/data/developmentProjects";
+import {
+  deleteDevelopmentProject,
+  getDevelopmentProjectByIdForUser,
+  updateDevelopmentProject,
+} from "@/app/data/developmentProjects";
 import { deletePyApi, getPyApi, patchPyApi } from "@/app/lib/api/pythonApi";
 import {
   diffBackendProjectUpdate,
@@ -14,8 +18,10 @@ import {
   projectDateOrderMessage,
   projectDatesOutOfOrder,
 } from "@/app/utils/projectDates";
-import { withProjectWriteAccess } from "@/lib/auth/projectWriteAccess";
-import { withAuthApi } from "@/lib/middleware/withAuthApi";
+import {
+  withProjectReadAccess,
+  withProjectWriteAccess,
+} from "@/lib/auth/projectWriteAccess";
 
 const projectsEndpoint =
   process.env.PYTHON_PROJECTS_ENDPOINT || "projects";
@@ -25,7 +31,7 @@ const getProjectId = (request: NextRequest) => {
   return projectId ? decodeURIComponent(projectId) : "";
 };
 
-export const GET = withAuthApi(async (request, context) => {
+export const GET = withProjectReadAccess(async (request, context) => {
   const projectId = getProjectId(request);
   const project = await getPyApi<BackendProject>(
     `${projectsEndpoint}/${encodeURIComponent(projectId)}`,
@@ -33,6 +39,11 @@ export const GET = withAuthApi(async (request, context) => {
   );
 
   return NextResponse.json(fromBackendProject(project));
+}, async (request, user) => {
+  const projectId = getProjectId(request);
+  const project = await getDevelopmentProjectByIdForUser(projectId, user.userId);
+  if (!project) return NextResponse.json({ message: "Project not found." }, { status: 404 });
+  return NextResponse.json(project);
 });
 
 

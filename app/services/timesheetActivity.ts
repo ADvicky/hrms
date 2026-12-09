@@ -7,8 +7,8 @@ export type ActivityAction =
   | { action: "saveDraft"; draft: TimesheetDraft }
   | { action: "submit"; week: string; draft?: TimesheetDraft };
 
-async function activityRequest<T>(options?: RequestInit): Promise<T> {
-  const response = await fetch("/api/timesheets/activity", options);
+async function activityRequest<T>(options?: RequestInit, url = "/api/timesheets/activity"): Promise<T> {
+  const response = await fetch(url, options);
   if (!response.ok) {
     const error = await response.json().catch(() => null);
     throw new Error(error?.message ?? "Could not load timesheet activity.");
@@ -16,7 +16,10 @@ async function activityRequest<T>(options?: RequestInit): Promise<T> {
   return response.json();
 }
 
-export const getTimesheetActivity = () => activityRequest<TimesheetActivity>({ cache: "no-store" });
+export const getTimesheetActivity = (weekStart?: string) => {
+  const query = weekStart ? `?week_start=${encodeURIComponent(weekStart)}` : "";
+  return activityRequest<TimesheetActivity>({ cache: "no-store" }, `/api/timesheets/activity${query}`);
+};
 export const saveTimesheetActivity = (action: ActivityAction) => activityRequest<{ saved: true }>({
   method: "POST",
   headers: { "Content-Type": "application/json" },

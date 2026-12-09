@@ -31,3 +31,30 @@ export function withProjectWriteAccess(
     return development(request);
   };
 }
+
+export function withProjectReadAccess(
+  production: Parameters<typeof withAuthApi>[0],
+  development: (
+    request: NextRequest,
+    user: { userId: string; role: string },
+  ) => Promise<Response>,
+) {
+  const authenticatedHandler = withAuthApi(production);
+
+  if (!isAuthBypassed) return authenticatedHandler;
+
+  return async (request: NextRequest) => {
+    const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+    if (token?.access_token) return authenticatedHandler(request);
+
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id || session.refreshError || !session.demo) {
+      return NextResponse.json({ message: "Sign in with a development account to view projects." }, { status: 401 });
+    }
+
+    return development(request, {
+      userId: session.user.id,
+      role: session.user.role ?? "employee",
+    });
+  };
+}

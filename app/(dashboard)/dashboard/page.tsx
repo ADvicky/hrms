@@ -3,7 +3,6 @@ import KpCard from "../../components/dashboard/kpcard";
 import MeetingCalendar from "../../components/dashboard/MeetingCalendar";
 import QuickActions from "../../components/dashboard/QuickAction";
 import AttendanceOverview from "../../components/dashboard/AttendanceOverview";
-import PayRole from "../../components/dashboard/PayRole";
 import LeaveApprovel from "../../components/dashboard/LeaveApprovel";
 import ActiveProjects from "../../components/dashboard/ActiveProjects";
 import RecentActivities from "../../components/dashboard/RecentActivities";
@@ -56,13 +55,14 @@ export default function DashboardPage() {
   <div className="px-2">
       <WelcomeSection name="Admin" />
       </div>
+  <div className="px-2 py-3">
+    <KpCard />
+  </div>
   <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] ">
 
    
     <div className="flex min-w-0 flex-col">
  
-
-      <KpCard />
 
       <div className="flex min-w-0 flex-col space-y-2 px-1">
         <AttendanceOverview />

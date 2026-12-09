@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useSession } from "next-auth/react";
 import {
-  ArrowRight, Clock3, FolderKanban, Plus, ShieldCheck, UsersRound,
+  ArrowRight, Clock3, Plus,
 } from "lucide-react";
 
 import ModalDialog from "@/app/components/common/ModalDialog";
+import KpCard from "@/app/components/dashboard/kpcard";
 import LogTimeDialog from "@/app/components/projectManagement/LogTimeDialog";
 import { useProjects } from "@/app/hook/useProjects";
 import type { Project } from "@/app/type/projectTypes";
@@ -72,22 +73,13 @@ export default function ProjectTimesheetDashboard() {
   const activeProjects = projects.filter(({ status }) => status !== "Completed" && status !== "Draft");
   const atRisk = activeProjects.filter(({ status }) => status === "At Risk").length;
   const staffingHours = activeProjects.reduce((sum, project) => sum + project.weeklyHours, 0);
-  const loggedHours = activeProjects.reduce((sum, project) => sum + project.loggedHours, 0);
   const dailyProgress = Math.min(100, Math.round((week.todayHours / (week.dailyGoal || dailyGoal)) * 100));
-  const metricValue = (value: number) => isPending || isError ? "—" : formatNumber.format(value);
   const staffingByDomain = new Map<string, number>();
   for (const project of activeProjects) {
     const domain = project.domain || "General";
     staffingByDomain.set(domain, (staffingByDomain.get(domain) ?? 0) + project.weeklyHours);
   }
   const domainRows = [...staffingByDomain.entries()].sort((a, b) => b[1] - a[1]);
-
-  const metrics = [
-    { label: "Weekly Timesheet", value: dashboard.isPending || dashboard.isError ? "—" : `${formatNumber.format(week.weeklyHours)}h`, detail: "Logged hours this week", icon: Clock3, href: "/tasks-timesheets" },
-    { label: "Hours Logged", value: metricValue(loggedHours), detail: "On active projects", icon: ShieldCheck, href: "/project-management" },
-    { label: "Weekly Staffing", value: metricValue(staffingHours), detail: "Hours allocated per week", icon: UsersRound, href: "/project-management" },
-    { label: "Active Projects", value: metricValue(activeProjects.length), detail: isPending || isError ? "Project portfolio" : `${atRisk} at risk`, icon: FolderKanban, href: "/project-management" },
-  ];
 
   return (
     <div id="workspace-overview" className="mx-auto flex w-full min-w-0 max-w-[1600px] flex-col gap-6 p-4 sm:p-6">
@@ -157,18 +149,7 @@ export default function ProjectTimesheetDashboard() {
         </div>
       )}
 
-      <section aria-label="Workspace metrics" className={`${panel} grid grid-cols-1 overflow-hidden sm:grid-cols-2 xl:grid-cols-4`}>
-        {metrics.map(({ label, value, detail, icon: Icon, href }) => (
-          <Link key={label} href={href} prefetch={false} className="flex min-w-0 items-center justify-between gap-4 border-b border-secondary/15 p-5 transition-colors hover:bg-light/30 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-secondary sm:border-r xl:border-b-0 last:border-r-0 dark:border-white/10 dark:hover:bg-secondary/10">
-            <span className="min-w-0">
-              <span className={`block ${labelMuted}`}>{label}</span>
-              <span className="mt-1 block text-2xl font-semibold tracking-tight">{value}</span>
-              <span className="mt-1 block text-sm text-secondary dark:text-green-300">{detail}</span>
-            </span>
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-light/70 text-secondary dark:bg-secondary/20 dark:text-green-300"><Icon size={18} aria-hidden="true" /></span>
-          </Link>
-        ))}
-      </section>
+      <KpCard />
 
       <div className="grid min-w-0 grid-cols-1 items-stretch gap-6 xl:grid-cols-[minmax(0,1.42fr)_minmax(0,1fr)]">
         <WeeklyCadence days={week.days} weekLabel={week.weekLabel} />
