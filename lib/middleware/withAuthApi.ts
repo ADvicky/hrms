@@ -315,6 +315,10 @@ export function withAuthApi(
       }
 
 
+      if (process.env.NODE_ENV === "development") {
+        console.error("[API] Unhandled route error", error);
+      }
+
       return NextResponse.json(
 
         { message: "Internal Server Error" },

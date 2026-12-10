@@ -20,6 +20,18 @@ export type TimeLogInput = {
 };
 
 export type TimeLog = TimeLogInput & { id: string; ownerId: string };
+export type ActivitySaveResult = {
+  saved: true;
+  log?: TimeLog;
+  dailyEntry?: DailyTaskEntry | null;
+};
+export type TimesheetReviewEvent = {
+  action: string;
+  actorName?: string;
+  actorRole?: string;
+  comment?: string;
+  createdAt?: string;
+};
 export type Approval = {
   id: string;
   ownerId: string;
@@ -31,6 +43,8 @@ export type Approval = {
   stage?: string;
   availableActions?: string[];
   note?: string;
+  revisionNote?: string;
+  reviewHistory?: TimesheetReviewEvent[];
   reviewedBy?: string;
   reviewer?: { name: string; role: TimesheetRole };
   reviewedAt?: string;
@@ -44,7 +58,17 @@ export type TimesheetActivity = {
   logTotal?: number;
   /** Detailed time-entry rows for the weeks represented in the review queue. */
   approvalEntries?: TimeLog[];
-  approvalEntryUnavailableWeeks?: string[];
+  approvalEntryUnavailable?: { employeeId: string; week: string }[];
+  /** Weekly matrix rows and employee notes fetched from GET /timesheets/{id}. */
+  approvalMatrices?: {
+    timesheetId: string;
+    week: string;
+    rows: TimesheetRow[];
+    note?: string;
+    revisionNote?: string;
+    reviewHistory?: TimesheetReviewEvent[];
+    unavailable?: boolean;
+  }[];
   approvals: Approval[];
   approvalTotal?: number;
   ownSubmissions: Approval[];

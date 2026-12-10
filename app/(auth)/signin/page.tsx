@@ -199,42 +199,16 @@ export default function Login() {
         >
           <div className="space-y-2 max-w-md">
             <h1 className="text-4xl font-semibold">
-              Sign in to your workspace
+              Welcome Back
             </h1>
 
-            <p className="text-sm text-gray-500">
+            {/* <p className="text-sm text-gray-500">
               Use your employee username or work email to access timesheets,
               project tasks, and leave tracking.
-            </p>
+            </p> */}
           </div>
           <div className="flex flex-col gap-5 w-full max-w-md p-10">
-            <button
-              type="button"
-              disabled={loading}
-              className="
-                w-full max-w-md border flex gap-2 border-gray-300
-                rounded-lg justify-center items-center py-2
-                hover:bg-gray-100
-                dark:hover:bg-gray-900
-              "
-            >
-              <Image
-                src={"/google.png"}
-                alt="google"
-                width={100}
-                height={100}
-                className="w-4 h-4"
-              />{" "}
-              Continue with Google
-            </button>
-
-            <div className="flex items-center gap-4">
-              <div className="flex-1 border-t border-gray-300" />
-
-              <span className="text-sm text-gray-500">or</span>
-
-              <div className="flex-1 border-t border-gray-300" />
-            </div>
+         
 
             {/* <div className="flex flex-col gap-2">
               <label className="text-sm font-medium">
@@ -281,7 +255,7 @@ export default function Login() {
         "
             >
               <div className="flex flex-col gap-2">
-                <label htmlFor="email">Username or Work Email</label>
+                <label htmlFor="email" className="text-[15px] font-medium">Username or Work Email</label>
 
                 <div className="relative">
                   <input
@@ -303,7 +277,7 @@ export default function Login() {
                 </div>
               </div>
               <div className="flex flex-col gap-2">
-                <label htmlFor="password">Password</label>
+                <label htmlFor="password" className="text-[15px] font-medium">Password</label>
 
                 <div className="relative">
                   <LockKeyhole
@@ -357,12 +331,42 @@ export default function Login() {
                     className="animate-spin"
                   />
                 )}
-                {loading ? "Signing in..." : "Sign In"}
+                {loading ? "Logging in..." : "Login In"}
                 <ArrowRight size={18} />
               </button>
 
 
             </form>
+
+            <div className="flex items-center gap-4">
+              <div className="flex-1 border-t border-gray-300" />
+
+              <span className="text-sm text-gray-500">or</span>
+
+              <div className="flex-1 border-t border-gray-300" />
+            </div>
+
+               <button
+              type="button"
+              disabled={loading}
+              className="
+                w-full max-w-md border flex gap-2 border-gray-300
+                rounded-lg justify-center items-center py-2
+                hover:bg-gray-100
+                dark:hover:bg-gray-900
+              "
+            >
+              <Image
+                src={"/google.png"}
+                alt="google"
+                width={100}
+                height={100}
+                className="w-4 h-4"
+              />{" "}
+              Continue with Google
+            </button>
+
+            
             {providers?.demo && (
               <section aria-labelledby="demo-accounts" className="w-full space-y-2">
                 <div className="flex items-center justify-between gap-3">
@@ -397,7 +401,7 @@ export default function Login() {
                       <button type="button" disabled={loading} aria-label={`Sign in as ${account.name}`}
                         onClick={() => void handleDemoLogin(account.username)}
                         className="min-h-10 rounded-lg border border-secondary/30 px-3 py-1.5 text-sm font-medium hover:bg-secondary/10 disabled:opacity-50">
-                        Sign in
+                        Login in
                       </button>
                     </li>
                   ))}
@@ -406,11 +410,11 @@ export default function Login() {
             )}
 
           </div>
-            <footer className="absolute bottom-6 left-6 flex shrink-0 flex-wrap gap-x-4 gap-y-1 text-sm text-[#a5c4ca] md:bottom-10 md:left-10 lg:bottom-14 lg:left-12">
+            {/* <footer className="absolute bottom-6 left-6 flex shrink-0 flex-wrap gap-x-4 gap-y-1 text-sm text-[#a5c4ca] md:bottom-10 md:left-10 lg:bottom-14 lg:left-12">
             <span>Role-based access control</span>
             <span aria-hidden="true">&#183;</span>
             <span>Two-stage approval audit trail</span>
-          </footer>
+          </footer> */}
         </div>
 
         </div>

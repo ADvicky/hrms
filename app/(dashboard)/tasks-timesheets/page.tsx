@@ -2623,7 +2623,7 @@ import LogTimeDialog from "@/app/components/projectManagement/LogTimeDialog";
 import type { WeeklyInitialization } from "@/app/components/projectManagement/CreateWeeklyTimesheet";
 import { TeamApprovalsView, TimeLogsView } from "@/app/components/timesheet/TimesheetActivityViews";
 import { getTimesheetActivity, saveTimesheetActivity, type ActivityAction } from "@/app/services/timesheetActivity";
-import { formatTimesheetReviewer, isTimesheetLocked, type TimesheetActivity } from "@/app/type/timesheetActivity";
+import { formatTimesheetReviewer, isTimesheetLocked, type ActivitySaveResult, type TimesheetActivity } from "@/app/type/timesheetActivity";
 import { calculateTaskHours } from "@/app/utils/dailyTaskUtils";
 import { Clock8, Plus, ShieldCheck, StickyNotePlus, UserRoundCheck,Clock,
   BriefcaseBusiness,
@@ -2990,6 +2990,8 @@ function TaskTimesheet({ requestedDate }: { requestedDate: Date | null }) {
     };
   });
   const [dialog, setDialog] = useState<"log" | "weekly" | null>(null);
+  const [reviewerNote, setReviewerNote] = useState("");
+  const [noteAttached, setNoteAttached] = useState(false);
   const [selectedWeek, setSelectedWeek] = useState<Date>(
     () => getWeekStart(requestedDate ?? new Date())
   );
@@ -3037,6 +3039,11 @@ function TaskTimesheet({ requestedDate }: { requestedDate: Date | null }) {
           ]),
         ));
       }
+      if (action.action === "submit") {
+        setReviewerNote("");
+        setNoteAttached(false);
+      }
+      if (action.action === "attachNote") setNoteAttached(true);
       return queryClient.invalidateQueries({ queryKey: ["timesheet-activity"] });
     },
   });
@@ -3070,6 +3077,7 @@ const weekEnd = getDateKey(addDays(selectedWeekStart, 6));
 const selectedEntryDate = getDateKey(addDays(selectedWeekStart, selectedDay));
 const submissions = activity.data?.ownSubmissions ?? [];
 const submission = submissions.find(sheet => sheet.week === weekKey);
+const isRevisionRequested = submission?.status === "Changes Requested";
 const reviewer = submission && formatTimesheetReviewer(submission);
 const lockedWeeks = new Set(submissions.filter(sheet => isTimesheetLocked(sheet.status)).map(sheet => sheet.week));
 const weekLocked = lockedWeeks.has(weekKey);
@@ -3138,25 +3146,75 @@ function updateDailyTasks(update: SetStateAction<DailyTaskEntry[]>) {
   }));
 }
 
-function openNewWeek({ date, mode }: WeeklyInitialization) {
+function handleTimeEntrySaved(result: ActivitySaveResult) {
+  const entry = result.dailyEntry;
+  if (!entry) return;
+
+  const entryDate = new Date(`${entry.date}T00:00:00`);
+  const entryWeek = getDateKey(getWeekStart(entryDate));
+  const entryDay = (entryDate.getDay() + 6) % 7;
+
+  // The log dialog allows choosing a date outside the currently open week.
+  // Switch to that week so the saved entry is visible immediately after the
+  // activity query refreshes.
+  if (entryWeek !== weekKey) {
+    setSelectedWeek(getWeekStart(entryDate));
+    setSelectedDay(entryDay);
+    setTaskSheet("daily");
+    setType("timesheet");
+    return;
+  }
+
+  const previousEntries = dailyByWeek[entryWeek] ?? [];
+  const nextEntries = [
+    ...previousEntries.filter(previous => previous.id !== entry.id),
+    entry,
+  ];
+  const previousRows = weeklyEdits[entryWeek] ?? currentRows;
+
+  setDailyEdits(previous => ({ ...previous, [entryWeek]: nextEntries }));
+  setWeeklyEdits(previous => ({
+    ...previous,
+    [entryWeek]: syncDailyTaskHoursToRows(
+      previous[entryWeek] ?? previousRows,
+      previousEntries,
+      nextEntries,
+      entryWeek,
+      projects,
+    ),
+  }));
+}
+
+async function openNewWeek({ date, mode, note }: WeeklyInitialization) {
   const weekStart = getWeekStart(date);
   const key = getDateKey(weekStart);
-  setWeeklyEdits(previous => {
-    if (lockedWeeks.has(key) || Object.hasOwn(weeklyData, key) || Object.hasOwn(previous, key)) return previous;
-    const previousRows = weeklyData[getDateKey(addDays(date, -7))] ?? [];
-    const rows: TimesheetRow[] = mode === "blank" ? [] : mode === "copy"
-      ? previousRows.map(row => ({ ...row, id: crypto.randomUUID(), hours: [...row.hours] }))
-      : projects.map(project => ({
-        id: crypto.randomUUID(), projectId: project.id, taskId: project.tasks[0]?.id ?? "",
-        description: "", status: "In Progress", mode: "On-Site",
-        billable: project.billable ?? false, hours: Array(7).fill(0),
-      }));
-    return { ...previous, [key]: rows };
-  });
+  const alreadyExists = lockedWeeks.has(key) || Object.hasOwn(weeklyData, key) || Object.hasOwn(weeklyEdits, key);
+  if (!alreadyExists) {
+    const source = mode === "auto" ? "AUTO_POPULATE" : mode === "copy" ? "COPY_PREVIOUS" : "BLANK";
+    await saveTimesheetActivity({
+      action: "createWeek",
+      week: key,
+      source,
+      ...(note.trim() ? { note: note.trim() } : {}),
+    });
+    await queryClient.invalidateQueries({ queryKey: ["timesheet-activity"] });
+    setWeeklyEdits(previous => {
+      const next = { ...previous };
+      delete next[key];
+      return next;
+    });
+    setDailyEdits(previous => {
+      const next = { ...previous };
+      delete next[key];
+      return next;
+    });
+  }
   setSelectedWeek(weekStart);
   setTaskSheet("weeklymatrix");
   setType("timesheet");
-  toast.success(`Opened timesheet for the week of ${weekStart.toLocaleDateString("en-IN")}.`);
+  toast.success(alreadyExists
+    ? `Opened the existing timesheet for the week of ${weekStart.toLocaleDateString("en-IN")}.`
+    : `Created timesheet for the week of ${weekStart.toLocaleDateString("en-IN")}.`);
 }
 
 const statusCounts = [
@@ -3475,11 +3533,11 @@ function handleSelectDay(dayIndex: number) {
             {addDays(selectedWeekStart, 6).toLocaleDateString("en-IN", { dateStyle: "medium" })}
           </span>
         </div>
-        <TimeLogsView logs={activity.data?.logs ?? []} projects={portfolio} onLog={() => openDialog("log")} onAction={manageActivity} busy={mutation.isPending} lockedWeeks={lockedWeeks} />
+        <TimeLogsView logs={activity.data?.logs ?? []} projects={projects} onLog={() => openDialog("log")} onAction={manageActivity} busy={mutation.isPending} lockedWeeks={lockedWeeks} />
       </>}
-      {type === "teamapprovals" && reviewAllowed && <TeamApprovalsView role={role} approvals={activity.data?.approvals ?? []} approvalEntries={activity.data?.approvalEntries ?? []} approvalEntryUnavailableWeeks={activity.data?.approvalEntryUnavailableWeeks ?? []} projects={portfolio} onAction={manageActivity} busy={mutation.isPending} />}
+      {type === "teamapprovals" && reviewAllowed && <TeamApprovalsView role={role} approvals={activity.data?.approvals ?? []} approvalEntries={activity.data?.approvalEntries ?? []} approvalEntryUnavailable={activity.data?.approvalEntryUnavailable ?? []} approvalMatrices={activity.data?.approvalMatrices ?? []} projects={portfolio} onAction={manageActivity} busy={mutation.isPending} />}
       {activity.isError && <p role="alert" className="rounded-lg border border-red-200 px-4 py-3 text-sm text-red-700">{activity.error.message} <button type="button" className="underline" onClick={() => void activity.refetch()}>Retry</button></p>}
-      {dialog && <LogTimeDialog key={dialog} project={projects[0] ?? null} projects={projects} initialTab={dialog} initialDate={selectedEntryDate} memberName={session?.user?.name ?? "Me"} existingWeeks={[...new Set([...Object.keys(weeklyData), ...lockedWeeks])]} open onOpenChange={open => { if (!open) setDialog(null); }} onCreateWeek={openNewWeek} />}
+      {dialog && <LogTimeDialog key={dialog} project={projects[0] ?? null} projects={projects} initialTab={dialog} initialDate={selectedEntryDate} memberName={session?.user?.name ?? "Me"} existingWeeks={[...new Set([...Object.keys(weeklyData), ...lockedWeeks])]} open onOpenChange={open => { if (!open) setDialog(null); }} onCreateWeek={openNewWeek} onEntrySaved={handleTimeEntrySaved} />}
 
       {type === "timesheet" && <>
       {/* <div className='flex bg-white w-full mt-2 rounded-2xl p-4'>
@@ -3537,10 +3595,22 @@ Submit for Approvel
 
    
 
-    <p role="status" className={submission?.status === "Approved"
-      ? "rounded-md border border-secondary/20 bg-secondary/10 px-3 py-2 text-sm font-medium text-secondary dark:text-green-300"
-      : "rounded-md border border-secondary px-3 py-2 text-sm dark:border-white/20"}>
-      {submission?.status ?? (activity.isPending ? "Loading status…" : activity.isError ? "Status unavailable" : "Draft")}
+    <p
+      role="status"
+      className={submission?.status === "Approved"
+        ? "rounded-md border border-secondary/20 bg-secondary/10 px-3 py-2 text-sm font-medium text-secondary dark:text-green-300"
+        : isRevisionRequested
+          ? "rounded-md border px-3 py-2 text-sm font-semibold"
+          : submission?.status === "Pending"
+            ? "rounded-md border border-amber-200 bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-100"
+          : "rounded-md border border-secondary px-3 py-2 text-sm dark:border-white/20"}
+      style={isRevisionRequested ? {
+        backgroundColor: "var(--timesheet-revision-bg)",
+        borderColor: "var(--timesheet-revision-border)",
+        color: "var(--timesheet-revision-text)",
+      } : undefined}
+    >
+      {submission?.status === "Pending" ? "Submitted" : submission?.status ?? (activity.isPending ? "Loading status…" : activity.isError ? "Status unavailable" : "Draft")}
     </p>
 
   </div>
@@ -3564,14 +3634,33 @@ Submit for Approvel
   </button>
   <button type="button"
       disabled={editingDisabled || totalHours <= 0}
-      onClick={() => manageActivity({ action: "submit", week: weekKey, draft }, "Timesheet submitted for review.")}
+      onClick={() => manageActivity({
+        action: "submit",
+        week: weekKey,
+        draft,
+        ...(reviewerNote.trim() ? { note: reviewerNote.trim() } : {}),
+      }, "Timesheet submitted for review.")}
       className={buttonClass}>
-Submit for Approval
+{isRevisionRequested ? "Resubmit for Approval" : "Submit for Approval"}
   </button >
 
   </div>
 
 </div>
+{isRevisionRequested && (
+  <p
+    role="status"
+    className="flex flex-col gap-1 rounded-xl border px-4 py-3 text-sm"
+    style={{
+      backgroundColor: "var(--timesheet-revision-bg)",
+      borderColor: "var(--timesheet-revision-border)",
+      color: "var(--timesheet-revision-text)",
+    }}
+  >
+    <span><strong>Changes requested</strong>{reviewer ? ` by ${reviewer}` : " by the reviewer"}. Update this week and resubmit it for approval.</span>
+    {submission?.revisionNote && <span><strong>Reviewer note:</strong> {submission.revisionNote}</span>}
+  </p>
+)}
 {weekLocked && (
   <p role="status" className="flex items-start gap-2 rounded-xl border border-secondary/20 bg-secondary/5 px-4 py-3 text-sm dark:border-white/15">
     <ShieldCheck size={19} className="mt-0.5 shrink-0 text-secondary dark:text-green-300" aria-hidden />
@@ -3581,13 +3670,13 @@ Submit for Approval
         {reviewer && <>Verified by {reviewer}.{" "}</>}
         Edits are disabled to protect payroll figures.
       </> : <>
-        <strong>Submitted for approval.</strong> Edits are disabled while this timesheet is under review.
+        <strong>Stage 1 · Submitted for PM Review:</strong> Timesheet is locked while awaiting Project Lead sign-off.
       </>}
     </span>
   </p>
 )}
 <DashboardKpiCards cards={timesheetKpiData} />
-{submission?.note && <p className="rounded-lg border border-secondary/15 bg-white px-4 py-3 text-sm dark:bg-slate-900">Reviewer note: {submission.note}</p>}
+{submission?.note && submission.note !== submission.revisionNote && <p className="rounded-lg border border-secondary/15 bg-white px-4 py-3 text-sm dark:bg-slate-900"><strong>Weekly note:</strong> {submission.note}</p>}
 
 
 {/* <div className='flex flex-col xl:flex-row
@@ -3853,15 +3942,44 @@ Submit for Approval
     {!submissions.length && <p className="text-sm text-gray-600 dark:text-gray-300">No timesheets have been submitted yet.</p>}
     {[...submissions].sort((a, b) => b.week.localeCompare(a.week)).map(sheet => {
       const reviewerName = formatTimesheetReviewer(sheet);
+      const weekStartDate = new Date(`${sheet.week}T00:00:00`);
+      const weekEndDate = addDays(weekStartDate, 6);
+      const dateLabel = (date: Date) => date.toLocaleDateString("en-IN", { weekday: "short", month: "short", day: "numeric" });
+      const historyEvents = sheet.reviewHistory ?? [];
+      const revisionNote = sheet.revisionNote;
+      const statusLabel = sheet.status === "Pending" ? "Submitted" : sheet.status;
       return (
-        <article key={sheet.id} className="flex min-w-0 flex-col gap-2 rounded-md border border-secondary/20 bg-secondary/8 p-4 text-sm">
+        <article key={sheet.id} className="flex min-w-0 flex-col gap-2 rounded-lg border border-secondary/20 bg-secondary/5 p-4 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-semibold">Week of {new Date(`${sheet.week}T00:00:00`).toLocaleDateString("en-IN", { dateStyle: "medium" })}</h3>
-            <span className="rounded-md bg-secondary/10 px-2 py-1 text-secondary dark:text-green-300">{sheet.status}</span>
+            <h3 className="font-semibold">Week of {dateLabel(weekStartDate)} – {dateLabel(weekEndDate)}, {weekEndDate.getFullYear()}</h3>
+            <span
+              className="rounded-md px-2 py-1 text-xs font-semibold"
+              style={sheet.status === "Changes Requested" ? {
+                backgroundColor: "var(--timesheet-revision-bg)",
+                border: "1px solid var(--timesheet-revision-border)",
+                color: "var(--timesheet-revision-text)",
+              } : sheet.status === "Approved" ? {
+                backgroundColor: "var(--color-secondary)",
+                color: "white",
+              } : {
+                backgroundColor: "var(--color-amber-100)",
+                color: "var(--color-amber-800)",
+              }}
+              data-status={sheet.status}
+            >
+              {statusLabel}
+            </span>
           </div>
-          <p>{sheet.projects.reduce((hours, project) => hours + project.hours, 0).toFixed(1)}h</p>
+          <p className="font-mono text-sm">{sheet.projects.reduce((hours, project) => hours + project.hours, 0).toFixed(1)}h{sheet.submittedAt && <> · Submitted {new Date(sheet.submittedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" })}</>}</p>
           {reviewerName && <p>{sheet.status === "Approved" ? "Approved by" : "Reviewed by"} {reviewerName}</p>}
-          {sheet.note && <p>{sheet.note}</p>}
+          {revisionNote && <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200"><strong>Reviewer note:</strong> {revisionNote}</p>}
+          {sheet.note && sheet.note !== revisionNote && <p className="text-gray-600 dark:text-gray-300"><strong>Weekly note:</strong> {sheet.note}</p>}
+          {historyEvents.length > 0 && <ol aria-label={`Review history for week of ${sheet.week}`} className="space-y-2 border-t border-secondary/15 pt-3 text-xs">
+            {historyEvents.map((event, index) => <li key={`${sheet.id}-${event.action}-${event.createdAt ?? index}`} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <span><strong>{event.action}</strong>{event.actorName && <> · {event.actorName}{event.actorRole ? ` (${event.actorRole})` : ""}</>}{event.comment && <> — “{event.comment}”</>}</span>
+              {event.createdAt && <time className="font-mono text-gray-500 dark:text-gray-400" dateTime={event.createdAt}>{new Date(event.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" })}</time>}
+            </li>)}
+          </ol>}
           <button
             type="button"
             className="self-start rounded-md px-2 py-1 text-sm font-medium text-secondary hover:bg-secondary/10 focus-visible:outline-2 focus-visible:outline-secondary"
@@ -3881,6 +3999,11 @@ Submit for Approval
       <p>Optional</p>
     </div>
   <textarea
+  value={reviewerNote}
+  onChange={event => {
+    setReviewerNote(event.target.value);
+    setNoteAttached(false);
+  }}
   placeholder="Provide content regarding client deliverables, overtime justification, or PTO."
   rows={4}
   className="
@@ -3892,11 +4015,22 @@ Submit for Approval
     disabled:cursor-not-allowed disabled:opacity-50
     resize-vertical
   "
-  disabled={editingDisabled}
+    disabled={editingDisabled}
 />
 
-    <button type="button" disabled={editingDisabled} className={`${buttonClass} self-end`}>
-     Attach Notes
+    <button
+      type="button"
+      disabled={editingDisabled || !reviewerNote.trim() || noteAttached}
+      aria-pressed={noteAttached}
+      onClick={() => manageActivity({
+        action: "attachNote",
+        week: weekKey,
+        draft,
+        note: reviewerNote.trim(),
+      }, "Reviewer note attached to the timesheet.")}
+      className={`${buttonClass} self-end`}
+    >
+     {noteAttached ? "Note Attached" : "Attach Notes"}
     </button>
 
   </div>

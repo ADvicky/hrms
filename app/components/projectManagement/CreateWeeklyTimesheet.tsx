@@ -19,7 +19,8 @@ export type WeeklyInitialization = { date: Date; mode: InitializeMode; note: str
 interface CreateWeeklyTimesheetProps {
   project: Project;
   onSuccess: () => void;
-  onCreate?: (sheet: WeeklyInitialization) => void;
+  onCreate?: (sheet: WeeklyInitialization) => void | Promise<void>;
+  onSubmittingChange?: (submitting: boolean) => void;
   memberName?: string;
   existingWeeks?: readonly string[];
 }
@@ -67,6 +68,7 @@ export default function CreateWeeklyTimesheet({
   project,
   onSuccess,
   onCreate,
+  onSubmittingChange,
   memberName,
   existingWeeks,
 }: CreateWeeklyTimesheetProps) {
@@ -88,6 +90,7 @@ export default function CreateWeeklyTimesheet({
   const [note, setNote] = useState("");
 
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const inputClass = `
     min-h-12 w-full min-w-0 px-3 py-3 text-base
@@ -98,11 +101,13 @@ export default function CreateWeeklyTimesheet({
     outline-none focus:border-primary
   `;
 
-  const handleSubmit = (
+  const handleSubmit = async (
     e: FormEvent<HTMLFormElement>
   ) => {
 
     e.preventDefault();
+    if (saving) return;
+    setError("");
 
     const weekStart = period === "custom" ? customWeek : period;
     const start = mondayFromKey(weekStart);
@@ -120,10 +125,18 @@ export default function CreateWeeklyTimesheet({
       note,
     };
 
-    if (onCreate) onCreate({ date: start, mode: initializeMode, note });
-    else console.log("Weekly Timesheet:", timesheet);
-
-    onSuccess();
+    setSaving(true);
+    onSubmittingChange?.(true);
+    try {
+      if (onCreate) await onCreate({ date: start, mode: initializeMode, note });
+      else console.log("Weekly Timesheet:", timesheet);
+      onSuccess();
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : "Could not create the timesheet.");
+    } finally {
+      setSaving(false);
+      onSubmittingChange?.(false);
+    }
 
   };
 
@@ -223,14 +236,12 @@ export default function CreateWeeklyTimesheet({
 
           const isSelected =
             initializeMode === option.value;
-          const isDisabled = option.value === "auto";
 
           return (
 
             <button
               key={option.value}
               type="button"
-              disabled={isDisabled}
               aria-pressed={isSelected}
               onClick={() =>
                 setInitializeMode(option.value)
@@ -240,9 +251,7 @@ export default function CreateWeeklyTimesheet({
                 isSelected
                   ? "border-primary bg-primary/5"
                   : "border-gray-200 dark:border-white/15",
-                isDisabled
-                  ? "cursor-not-allowed opacity-50"
-                  : "cursor-pointer",
+                "cursor-pointer",
               )}
             >
 

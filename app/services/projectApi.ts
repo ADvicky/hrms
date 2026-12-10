@@ -155,8 +155,16 @@ export function getProjectCreationDefaults(): Promise<ProjectCreationDefaults> {
   });
 }
 
-export function getProjectStaff(): Promise<ProjectStaffMember[]> {
-  return request<ProjectStaffMember[]>(STAFF_API_URL, { cache: "no-store" });
+export async function getProjectStaff(): Promise<ProjectStaffMember[]> {
+  const employees = await request<ProjectStaffMember[]>(STAFF_API_URL, {
+    cache: "no-store",
+  });
+
+  if (process.env.NODE_ENV === "development") {
+    console.log(`[GET /employees] Received ${employees.length} employees:`, employees);
+  }
+
+  return employees;
 }
 
 // ======================================

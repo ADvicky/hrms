@@ -156,6 +156,9 @@
   --success-foreground: 0 0% 15%;
   --warning: 32 74% 63%;
   --warning-foreground: 0 0% 15%;
+  --timesheet-revision-bg: hsl(49, 100%, 97%);
+  --timesheet-revision-border: hsl(49, 91%, 84%);
+  --timesheet-revision-text: hsl(31, 92%, 45%);
 
   --shadow-neutral-soft: color-mix(in srgb, var(--color-black) 8%, transparent);
   --shadow-neutral: color-mix(in srgb, var(--color-black) 10%, transparent);
@@ -222,6 +225,9 @@
   --success: 174 50% 65%;
   --success-foreground: 0 0% 10%;
   --warning-foreground: 0 0% 10%;
+  --timesheet-revision-bg: hsl(64, 100%, 6%);
+  --timesheet-revision-border: hsl(60, 100%, 20%);
+  --timesheet-revision-text: hsl(46, 87%, 65%);
 
   --payroll-chart-color: var(--color-accent);
   --payroll-tooltip-bg: var(--color-panel-dark);

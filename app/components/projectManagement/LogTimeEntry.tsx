@@ -1,11 +1,14 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Building2, CalendarDays, CircleCheck, Clock, Laptop, MapPin, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { saveTimesheetActivity } from "@/app/services/timesheetActivity";
+import { checkTimeEntryGovernance } from "@/app/services/timeEntryGovernance";
 import { taskStatuses } from "@/app/type/timesheetActivity";
+import type { ActivitySaveResult } from "@/app/type/timesheetActivity";
+import type { TimeEntryGovernanceResult } from "@/app/type/timeEntryGovernance";
 import type { Project } from "@/app/type/timesheetTypes";
 import type { TaskStatus, WorkMode } from "@/app/type/timesheetTypes";
 import { calculateTaskHours, timeToMinutes } from "@/app/utils/dailyTaskUtils";
@@ -14,10 +17,16 @@ import { getDateKey, getWeekDays } from "@/app/utils/timesheetUtils";
 interface LogTimeEntryProps {
   project: Project;
   onSuccess: () => void;
+  onEntrySaved?: (result: ActivitySaveResult) => void;
   projects?: Project[];
   onProjectChange?: (id: string) => void;
   initialDate?: string;
 }
+
+type GovernanceState =
+  | { key: string; status: "loading" }
+  | { key: string; status: "ready"; result: TimeEntryGovernanceResult }
+  | { key: string; status: "error"; message: string };
 
 const hoursStep = 0.25;
 const maxHours = 24;
@@ -33,8 +42,8 @@ const timeLabel = new Intl.DateTimeFormat("en-US", {
 const dayLabel = new Intl.DateTimeFormat("en-IN", { weekday: "short" });
 const fullDateLabel = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "short", year: "numeric" });
 const fieldClass = "flex min-w-0 flex-col gap-2";
-const labelClass = "text-base font-medium";
-const inputClass = "min-h-12 w-full min-w-0 rounded-xl border border-secondary/20 bg-white px-3 py-2.5 text-base outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20 dark:border-white/15 dark:bg-slate-800";
+const labelClass = "text-[13px] font-medium";
+const inputClass = "min-h-9 w-full min-w-0 rounded-xl border border-secondary/20 bg-white px-3 py-2 text-base outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20 dark:border-white/15 dark:bg-slate-800";
 const quietButton = "rounded-lg bg-secondary/8 text-foreground transition-colors hover:bg-secondary/18 focus-visible:outline-2 focus-visible:outline-secondary disabled:opacity-40";
 
 function formatTimeFromMinutes(minutes: number) {
@@ -43,7 +52,7 @@ function formatTimeFromMinutes(minutes: number) {
   return `${String(hours).padStart(2, "0")}:${String(remainingMinutes).padStart(2, "0")}`;
 }
 
-export default function LogTimeEntry({ project, onSuccess, projects, onProjectChange, initialDate }: LogTimeEntryProps) {
+export default function LogTimeEntry({ project, onSuccess, onEntrySaved, projects, onProjectChange, initialDate }: LogTimeEntryProps) {
   const queryClient = useQueryClient();
   const [date, setDate] = useState(() => initialDate ?? getDateKey(new Date()));
   const [taskId, setTaskId] = useState(project.tasks[0]?.id ?? "");
@@ -55,7 +64,7 @@ export default function LogTimeEntry({ project, onSuccess, projects, onProjectCh
   const [location, setLocation] = useState<WorkMode>("Remote");
   const [assignedBy, setAssignedBy] = useState(project.defaultAssignedById ?? project.assignableBy?.[0]?.id ?? "");
   const [description, setDescription] = useState("");
-  const [billable, setBillable] = useState(project.billable ?? false);
+  const [governance, setGovernance] = useState<GovernanceState | null>(null);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -69,6 +78,44 @@ export default function LogTimeEntry({ project, onSuccess, projects, onProjectCh
   const validHours = Number.isFinite(totalHours) && totalHours > 0 && totalHours <= maxHours &&
     (mode !== "duration" || (Number.isFinite(startMinutes) && estimatedEnd < 24 * 60));
   const timingPreview = mode === "duration" && validHours && Number.isFinite(startMinutes);
+  const selectedTask = project.tasks.find(task => task.id === taskId);
+  const governanceKey = JSON.stringify([date, project.id, taskId, totalHours]);
+  const currentGovernance = governance?.key === governanceKey ? governance : null;
+  const canCheckGovernance = Boolean(date && project.id && validHours &&
+    (taskId || !project.taskLinkageRequired));
+
+  useEffect(() => {
+    if (!canCheckGovernance) {
+      setGovernance(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    const requestKey = governanceKey;
+    setGovernance({ key: requestKey, status: "loading" });
+    const timer = window.setTimeout(() => {
+      void checkTimeEntryGovernance({
+        work_date: date,
+        project_id: project.id,
+        task_id: taskId || null,
+        hours: totalHours,
+      }, controller.signal).then(result => {
+        if (!controller.signal.aborted) setGovernance({ key: requestKey, status: "ready", result });
+      }).catch(error => {
+        if (controller.signal.aborted) return;
+        setGovernance({
+          key: requestKey,
+          status: "error",
+          message: error instanceof Error ? error.message : "Could not check time-entry governance.",
+        });
+      });
+    }, 300);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [canCheckGovernance, date, governanceKey, project.id, taskId, totalHours]);
 
   function stepDuration(direction: -1 | 1) {
     const current = Number.isFinite(durationHours) ? Math.round(durationHours / hoursStep) * hoursStep : 0;
@@ -90,6 +137,18 @@ export default function LogTimeEntry({ project, onSuccess, projects, onProjectCh
       setMessage("Enter at least 10 characters.");
       return;
     }
+    if (!currentGovernance || currentGovernance.status === "loading") {
+      setMessage("Wait for the governance check to finish before saving.");
+      return;
+    }
+    if (currentGovernance.status === "error") {
+      setMessage(currentGovernance.message);
+      return;
+    }
+    if (!currentGovernance.result.passed) {
+      setMessage(currentGovernance.result.errors.join(" ") || "This time entry does not pass governance checks.");
+      return;
+    }
     const weekday = selectedDate.getDay();
     if (project.allowWeekendLogging === false && (weekday === 0 || weekday === 6)) {
       setMessage("Weekend logging is blocked.");
@@ -100,7 +159,7 @@ export default function LogTimeEntry({ project, onSuccess, projects, onProjectCh
     const submittedEndTime = mode === "duration" ? formatTimeFromMinutes(estimatedEnd) : endTime;
     setSaving(true);
     try {
-      await saveTimesheetActivity({
+      const result = await saveTimesheetActivity({
         action: "log",
         entry: {
           projectId: project.id, taskId, date, taskStatus,
@@ -109,10 +168,11 @@ export default function LogTimeEntry({ project, onSuccess, projects, onProjectCh
           startTime,
           endTime: submittedEndTime,
           location,
-          billable: Boolean(project.billable && billable),
+          billable: currentGovernance.result.is_billable,
           description: description.trim(),
         },
       });
+      onEntrySaved?.(result);
       await queryClient.invalidateQueries({ queryKey: ["timesheet-activity"] });
       toast.success("Time entry saved.");
       if (submitter?.value === "another") {
@@ -166,7 +226,6 @@ export default function LogTimeEntry({ project, onSuccess, projects, onProjectCh
                 const selectedProject = projects.find(option => option.id === event.target.value);
                 setTaskId(selectedProject?.tasks[0]?.id ?? "");
                 setAssignedBy(selectedProject?.defaultAssignedById ?? selectedProject?.assignableBy?.[0]?.id ?? "");
-                setBillable(selectedProject?.billable ?? false);
                 onProjectChange(event.target.value);
               }}>
                 {projects.map(option => <option key={option.id} value={option.id}>{option.name}{option.client ? ` · ${option.client}` : ""}</option>)}
@@ -204,10 +263,10 @@ export default function LogTimeEntry({ project, onSuccess, projects, onProjectCh
 
       <section aria-labelledby="time-work-heading" className="space-y-5 rounded-2xl border border-secondary/20 bg-secondary/5 p-4 sm:p-5 dark:border-white/15">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 id="time-work-heading" className="flex items-center gap-2 text-lg font-semibold"><Clock size={20} className="text-secondary" aria-hidden /> Hours &amp; Work Modality</h3>
+          <h3 id="time-work-heading" className="flex items-center gap-2 text-md font-semibold"><Clock size={20} className="text-secondary" aria-hidden /> Hours &amp; Work Modality</h3>
           <div role="group" aria-label="Hours input method" className="grid grid-cols-2 gap-1 rounded-xl border border-secondary/15 bg-white p-1 dark:bg-slate-900">
             {(["duration", "range"] as const).map(item => (
-              <button key={item} type="button" aria-pressed={mode === item} onClick={() => setMode(item)} className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-secondary sm:text-base ${mode === item ? "bg-secondary/15 text-secondary" : "hover:bg-secondary/8"}`}>
+              <button key={item} type="button" aria-pressed={mode === item} onClick={() => setMode(item)} className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-secondary sm:text-[12px] ${mode === item ? "bg-secondary/15 text-secondary" : "hover:bg-secondary/8"}`}>
                 {item === "duration" ? "Duration Input" : "Start / End Range"}
               </button>
             ))}
@@ -251,22 +310,33 @@ export default function LogTimeEntry({ project, onSuccess, projects, onProjectCh
           </div>
 
           <div className="flex min-w-0 flex-col gap-4">
-            <label className="flex min-h-16 items-center justify-between gap-3 rounded-xl border border-secondary/20 bg-white px-3 py-2.5 dark:border-white/15 dark:bg-slate-800">
+            <div className="flex min-h-16 items-center justify-between gap-3 rounded-xl border border-secondary/20 bg-white px-3 py-2.5 dark:border-white/15 dark:bg-slate-800">
               <span>
-                <span className="block font-medium">Billable Time</span>
-                <span className="block text-sm text-gray-600 dark:text-gray-300">{!project.billable ? "Locked to Non-Billable by project" : project.billableLocked ? "Locked to Billable by project" : `Billable based on ${project.billingModelName || "project settings"}`}</span>
+                <span className="block font-medium">Billing Classification</span>
+                <span className="block text-[13px] text-gray-600 dark:text-gray-300">
+                  {currentGovernance?.status === "ready"
+                    ? currentGovernance.result.billable_locked
+                      ? "Set by the project's billing policy"
+                      : "Calculated from the selected task and project"
+                    : "Checking the selected task and project policy"}
+                </span>
               </span>
-              <span className="relative inline-flex shrink-0">
-                <input aria-label="Billable Time" role="switch" type="checkbox" disabled={!project.billable || project.billableLocked} checked={Boolean(project.billable && billable)} onChange={event => setBillable(event.target.checked)} className="peer sr-only" />
-                <span aria-hidden className="relative h-7 w-12 rounded-full bg-gray-300 after:absolute after:top-1 after:left-1 after:size-5 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-secondary peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-secondary peer-disabled:opacity-50" />
+              <span className={`shrink-0 rounded-full px-3 py-1 text-[13px] font-medium ${
+                currentGovernance?.status === "ready" && currentGovernance.result.is_billable
+                  ? "bg-secondary/12 text-secondary"
+                  : "bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-gray-300"
+              }`}>
+                {currentGovernance?.status === "ready"
+                  ? currentGovernance.result.is_billable ? "Billable" : "Internal"
+                  : (selectedTask?.billable ?? project.billable ?? false) ? "Billable" : "Internal"}
               </span>
-            </label>
+            </div>
             <fieldset className="min-w-0">
-              <legend className="mb-2 text-base font-medium">Work Location Modality</legend>
+              <legend className="mb-2 text-[14px] font-medium">Work Location Modality</legend>
               <div className="grid grid-cols-3 gap-2">
                 {workLocations.map(({ value, icon: Icon }) => (
-                  <button key={value} type="button" aria-pressed={location === value} onClick={() => setLocation(value)} className={`flex min-h-12 min-w-0 flex-wrap items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-center text-sm font-medium leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-secondary sm:text-base ${location === value ? "border-secondary bg-secondary text-white" : "border-secondary/20 bg-white hover:bg-secondary/10 dark:border-white/15 dark:bg-slate-800"}`}>
-                    <Icon size={18} className="shrink-0" aria-hidden /> <span>{value}</span>
+                  <button key={value} type="button" aria-pressed={location === value} onClick={() => setLocation(value)} className={`flex min-h-10 min-w-0 flex-wrap items-center justify-center gap-1.5 rounded-xl border px-1 py-1 text-center text-[13px] font-medium leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-secondary sm:text-[13px] ${location === value ? "border-secondary bg-secondary text-white" : "border-secondary/20 bg-white hover:bg-secondary/10 dark:border-white/15 dark:bg-slate-800"}`}>
+                    <Icon size={14} className="shrink-0" aria-hidden /> <span>{value}</span>
                   </button>
                 ))}
               </div>
@@ -283,17 +353,29 @@ export default function LogTimeEntry({ project, onSuccess, projects, onProjectCh
         <textarea id="log-description" required minLength={10} maxLength={5000} rows={4} value={description} onChange={event => setDescription(event.target.value)} placeholder="Describe completed deliverables, ticket IDs, or milestone progress…" className={`${inputClass} bg-secondary/4`} />
       </div>
 
-      {validHours && remainingHours != null && (totalHours > remainingHours ? (
-        <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-base text-amber-800">Warning: This entry exceeds the remaining project hours budget.</p>
-      ) : (
-        <div className="flex items-start gap-3 rounded-xl border border-secondary/20 bg-secondary/5 px-4 py-3">
-          <CircleCheck size={19} aria-hidden className="mt-0.5 shrink-0 text-secondary" />
-          <div>
-            <p className="font-medium">Within project budget</p>
-            <p className="text-sm text-gray-600 dark:text-gray-300">{(remainingHours - totalHours).toLocaleString("en-IN", { maximumFractionDigits: 2 })}h remaining after this entry.</p>
+      {currentGovernance?.status === "loading" && <p role="status" className="rounded-xl border border-secondary/15 bg-secondary/5 p-4 text-sm">Checking governance…</p>}
+      {currentGovernance?.status === "error" && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">Governance check unavailable: {currentGovernance.message}</p>}
+      {currentGovernance?.status === "ready" && (
+        <div className={`space-y-3 rounded-xl border p-4 text-sm ${currentGovernance.result.passed
+          ? "border-secondary/20 bg-secondary/5"
+          : "border-red-200 bg-red-50 text-red-800"}`}>
+          <div className="flex items-center gap-2 font-semibold">
+            {currentGovernance.result.passed && <CircleCheck size={18} aria-hidden className="text-secondary" />}
+            {currentGovernance.result.passed ? "Governance Check Passed" : "Governance Check Failed"}
           </div>
+          {currentGovernance.result.passed && (
+            <div className="grid gap-2 text-gray-700 dark:text-gray-200 sm:grid-cols-2">
+              <p>Today: {currentGovernance.result.daily_before.toFixed(1)}h → {currentGovernance.result.daily_after.toFixed(1)}h</p>
+              <p>This week: {currentGovernance.result.week_after.toFixed(1)}h</p>
+              <p>Project hours left: {currentGovernance.result.budget_remaining == null ? "Unavailable" : `${currentGovernance.result.budget_remaining.toFixed(1)}h`}</p>
+              <p>Budget consumed: {currentGovernance.result.budget_consumed_percent == null ? "Unavailable" : `${currentGovernance.result.budget_consumed_percent.toFixed(1)}%`}</p>
+              <p>Billing: {currentGovernance.result.is_billable ? "Billable" : "Internal"}</p>
+            </div>
+          )}
+          {currentGovernance.result.errors.map((error, index) => <p key={`error-${index}`} role="alert">{error}</p>)}
+          {currentGovernance.result.warnings.map((warning, index) => <p key={`warning-${index}`} className="text-amber-700 dark:text-amber-300">{warning}</p>)}
         </div>
-      ))}
+      )}
       {message && <p role="alert" className="text-base text-red-700 dark:text-red-300">{message}</p>}
     </form>
   );

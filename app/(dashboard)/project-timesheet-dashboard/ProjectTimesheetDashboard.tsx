@@ -12,7 +12,7 @@ import KpCard from "@/app/components/dashboard/kpcard";
 import LogTimeDialog from "@/app/components/projectManagement/LogTimeDialog";
 import { useProjects } from "@/app/hook/useProjects";
 import type { Project } from "@/app/type/projectTypes";
-import { getBudgetPercentage, getInitials } from "@/app/utils/projectUtils";
+import { getBudgetPercentage, getDisplayCode, getInitials } from "@/app/utils/projectUtils";
 import { getDateKey, getRowTotal } from "@/app/utils/timesheetUtils";
 import { canManageProjects } from "@/lib/auth/timesheetRoles";
 import { useTimesheetDashboard } from "@/app/hook/useTimesheetDashboard";
@@ -229,12 +229,22 @@ export default function ProjectTimesheetDashboard() {
         <Panel title="Timesheet Review Queue" subtitle="Entries marked in review this week" href="/tasks-timesheets" linkLabel="Open Timesheets">
           {week.reviewRows.length ? (
             <ul className="divide-y divide-secondary/15 dark:divide-white/10">
-              {week.reviewRows.slice(0, 5).map((row) => (
-                <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-                  <div><p className="font-medium">{row.description}</p><p className={labelMuted}>{row.projectId} · {row.taskId}</p></div>
-                  <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{getRowTotal(row)}h · In Review</span>
-                </li>
-              ))}
+              {week.reviewRows.slice(0, 5).map((row) => {
+                const project = projects.find(item => item.id === row.projectId || item.code === row.projectId);
+                const task = project?.workPackages?.find(item =>
+                  String(item.id) === row.taskId || item.taskCode === row.taskId,
+                );
+                const projectLabel = [getDisplayCode(project?.code), project?.name].filter(Boolean).join(" ") || "Unavailable project";
+                const taskLabel = task
+                  ? [task.taskCode, task.name].filter(Boolean).join(" · ")
+                  : row.taskId ? "Task unavailable" : "General task";
+                return (
+                  <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                    <div><p className="font-medium">{row.description}</p><p className={labelMuted}>{projectLabel} · {taskLabel}</p></div>
+                    <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{getRowTotal(row)}h · In Review</span>
+                  </li>
+                );
+              })}
             </ul>
           ) : <p className={`pt-4 ${labelMuted}`}>No entries awaiting review for this week.</p>}
         </Panel>

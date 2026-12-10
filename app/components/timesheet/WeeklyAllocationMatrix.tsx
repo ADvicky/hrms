@@ -17,6 +17,7 @@ import {
   getDailyTotal,
   getWeeklyTotal,
 } from "@/app/utils/timesheetUtils";
+import { getDisplayCode } from "@/app/utils/projectUtils";
 
 
 interface WeeklyAllocationMatrixProps {
@@ -151,9 +152,7 @@ export default function WeeklyAllocationMatrix({
                 style={{ backgroundColor: project.color }}
               />
 
-              <span className="text-secondary font-mono">
-                {project.code ?? project.id}
-              </span>
+              {getDisplayCode(project.code) && <span className="text-secondary font-mono">{getDisplayCode(project.code)}</span>}
 
               <span className="min-w-0 wrap-anywhere">{project.name}:</span>
 

@@ -2169,10 +2169,21 @@ function nextWorkPackageId(workPackages: ProjectFormWorkPackage[]) {
   }, 103) + 1;
 }
 
+function getTaskCodeLabel(taskCode: string | null | undefined, taskId: string | number) {
+  const code = taskCode?.trim();
+  const id = String(taskId);
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const codeContainsUuid = uuidPattern.test(code ?? "") || Boolean(code?.startsWith("TSK-") && uuidPattern.test(code.slice(4)));
+  if (!code || codeContainsUuid || (uuidPattern.test(id) && (code === id || code === `TSK-${id}`))) {
+    return "";
+  }
+  return code;
+}
+
 function fromProjectTaskApi(task: ProjectTaskApiResponse): WorkPackage {
   return {
     id: task.id,
-    taskCode: task.code ?? `TSK-${task.id}`,
+    taskCode: getTaskCodeLabel(task.code, task.id),
     name: task.title,
     estimatedHours: task.estimated_hours,
     hours: task.estimated_hours,
@@ -2252,7 +2263,7 @@ function EditProject({ projectId }: { projectId: string }) {
 function ProjectForm({ project }: { project?: Project }) {
   const router = useRouter();
   const staffQuery = useProjectStaff();
-  const projectManagers = staffQuery.data ?? [];
+  const employees = staffQuery.data ?? [];
   const isDraftProject = project?.status === "Draft";
   const pageTitle = project ? "Edit Project" : "Create New Project";
   const createProjectMutation = useCreateProject();
@@ -2350,10 +2361,13 @@ function ProjectForm({ project }: { project?: Project }) {
     }));
   });
   const [workPackages, setWorkPackages] = useState<ProjectFormWorkPackage[]>(() => {
-    if (!project) return initialDraft?.workPackages ?? creationDefaults?.workPackages ?? [];
+    if (!project) return (initialDraft?.workPackages ?? creationDefaults?.workPackages ?? []).map(task => ({
+      ...task,
+      taskCode: getTaskCodeLabel(task.taskCode, task.id),
+    }));
     return (project.workPackages ?? []).map((task) => ({
       id: task.id,
-      taskCode: task.taskCode ?? `TSK-${task.id}`,
+      taskCode: getTaskCodeLabel(task.taskCode, task.id),
       name: task.name,
       hours: task.hours ?? task.estimatedHours,
       billable: task.billable ?? (task.billing === "Billable"),
@@ -2421,7 +2435,7 @@ function ProjectForm({ project }: { project?: Project }) {
   }, [project, initialDraft, setCreationDefaults]);
 
   const usingExistingLead = managerValue === existingLeadValue;
-  const selectedManager = projectManagers.find(manager => usingExistingLead
+  const selectedManager = employees.find(manager => usingExistingLead
     ? manager.name === existingLead && (project?.managerId == null || manager.id === project.managerId)
     : String(manager.id) === managerValue);
   const leadName = usingExistingLead ? existingLead : selectedManager?.name;
@@ -2736,10 +2750,9 @@ function ProjectForm({ project }: { project?: Project }) {
   };
 
   const [showAddMember, setShowAddMember] = useState(false);
-
   const [newMemberId, setNewMemberId] = useState("");
 
-  const availableEmployees = projectManagers.filter(
+  const availableEmployees = employees.filter(
     (employee) => !teamMembers.some((member) => String(member.id) === String(employee.id)),
   );
 
@@ -2763,6 +2776,16 @@ function ProjectForm({ project }: { project?: Project }) {
 
     setNewMemberId("");
     setShowAddMember(false);
+  };
+
+  const openAddMember = () => {
+    setNewMemberId(availableEmployees[0] ? String(availableEmployees[0].id) : "");
+    setShowAddMember(true);
+  };
+
+  const cancelAddMember = () => {
+    setShowAddMember(false);
+    setNewMemberId("");
   };
 
   const discardCreateDraft = () => {
@@ -3673,7 +3696,7 @@ function ProjectForm({ project }: { project?: Project }) {
                         <option value={existingLeadValue}>{existingLead}</option>
                       )}
 
-                      {projectManagers.map((manager) => (
+                      {employees.map((manager) => (
                         <option key={manager.id} value={manager.id}>
                           {manager.name} — {manager.designation}
                         </option>
@@ -3918,65 +3941,52 @@ function ProjectForm({ project }: { project?: Project }) {
                   </table>
                 </div>
 
-                {showAddMember ? (
-                  <div
-                    className="
-          flex flex-col sm:flex-row
-          items-stretch sm:items-center
-          gap-3 p-3
-          border border-gray-200
-          dark:border-white/15
-          rounded-xl
-        "
-                  >
-                    <select
-                      aria-label="Select additional team member"
-                      className={`${inputClass} flex-1 min-w-0`}
-                      value={newMemberId}
-                      onChange={(e) => setNewMemberId(e.target.value)}
-                    >
-                      <option value="">Select Team Member</option>
+                {staffQuery.isError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {staffQuery.error.message}{" "}
+                    <button type="button" className="underline" onClick={() => void staffQuery.refetch()}>
+                      Retry
+                    </button>
+                  </p>
+                )}
 
-                      {availableEmployees.map((employee) => (
-                        <option key={employee.id} value={employee.id}>
-                          {employee.name} — {employee.designation}
-                        </option>
-                      ))}
+                {showAddMember ? (
+                  <div className="flex flex-col gap-3 rounded-xl border border-primary/50 bg-primary/[0.03] p-3 dark:bg-primary/10 sm:flex-row sm:items-center">
+                    <label htmlFor="additionalTeamMember" className="sr-only">
+                      Select employee to add to project team
+                    </label>
+                    <select
+                      id="additionalTeamMember"
+                      aria-label="Select employee to add to project team"
+                      className={`${inputClass} min-w-0 flex-1`}
+                      value={newMemberId}
+                      disabled={staffQuery.isPending || staffQuery.isError || availableEmployees.length === 0}
+                      onChange={(event) => setNewMemberId(event.target.value)}
+                    >
+                      {availableEmployees.length === 0 ? (
+                        <option value="">All employees are assigned</option>
+                      ) : (
+                        availableEmployees.map((employee) => (
+                          <option key={employee.id} value={String(employee.id)}>
+                            {employee.name} ({employee.designation})
+                          </option>
+                        ))
+                      )}
                     </select>
 
                     <button
                       type="button"
                       onClick={addMember}
-                      disabled={!newMemberId}
-                      className="
-              px-5 py-2.5
-              rounded-lg
-              bg-primary text-white
-              cursor-pointer
-              transition-colors enabled:hover:bg-green-700
-              focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary
-              disabled:opacity-50
-              disabled:cursor-not-allowed
-            "
+                      disabled={!newMemberId || staffQuery.isPending || staffQuery.isError}
+                      className="rounded-lg bg-primary px-5 py-2.5 font-medium text-white transition-colors enabled:hover:bg-green-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      Add
+                      Add to Team
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => {
-                        setShowAddMember(false);
-                        setNewMemberId("");
-                      }}
-                      className="
-              px-4 py-2.5
-              rounded-lg
-              border border-gray-200
-              dark:border-white/15
-              cursor-pointer transition-colors
-              hover:bg-secondary/10 dark:hover:bg-secondary/20
-              focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary
-            "
+                      onClick={cancelAddMember}
+                      className="rounded-lg px-3 py-2.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary dark:text-gray-300 dark:hover:bg-white/10"
                     >
                       Cancel
                     </button>
@@ -3984,27 +3994,11 @@ function ProjectForm({ project }: { project?: Project }) {
                 ) : (
                   <button
                     type="button"
-                    disabled={availableEmployees.length === 0}
-                    onClick={() => setShowAddMember(true)}
-                    className="
-            flex items-center justify-center
-            gap-2 w-full
-            px-4 py-3
-            rounded-xl
-            border border-dashed border-primary/60
-            bg-primary/5
-            text-primary
-            text-sm font-medium
-            enabled:hover:bg-primary/10
-            dark:border-accent/60 dark:text-accent dark:enabled:hover:bg-accent/15
-            transition-colors
-            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary
-            cursor-pointer
-            disabled:opacity-50
-            disabled:cursor-not-allowed
-          "
+                    disabled={staffQuery.isPending || staffQuery.isError || availableEmployees.length === 0}
+                    onClick={openAddMember}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-primary/60 bg-primary/5 px-4 py-3 text-sm font-medium text-primary transition-colors enabled:hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary disabled:cursor-not-allowed disabled:opacity-50 dark:border-accent/60 dark:text-accent dark:enabled:hover:bg-accent/15"
                   >
-                    <UserRoundPlus size={19} />
+                    <UserRoundPlus size={19} aria-hidden="true" />
                     Assign Additional Team Member
                   </button>
                 )}
@@ -4091,7 +4085,7 @@ function ProjectForm({ project }: { project?: Project }) {
                   w-full min-w-0
                 "
                           >
-                            <div
+                            {task.taskCode && <div
                               className="
                     flex items-center justify-center
                     w-fit px-3 py-2
@@ -4104,12 +4098,12 @@ function ProjectForm({ project }: { project?: Project }) {
                   "
                             >
                               {task.taskCode}
-                            </div>
+                            </div>}
 
                             <input
                               type="text"
                               disabled={isSubmitting}
-                              aria-label={`${task.taskCode} title`}
+                              aria-label={`${task.name || "Work package"} title`}
                               placeholder="Enter work package title..."
                               value={task.name}
                               onChange={(e) =>
@@ -4138,7 +4132,7 @@ function ProjectForm({ project }: { project?: Project }) {
                               type="number"
                               min={0}
                               disabled={isSubmitting}
-                              aria-label={`${task.taskCode} estimated hours`}
+                              aria-label={`Estimated hours for ${task.name || "work package"}`}
                               value={task.hours}
                               onChange={(e) =>
                                 updateTaskHours(task.id, e.target.value)
@@ -4180,7 +4174,7 @@ function ProjectForm({ project }: { project?: Project }) {
                               type="button"
                               disabled={isSubmitting}
                               role="switch"
-                              aria-label={`${task.taskCode} billable`}
+                              aria-label={`Billable setting for ${task.name || "work package"}`}
                               aria-checked={task.billable}
                               onClick={() => toggleBillable(task.id)}
                               className={`
@@ -4219,7 +4213,7 @@ function ProjectForm({ project }: { project?: Project }) {
                           <button
                             type="button"
                             disabled={isSubmitting}
-                            aria-label={`Delete ${task.taskCode}`}
+                            aria-label={`Delete ${task.name || "work package"}`}
                             onClick={() => removeTask(task.id)}
                             className="
                     flex items-center justify-center

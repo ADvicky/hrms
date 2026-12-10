@@ -16,6 +16,7 @@ import CreateWeeklyTimesheet, { type WeeklyInitialization } from "@/app/componen
 
 import type { Project as ProjectManagementProject } from "@/app/type/projectTypes";
 import type { Project as TimesheetProject } from "@/app/type/timesheetTypes";
+import type { ActivitySaveResult } from "@/app/type/timesheetActivity";
 
 type DialogProject = ProjectManagementProject | TimesheetProject;
 
@@ -63,10 +64,11 @@ interface LogTimeDialogProps {
   project: DialogProject | null;
   projects?: DialogProject[];
   initialTab?: ActiveTab;
-  onCreateWeek?: (sheet: WeeklyInitialization) => void;
+  onCreateWeek?: (sheet: WeeklyInitialization) => void | Promise<void>;
   memberName?: string;
   existingWeeks?: readonly string[];
   initialDate?: string;
+  onEntrySaved?: (result: ActivitySaveResult) => void;
 }
 
 type ActiveTab = "log" | "weekly";
@@ -81,10 +83,12 @@ export default function LogTimeDialog({
   memberName,
   existingWeeks,
   initialDate,
+  onEntrySaved,
 }: LogTimeDialogProps) {
 
   const [activeTab, setActiveTab] =
     useState<ActiveTab>(initialTab);
+  const [creatingWeek, setCreatingWeek] = useState(false);
   const [projectId, setProjectId] = useState("");
   const normalizedProjects = projects?.map(toTimesheetProject);
   const selectedProject = normalizedProjects?.find(({ id }) => id === projectId)
@@ -99,7 +103,7 @@ export default function LogTimeDialog({
 
   const tabClass = `
     flex items-center justify-center
-    min-h-12 gap-2 px-3 py-3
+    min-h-9 gap-2 px-3 py-2
     rounded-lg text-base font-medium
     cursor-pointer transition-colors
     data-[state=active]:bg-white
@@ -110,9 +114,9 @@ export default function LogTimeDialog({
 
   const primaryButton = `
     flex items-center justify-center
-    min-h-12 gap-2 px-5 py-3
+    min-h-9 gap-2 px-3 py-1
     bg-secondary text-white
-    rounded-lg text-base font-medium
+    rounded-lg text-[13px] font-semibold
     cursor-pointer hover:bg-primary
   `;
 
@@ -123,7 +127,7 @@ export default function LogTimeDialog({
     <ModalDialog
       open={open}
       onOpenChange={handleOpenChange}
-      width="920px"
+      width="720px"
       widthClassName="w-[calc(100%-1rem)] sm:w-[calc(100%-2rem)]"
 
       title={
@@ -190,7 +194,7 @@ export default function LogTimeDialog({
 
         <div className="flex flex-col gap-4">
 
-          <p className="text-sm text-gray-500">
+          <p className="text-[14px] text-gray-500">
             Project Budgets & Weekly Matrix
           </p>
 
@@ -202,7 +206,7 @@ export default function LogTimeDialog({
               type="button"
               onClick={closeDialog}
               className="
-                min-h-12 px-4 py-3 text-base
+                min-h-9 px-3 py-2 text-[13px]
                 font-medium cursor-pointer
               "
             >
@@ -219,9 +223,9 @@ export default function LogTimeDialog({
                   name="intent"
                   value="another"
                   className="
-                    min-h-12 px-5 py-3 rounded-lg
+                    min-h-9 gap-2 px-3 py-1 text-[13px] font-semibold rounded-lg
                     border border-secondary/35
-                    text-secondary text-base font-medium
+                    text-secondary 
                     cursor-pointer hover:bg-secondary/10
                   "
                 >
@@ -235,7 +239,7 @@ export default function LogTimeDialog({
                   value="save"
                   className={primaryButton}
                 >
-                  <Check size={18} />
+                  {/* <Check size={18} /> */}
                   Save Time Entry
                 </button>
 
@@ -246,10 +250,11 @@ export default function LogTimeDialog({
               <button
                 type="submit"
                 form="weekly-timesheet-form"
-                className={primaryButton}
+                disabled={creatingWeek}
+                className={`${primaryButton} disabled:cursor-not-allowed disabled:opacity-60`}
               >
                 <Check size={18} />
-                Create & Open Timesheet
+                {creatingWeek ? "Creating Timesheet…" : "Create & Open Timesheet"}
               </button>
 
             )}
@@ -268,6 +273,7 @@ export default function LogTimeDialog({
           projects={normalizedProjects}
           onProjectChange={setProjectId}
           onSuccess={closeDialog}
+          onEntrySaved={onEntrySaved}
           initialDate={initialDate}
         />
 
@@ -276,6 +282,7 @@ export default function LogTimeDialog({
         <CreateWeeklyTimesheet
           project={selectedProject}
           onCreate={onCreateWeek}
+          onSubmittingChange={setCreatingWeek}
           memberName={memberName}
           existingWeeks={existingWeeks}
           onSuccess={closeDialog}

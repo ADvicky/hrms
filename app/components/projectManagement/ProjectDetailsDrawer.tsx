@@ -16,6 +16,7 @@ import {
 import { canManageProjects } from "@/lib/auth/timesheetRoles";
 
 import {
+  getDisplayCode,
   getInitials,
   formatDate,
 } from "@/app/utils/projectUtils";
@@ -184,7 +185,7 @@ export default function ProjectDetailsDrawer({
     try {
       await deleteTaskMutation.mutateAsync({ projectId: project.id, taskId: task.id });
       setDeleteTaskId(null);
-      toast.success("Task deleted", { description: task.taskCode ?? task.name });
+      toast.success("Task deleted", { description: getDisplayCode(task.taskCode) ?? task.name });
     } catch (error) {
       toast.error("Could not delete task", {
         description: error instanceof Error ? error.message : undefined,
@@ -491,7 +492,7 @@ export default function ProjectDetailsDrawer({
                       <form onSubmit={saveTask} className="space-y-2">
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-[145px_minmax(0,1fr)]">
                           <div className={`${taskInputClass} flex items-center font-mono text-xs font-semibold text-secondary`}>
-                            {task.taskCode ?? task.id}
+                            {getDisplayCode(task.taskCode) || "Work package"}
                           </div>
                           <input
                             aria-label={`Task title for ${task.taskCode ?? task.name}`}
@@ -551,9 +552,7 @@ export default function ProjectDetailsDrawer({
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <span className="font-mono text-xs font-semibold text-secondary">
-                              {task.taskCode ?? task.id}
-                            </span>
+                            {getDisplayCode(task.taskCode) && <span className="font-mono text-xs font-semibold text-secondary">{getDisplayCode(task.taskCode)}</span>}
                             <span className="break-words text-sm font-medium">{task.name}</span>
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-gray-500 dark:text-gray-400">

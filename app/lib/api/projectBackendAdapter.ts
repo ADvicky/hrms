@@ -12,7 +12,6 @@ type DirectoryItem = {
   job_title: string | null;
   department: string | null;
 };
-type DirectoryPage = { items: DirectoryItem[]; total: number; page: number; page_size: number };
 
 export type ProjectLookups = {
   clients: NamedOption[];
@@ -90,6 +89,62 @@ export type BackendProjectPage = {
   status_counts?: Record<string, number>;
 };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function employeeText(value: unknown): string | null {
+  if (typeof value === "string" && value.trim()) return value.trim();
+  if (isRecord(value) && typeof value.name === "string" && value.name.trim()) {
+    return value.name.trim();
+  }
+  return null;
+}
+
+function employeeRecords(payload: unknown): unknown[] {
+  if (Array.isArray(payload)) return payload;
+  if (!isRecord(payload)) return [];
+
+  for (const key of ["items", "employees", "results", "data"] as const) {
+    const value = payload[key];
+    if (Array.isArray(value)) return value;
+    if (isRecord(value)) {
+      const nested = employeeRecords(value);
+      if (nested.length) return nested;
+    }
+  }
+
+  return [];
+}
+
+function normalizeEmployee(value: unknown): DirectoryItem | null {
+  if (!isRecord(value)) return null;
+
+  const id = value.id ?? value.employee_id;
+  const firstName = typeof value.first_name === "string" ? value.first_name.trim() : "";
+  const lastName = typeof value.last_name === "string" ? value.last_name.trim() : "";
+  const fullName = employeeText(value.full_name) ??
+    employeeText(value.name) ??
+    [firstName, lastName].filter(Boolean).join(" ");
+
+  if ((typeof id !== "string" && typeof id !== "number") || !fullName) return null;
+
+  return {
+    id: String(id),
+    full_name: fullName,
+    work_email: employeeText(value.work_email) ?? employeeText(value.email) ?? "",
+    job_title: employeeText(value.job_title) ?? employeeText(value.designation) ?? employeeText(value.position),
+    department: employeeText(value.department) ?? employeeText(value.department_name),
+  };
+}
+
+export async function getProjectEmployees(accessToken: string): Promise<DirectoryItem[]> {
+  const payload = await getPyApi<unknown>("employees", accessToken);
+  return employeeRecords(payload)
+    .map(normalizeEmployee)
+    .filter((employee): employee is DirectoryItem => employee !== null);
+}
+
 export async function getProjectPractices(accessToken: string) {
   const practices = await getPyApi<NamedOption[]>("practices", accessToken);
   return practices
@@ -105,18 +160,18 @@ export async function getProjectClients(accessToken: string): Promise<ProjectFil
 }
 
 export async function getProjectLookups(accessToken: string): Promise<ProjectLookups> {
-  const [clients, practices, billingModels, directory] = await Promise.all([
+  const [clients, practices, billingModels, employees] = await Promise.all([
     getPyApi<NamedOption[]>("clients", accessToken),
     getPyApi<NamedOption[]>("practices", accessToken),
     getPyApi<BillingModelOption[]>("billing-models", accessToken),
-    getPyApi<DirectoryPage>("employees/directory?page=1&page_size=100", accessToken),
+    getProjectEmployees(accessToken),
   ]);
 
   return {
     clients: clients.filter((option) => option.is_active),
     practices: practices.filter((option) => option.is_active),
     billingModels: billingModels.filter((option) => option.is_active),
-    employees: directory.items,
+    employees,
   };
 }
 
@@ -280,16 +335,23 @@ function projectStatus(status: string): ProjectStatus {
 
 export function fromBackendProject(project: BackendProject): Project {
   const isInternal = project.project_type === "INTERNAL";
-  const workPackages = (project.tasks ?? []).map((task) => ({
-    id: task.id,
-    taskCode: task.code ?? task.id,
-    name: task.title,
-    estimatedHours: task.estimated_hours ?? 0,
-    hours: task.estimated_hours ?? 0,
-    billable: task.is_billable ?? !isInternal,
-    status: task.status,
-    billing: task.is_billable === false || isInternal ? "Internal" as const : "Billable" as const,
-  }));
+  const workPackages = (project.tasks ?? []).map((task) => {
+    const taskCode = task.code?.trim();
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const isIdentifier = uuidPattern.test(taskCode ?? "") || Boolean(
+      taskCode?.startsWith("TSK-") && uuidPattern.test(taskCode.slice(4)),
+    ) || Boolean(uuidPattern.test(task.id) && (taskCode === task.id || taskCode === `TSK-${task.id}`));
+    return {
+      id: task.id,
+      taskCode: taskCode && !isIdentifier ? taskCode : undefined,
+      name: task.title,
+      estimatedHours: task.estimated_hours ?? 0,
+      hours: task.estimated_hours ?? 0,
+      billable: task.is_billable ?? !isInternal,
+      status: task.status,
+      billing: task.is_billable === false || isInternal ? "Internal" as const : "Billable" as const,
+    };
+  });
   const teamMembers = (project.team ?? []).map((member) => ({
     id: member.employee_id,
     name: member.employee_name ?? member.employee_id,
@@ -303,6 +365,7 @@ export function fromBackendProject(project: BackendProject): Project {
 
   return {
     id: project.id,
+    code: project.project_code,
     name: project.name,
     client: project.client_name ?? "Internal",
     description: project.scope_of_work ?? "",

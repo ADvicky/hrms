@@ -13,13 +13,14 @@ import {
   type Approval,
   type TimesheetActivity,
   type TimesheetDraft,
+  type TimesheetReviewEvent,
   type TimeLog,
   type TimeLogInput,
 } from "@/app/type/timesheetActivity";
 import type { TaskStatus, TimesheetRow, WorkMode } from "@/app/type/timesheetTypes";
 import { calculateTaskHours } from "@/app/utils/dailyTaskUtils";
 import { addDays, getDateKey, getWeekStart } from "@/app/utils/timesheetUtils";
-import { canReviewTimesheets } from "@/lib/auth/timesheetRoles";
+import { canReviewTimesheets, getTimesheetRole, timesheetRoles } from "@/lib/auth/timesheetRoles";
 import { withAuthApi } from "@/lib/middleware/withAuthApi";
 
 const privateResponse = { headers: { "Cache-Control": "private, no-store" } };
@@ -71,7 +72,12 @@ type BackendTimesheet = {
   note: string | null;
   submitted_at: string | null;
   rows: BackendRow[];
-  history?: { actor_name: string | null; created_at: string; action: string }[];
+  history?: unknown[];
+  review_history?: unknown[];
+  events?: unknown[];
+  revision_note?: string | null;
+  reviewer_comment?: string | null;
+  review_comment?: string | null;
 };
 type BackendApproval = {
   id: string;
@@ -85,6 +91,12 @@ type BackendApproval = {
   submitted_at: string | null;
   note: string | null;
   available_actions: string[];
+  history?: unknown[];
+  review_history?: unknown[];
+  revision_note?: string | null;
+  reviewer_comment?: string | null;
+  review_comment?: string | null;
+  weekly_note?: string | null;
 };
 type BackendTimeEntryInput = {
   work_date: string;
@@ -134,9 +146,68 @@ function frontendWorkMode(mode: BackendWorkMode): WorkMode {
 }
 
 function statusForUi(status: string): Approval["status"] {
-  if (status === "APPROVED") return "Approved";
-  if (status === "REVISION_REQUESTED") return "Changes Requested";
+  const normalized = status.trim().toUpperCase().replace(/[\s-]+/g, "_");
+  if (normalized === "APPROVED") return "Approved";
+  if (["REVISION_REQUESTED", "CHANGES_REQUESTED", "CHANGE_REQUESTED", "REVISION_REQUIRED", "RETURNED_FOR_REVISION"].includes(normalized)) {
+    return "Changes Requested";
+  }
   return "Pending";
+}
+
+function firstText(...values: unknown[]): string | undefined {
+  return values.find((value): value is string => typeof value === "string" && Boolean(value.trim()))?.trim();
+}
+
+function mapReviewHistory(record: Record<string, unknown>): TimesheetReviewEvent[] {
+  const rawEvents = [record.review_history, record.approval_history, record.reviews, record.history, record.review_events, record.events, record.audit_trail, record.audit_log]
+    .find(Array.isArray) as unknown[] | undefined;
+  if (!rawEvents) return [];
+
+  const events = rawEvents.flatMap((value): TimesheetReviewEvent[] => {
+    if (!isRecord(value)) return [];
+    const actor = isRecord(value.actor) ? value.actor : isRecord(value.reviewer) ? value.reviewer : {};
+    const rawAction = firstText(value.action, value.event_type, value.event, value.decision, value.review_action, value.status);
+    if (!rawAction) return [];
+    const normalizedAction = rawAction.toUpperCase().replace(/[\s-]+/g, "_");
+    const action = normalizedAction.includes("REVISION") || normalizedAction === "RETURNED"
+      ? "Revision Requested"
+      : normalizedAction.includes("SUBMIT")
+        ? "Submitted"
+        : normalizedAction.includes("MANAGER_APPROV") || normalizedAction === "PM_APPROVED"
+          ? "PM Approved"
+          : normalizedAction.includes("HR") && normalizedAction.includes("APPROV")
+            ? "HR Finalized"
+            : normalizedAction.includes("APPROV")
+              ? "Approved"
+              : normalizedAction.split("_").map(part => part.charAt(0) + part.slice(1).toLowerCase()).join(" ");
+    const comment = firstText(value.comment, value.reviewer_comment, value.revision_comment, value.revision_reason, value.reviewer_note, value.note, value.message);
+    const actorName = firstText(value.actor_name, value.reviewer_name, value.user_name, actor.full_name, actor.name);
+    const rawActorRole = firstText(value.actor_role, value.reviewer_role, actor.role, actor.job_title);
+    const actorRole = rawActorRole
+      ? getTimesheetRole(rawActorRole) === "employee"
+        ? rawActorRole
+        : timesheetRoles[getTimesheetRole(rawActorRole)]
+      : undefined;
+    const createdAt = firstText(value.created_at, value.timestamp, value.createdAt, value.reviewed_at, value.acted_at);
+    return [{ action, ...(actorName ? { actorName } : {}), ...(actorRole ? { actorRole } : {}), ...(comment ? { comment } : {}), ...(createdAt ? { createdAt } : {}) }];
+  });
+  return events.sort((left, right) => (left.createdAt ?? "").localeCompare(right.createdAt ?? ""));
+}
+
+function reviewerNoteFor(record: Record<string, unknown>, events: TimesheetReviewEvent[], status: Approval["status"]): string | undefined {
+  const revisionEvents = events.filter(event => event.action === "Revision Requested");
+  const latestRevision = revisionEvents.at(-1);
+  return firstText(
+    record.revision_note,
+    record.reviewer_comment,
+    record.review_comment,
+    record.reviewer_note,
+    record.review_note,
+    record.revision_reason,
+    record.comment,
+    latestRevision?.comment,
+    revisionEvents.length || status === "Changes Requested" ? record.note : undefined,
+  );
 }
 
 function weekOf(date: string) {
@@ -211,7 +282,11 @@ function summarizeSheet(sheet: BackendTimesheet, ownerId: string): Approval {
     if (row.is_billable) current.billable += hours;
     projects.set(row.project_id, current);
   }
-  const latestReview = [...(sheet.history ?? [])].reverse().find(event => event.actor_name);
+  const record = sheet as unknown as Record<string, unknown>;
+  const reviewHistory = mapReviewHistory(record);
+  const latestReview = [...reviewHistory].reverse().find(event => event.actorName);
+  const status = statusForUi(sheet.status);
+  const revisionNote = reviewerNoteFor(record, reviewHistory, status);
   return {
     id: sheet.id ?? sheet.week_start,
     ownerId,
@@ -219,15 +294,22 @@ function summarizeSheet(sheet: BackendTimesheet, ownerId: string): Approval {
     position: sheet.employee.job_title ?? "",
     week: sheet.week_start,
     submittedAt: sheet.submitted_at ?? "",
-    status: statusForUi(sheet.status),
+    status,
     ...(sheet.note ? { note: sheet.note } : {}),
-    ...(latestReview?.actor_name ? { reviewedBy: latestReview.actor_name } : {}),
-    ...(latestReview ? { reviewedAt: latestReview.created_at } : {}),
+    ...(revisionNote ? { revisionNote } : {}),
+    ...(reviewHistory.length ? { reviewHistory } : {}),
+    ...(latestReview?.actorName ? { reviewedBy: latestReview.actorName } : {}),
+    ...(latestReview?.createdAt ? { reviewedAt: latestReview.createdAt } : {}),
     projects: [...projects.values()],
   };
 }
 
 function mapApproval(item: BackendApproval): Approval {
+  const record = item as unknown as Record<string, unknown>;
+  const status = statusForUi(item.status);
+  const reviewHistory = mapReviewHistory(record);
+  const revisionNote = reviewerNoteFor(record, reviewHistory, status);
+  const weeklyNote = firstText(item.weekly_note, item.note);
   return {
     id: item.id,
     ownerId: item.employee.id,
@@ -235,10 +317,12 @@ function mapApproval(item: BackendApproval): Approval {
     position: item.employee.job_title ?? "",
     week: item.week_start,
     submittedAt: item.submitted_at ?? "",
-    status: statusForUi(item.status),
+    status,
     stage: item.stage,
     availableActions: item.available_actions,
-    ...(item.note ? { note: item.note } : {}),
+    ...(weeklyNote ? { note: weeklyNote } : {}),
+    ...(revisionNote ? { revisionNote } : {}),
+    ...(reviewHistory.length ? { reviewHistory } : {}),
     projects: item.project_hours.map(project => ({
       id: project.project_id || project.project_code || project.project_name,
       ...(project.project_code ? { code: project.project_code } : {}),
@@ -269,7 +353,21 @@ function getHistoryRecords(value: unknown): unknown[] {
 
 function mapHistoryRecord(value: unknown): Approval | null {
   if (!isRecord(value)) return null;
-  if (isRecord(value.timesheet)) return mapHistoryRecord(value.timesheet);
+  if (isRecord(value.timesheet)) {
+    const nested = value.timesheet;
+    return mapHistoryRecord({
+      ...nested,
+      history: nested.history ?? value.history,
+      review_history: nested.review_history ?? value.review_history,
+      approval_history: nested.approval_history ?? value.approval_history,
+      reviews: nested.reviews ?? value.reviews,
+      revision_note: nested.revision_note ?? value.revision_note,
+      reviewer_comment: nested.reviewer_comment ?? value.reviewer_comment,
+      review_comment: nested.review_comment ?? value.review_comment,
+      reviewer_note: nested.reviewer_note ?? value.reviewer_note,
+      comment: nested.comment ?? value.comment,
+    });
+  }
   if (String(value.status ?? "").toUpperCase() === "DRAFT") return null;
   const employee = isRecord(value.employee) ? value.employee : {};
   if (Array.isArray(value.rows) && typeof employee.full_name === "string") {
@@ -321,6 +419,15 @@ function mapHistoryRecord(value: unknown): Approval | null {
     }
   }
 
+  const status = statusForUi(String(value.status ?? "PENDING"));
+  const reviewHistory = mapReviewHistory(value);
+  const revisionNote = reviewerNoteFor(value, reviewHistory, status);
+  const rawActions = Array.isArray(value.available_actions) ? value.available_actions : value.availableActions;
+  const availableActions = Array.isArray(rawActions)
+    ? rawActions.filter((action): action is string => typeof action === "string")
+    : undefined;
+  const weeklyNote = firstText(value.weekly_note, value.timesheet_note, value.note);
+  const latestReview = [...reviewHistory].reverse().find(event => event.actorName);
   return {
     id: String(value.id ?? value.timesheet_id ?? week),
     ownerId: String(employee.id ?? value.employee_id ?? value.owner_id ?? ""),
@@ -328,11 +435,16 @@ function mapHistoryRecord(value: unknown): Approval | null {
     position: String(employee.job_title ?? value.position ?? ""),
     week,
     submittedAt: String(value.submitted_at ?? value.submittedAt ?? ""),
-    status: statusForUi(String(value.status ?? "PENDING")),
-    ...(typeof value.note === "string" ? { note: value.note } : {}),
+    status,
+    ...(typeof value.stage === "string" ? { stage: value.stage } : {}),
+    ...(availableActions ? { availableActions } : {}),
+    ...(weeklyNote ? { note: weeklyNote } : {}),
+    ...(revisionNote ? { revisionNote } : {}),
+    ...(reviewHistory.length ? { reviewHistory } : {}),
     ...(typeof value.reviewed_by === "string"
       ? { reviewedBy: value.reviewed_by }
-      : typeof value.reviewer_name === "string" ? { reviewedBy: value.reviewer_name } : {}),
+      : typeof value.reviewer_name === "string" ? { reviewedBy: value.reviewer_name }
+        : latestReview?.actorName ? { reviewedBy: latestReview.actorName } : {}),
     projects: [...projectsById.values()],
   };
 }
@@ -392,6 +504,22 @@ async function getWeekTimesheet(week: string, accessToken: string) {
   }
 }
 
+async function getTimesheetDetails(id: string, accessToken: string) {
+  try {
+    return await getPyApi<BackendTimesheet>(`${timesheetsEndpoint}/${encodeURIComponent(id)}`, accessToken);
+  } catch {
+    // The week endpoint remains the source for the sheet when detail access is
+    // unavailable; this optional read enriches reviewer history and comments.
+    return null;
+  }
+}
+
+async function getWeekTimesheetWithDetails(week: string, accessToken: string) {
+  const sheet = await getWeekTimesheet(week, accessToken);
+  if (!sheet?.id || statusForUi(sheet.status) === "Pending") return sheet;
+  return (await getTimesheetDetails(sheet.id, accessToken)) ?? sheet;
+}
+
 const getPythonActivity = withAuthApi(async (request, context) => {
   const requestedWeek = request.nextUrl.searchParams.get("week_start") ?? getDateKey(getWeekStart(new Date()));
   if (!isDate(requestedWeek)) {
@@ -400,7 +528,7 @@ const getPythonActivity = withAuthApi(async (request, context) => {
   const selectedWeekDate = getWeekStart(new Date(`${requestedWeek}T00:00:00`));
   const selectedWeek = getDateKey(selectedWeekDate);
   const selectedWeekEnd = getDateKey(addDays(selectedWeekDate, 6));
-  const [timeEntries, periods, approvals, selectedSheet, historyResponse] = await Promise.all([
+  const [timeEntries, periods, approvals, revisionApprovals, managerApprovedApprovals, approvedApprovals, selectedSheet, historyResponse] = await Promise.all([
     getAllItemsWithTotal<BackendTimeEntry>(timeEntriesEndpoint, context.accessToken, {
       date_from: selectedWeek,
       date_to: selectedWeekEnd,
@@ -409,32 +537,132 @@ const getPythonActivity = withAuthApi(async (request, context) => {
     canReviewTimesheets(context.role)
       ? getAllItemsWithTotal<BackendApproval>(approvalsEndpoint, context.accessToken, {}, 100)
       : Promise.resolve({ items: [] as BackendApproval[], total: 0 }),
-    getWeekTimesheet(selectedWeek, context.accessToken),
+    canReviewTimesheets(context.role)
+      ? getAllItemsWithTotal<BackendApproval>(approvalsEndpoint, context.accessToken, { status: "REVISION_REQUESTED" }, 100)
+        .catch(() => ({ items: [] as BackendApproval[], total: 0 }))
+      : Promise.resolve({ items: [] as BackendApproval[], total: 0 }),
+    canReviewTimesheets(context.role)
+      ? getAllItemsWithTotal<BackendApproval>(approvalsEndpoint, context.accessToken, { status: "MANAGER_APPROVED" }, 100)
+      : Promise.resolve({ items: [] as BackendApproval[], total: 0 }),
+    // The default approvals list is the active review queue. Fetch completed
+    // approvals separately so an accepted sheet remains visible after it leaves
+    // that queue, with its persisted history available in the card details.
+    canReviewTimesheets(context.role)
+      ? getAllItemsWithTotal<BackendApproval>(approvalsEndpoint, context.accessToken, { status: "APPROVED" }, 100)
+      : Promise.resolve({ items: [] as BackendApproval[], total: 0 }),
+    getWeekTimesheetWithDetails(selectedWeek, context.accessToken),
     getTimesheetHistory(context.accessToken),
   ]);
-  // The approval summary contains project totals, while the expanders need the
-  // individual submitted task descriptions. Fetch those rows for each distinct
-  // review week; if this optional detail endpoint is restricted, keep the queue
-  // usable and show its empty-detail state.
-  const approvalWeeks = [...new Set(approvals.items.map(item => item.week_start).filter(isDate))];
-  const approvalEntryPages = await Promise.all(approvalWeeks.map(async week => {
+  const historySubmissions = getHistoryRecords(historyResponse)
+    .map(mapHistoryRecord)
+    .filter((item): item is Approval => item !== null);
+  const backendApprovalsById = new Map<string, BackendApproval>();
+  for (const item of [
+    ...approvals.items,
+    ...revisionApprovals.items,
+    ...managerApprovedApprovals.items,
+    ...approvedApprovals.items,
+  ]) {
+    const key = item.id || `${item.employee.id}|${item.week_start}`;
+    const existing = backendApprovalsById.get(key);
+    backendApprovalsById.set(key, existing ? { ...existing, ...item } : item);
+  }
+  const mappedApprovals = [...backendApprovalsById.values()].map(mapApproval);
+  const isSuperAdmin = getTimesheetRole(context.role) === "super_admin";
+  const revisionHistory = historySubmissions.filter(sheet => sheet.status === "Changes Requested");
+  const sameTimesheet = (left: Approval, right: Approval) =>
+    (left.id === right.id && left.id !== left.week && right.id !== right.week) ||
+    (Boolean(left.ownerId) && left.ownerId === right.ownerId && left.week === right.week);
+  const approvalCards = mappedApprovals.map(sheet => {
+    const history = historySubmissions.find(item => sameTimesheet(sheet, item));
+    if (!history) {
+      return sheet.status === "Changes Requested" && isSuperAdmin && !sheet.availableActions?.length
+        ? { ...sheet, availableActions: ["APPROVE"] }
+        : sheet;
+    }
+    const status = sheet.status === "Pending" && history.status !== "Pending"
+      ? history.status
+      : sheet.status;
+    return {
+      ...history,
+      ...sheet,
+      status,
+      note: sheet.note ?? history.note,
+      revisionNote: history.revisionNote ?? sheet.revisionNote,
+      reviewHistory: history.reviewHistory?.length ? history.reviewHistory : sheet.reviewHistory,
+      projects: sheet.projects.length ? sheet.projects : history.projects,
+      stage: sheet.stage ?? history.stage ?? "PM_REVIEW",
+      availableActions: sheet.availableActions?.length
+        ? sheet.availableActions
+        : status === "Changes Requested" && isSuperAdmin ? ["APPROVE"] : history.availableActions,
+    };
+  });
+  if (isSuperAdmin) {
+    for (const sheet of revisionHistory) {
+      if (approvalCards.some(item => sameTimesheet(item, sheet))) continue;
+      approvalCards.push({
+        ...sheet,
+        stage: sheet.stage ?? "PM_REVIEW",
+        availableActions: sheet.availableActions?.length ? sheet.availableActions : ["APPROVE"],
+      });
+    }
+  }
+  // Approval cards use the summary endpoint. Their detail panel combines the
+  // timesheet matrix (row notes and daily hours) with the employee's detailed
+  // time-entry descriptions for the same employee and week.
+  const approvalScopes = [...new Map(approvalCards
+    .filter(item => isDate(item.week) && item.ownerId)
+    .map(item => [`${item.ownerId}|${item.week}`, {
+      employeeId: item.ownerId,
+      week: item.week,
+    }] as const)).values()];
+  const approvalEntryPages = await Promise.all(approvalScopes.map(async ({ employeeId, week }) => {
     const weekEnd = getDateKey(addDays(new Date(`${week}T00:00:00`), 6));
     try {
+      if (!employeeId) throw new Error("Approval item has no employee ID.");
       const result = await getAllItemsWithTotal<BackendTimeEntry>(timeEntriesEndpoint, context.accessToken, {
+        employee_id: employeeId,
         date_from: week,
         date_to: weekEnd,
       }, 200);
-      return { week, items: result.items, unavailable: false };
+      return { employeeId, week, items: result.items, unavailable: false };
     } catch {
-      return { week, items: [] as BackendTimeEntry[], unavailable: true };
+      return { employeeId, week, items: [] as BackendTimeEntry[], unavailable: true };
+    }
+  }));
+  const approvalMatrices = await Promise.all(approvalCards.map(async item => {
+    try {
+      const sheet = await getPyApi<BackendTimesheet>(
+        `${timesheetsEndpoint}/${encodeURIComponent(item.id)}`,
+        context.accessToken,
+      );
+      const record = sheet as unknown as Record<string, unknown>;
+      const reviewHistory = mapReviewHistory(record);
+      const revisionNote = reviewerNoteFor(record, reviewHistory, statusForUi(sheet.status));
+      return {
+        timesheetId: item.id,
+        week: sheet.week_start,
+        rows: (sheet.rows ?? []).map(row => mapBackendRow(row, sheet.week_start)),
+        ...(sheet.note ? { note: sheet.note } : {}),
+        ...(revisionNote ? { revisionNote } : {}),
+        ...(reviewHistory.length ? { reviewHistory } : {}),
+        unavailable: false,
+      };
+    } catch {
+      return {
+        timesheetId: item.id,
+        week: item.week,
+        rows: [] as TimesheetRow[],
+        unavailable: true,
+      };
     }
   }));
   const approvalEntries = [...new Map(
     approvalEntryPages.flatMap(page => page.items).map(entry => [entry.id, mapTimeEntry(entry)] as const),
   ).values()];
-  const approvalEntryUnavailableWeeks = approvalEntryPages
+  const approvalEntryUnavailable = approvalEntryPages
     .filter(page => page.unavailable)
-    .map(page => page.week);
+    .map(({ employeeId, week }) => ({ employeeId, week }));
   const historicalSheets = await Promise.all(
     periods.filter(period => period.has_timesheet && period.week_start !== selectedWeek).map(period =>
       getWeekTimesheet(period.week_start, context.accessToken),
@@ -500,11 +728,15 @@ const getPythonActivity = withAuthApi(async (request, context) => {
     row.hours = Array.from({ length: 7 }, (_, index) =>
       index === dayIndex ? Math.max(row.hours[index] ?? 0, hours) : row.hours[index] ?? 0,
     );
+    // Daily time logs are the source of truth for task metadata on the matrix.
+    // This prevents an older weekly row from overwriting a newly logged
+    // billable/internal choice, status, description, or work mode.
+    row.description = log.description ?? row.description;
+    row.status = frontendTaskStatus(log.task_status);
+    row.mode = frontendWorkMode(log.work_mode);
+    row.billable = log.is_billable;
   }
 
-  const historySubmissions = getHistoryRecords(historyResponse)
-    .map(mapHistoryRecord)
-    .filter((item): item is Approval => item !== null);
   const ownSubmissionsByWeek = new Map<string, Approval>();
   for (const sheet of sheets) {
     if (sheet && sheet.status !== "DRAFT") {
@@ -513,16 +745,30 @@ const getPythonActivity = withAuthApi(async (request, context) => {
     }
   }
   for (const submission of historySubmissions) {
-    ownSubmissionsByWeek.set(submission.week, submission);
+    const current = ownSubmissionsByWeek.get(submission.week);
+    ownSubmissionsByWeek.set(submission.week, current ? {
+      ...current,
+      ...submission,
+      ownerId: submission.ownerId || current.ownerId,
+      submittedAt: submission.submittedAt || current.submittedAt,
+      note: submission.note ?? current.note,
+      revisionNote: submission.revisionNote ?? current.revisionNote,
+      reviewHistory: submission.reviewHistory?.length ? submission.reviewHistory : current.reviewHistory,
+      projects: submission.projects.length ? submission.projects : current.projects,
+    } : submission);
   }
 
   const activity: TimesheetActivity = {
     logs,
     logTotal: timeEntries.total,
     approvalEntries,
-    approvalEntryUnavailableWeeks,
-    approvals: approvals.items.map(mapApproval),
-    approvalTotal: approvals.total,
+    approvalEntryUnavailable,
+    approvalMatrices,
+    approvals: approvalCards,
+    approvalTotal: Math.max(
+      approvals.total,
+      approvalCards.filter(sheet => sheet.status !== "Approved").length,
+    ),
     ownSubmissions: [...ownSubmissionsByWeek.values()],
     drafts: [...drafts.values()].sort((a, b) => b.week.localeCompare(a.week)),
   };
@@ -620,9 +866,9 @@ async function saveDailyEntries(draft: TimesheetDraft, accessToken: string) {
   }
 }
 
-async function saveWeeklyDraft(draft: TimesheetDraft, accessToken: string) {
+async function saveWeeklyDraft(draft: TimesheetDraft, accessToken: string, note?: string) {
   let sheet = await getWeekTimesheet(draft.week, accessToken);
-  if (!sheet?.id && !draft.rows.length) {
+  if (!sheet?.id) {
     sheet = await postPyApi<BackendTimesheet, { week_start: string; source: "BLANK" }>(
       timesheetsEndpoint,
       { week_start: draft.week, source: "BLANK" },
@@ -699,9 +945,13 @@ async function saveWeeklyDraft(draft: TimesheetDraft, accessToken: string) {
   const sheetId = refreshed?.id ?? sheet?.id;
   if (sheetId) {
     for (let start = 0; start < cells.length; start += 200) {
-      await putPyApi<BackendTimesheet, { cells: typeof cells }>(
+      const payload = {
+        cells: cells.slice(start, start + 200),
+        ...(note?.trim() ? { note: note.trim() } : {}),
+      };
+      await putPyApi<BackendTimesheet, { cells: typeof cells; note?: string }>(
         `${timesheetsEndpoint}/${encodeURIComponent(sheetId)}/cells`,
-        { cells: cells.slice(start, start + 200) },
+        payload,
         accessToken,
       );
     }
@@ -746,8 +996,29 @@ const postPythonActivity = withAuthApi(async (request, context) => {
       logout: entry.endTime ?? "",
     });
     input.assigned_by_id = await resolveAssignedById(entry.projectId, entry.assignedBy, context.accessToken);
-    await postPyApi<BackendTimeEntry, BackendTimeEntryInput>(timeEntriesEndpoint, input, context.accessToken);
-    return NextResponse.json({ saved: true });
+    const savedEntry = await postPyApi<BackendTimeEntry, BackendTimeEntryInput>(
+      timeEntriesEndpoint,
+      input,
+      context.accessToken,
+    );
+    const dailyEntry = mapDailyEntry(savedEntry) ?? {
+      id: savedEntry.id,
+      date: entry.date,
+      projectId: entry.projectId,
+      taskId: entry.taskId ?? "",
+      description: entry.description.trim(),
+      assignedBy: entry.assignedBy,
+      status: entry.taskStatus,
+      mode: entry.location,
+      billable: savedEntry.is_billable,
+      login: startTime,
+      logout: endTime,
+    };
+    return NextResponse.json({
+      saved: true,
+      log: mapTimeEntry(savedEntry),
+      dailyEntry,
+    });
   }
 
   if (body.action === "delete") {
@@ -788,8 +1059,51 @@ const postPythonActivity = withAuthApi(async (request, context) => {
     return NextResponse.json({ saved: true });
   }
 
+  if (body.action === "attachNote") {
+    const attach = body as { week?: unknown; draft?: unknown; note?: unknown };
+    if (!isDate(attach.week) || new Date(`${attach.week}T00:00:00`).getDay() !== 1) {
+      return NextResponse.json({ message: "Select a valid Monday for the timesheet week." }, { status: 400 });
+    }
+    if (!isDraft(attach.draft)) {
+      return NextResponse.json({ message: "Enter a valid timesheet draft before attaching a note." }, { status: 400 });
+    }
+    const note = typeof attach.note === "string" ? attach.note.trim() : "";
+    if (!note) return NextResponse.json({ message: "Enter a note before attaching it." }, { status: 400 });
+    const dailyEntryError = validateDailyEntries(attach.draft);
+    if (dailyEntryError) return NextResponse.json({ message: dailyEntryError }, { status: 400 });
+
+    await saveWeeklyDraft(attach.draft, context.accessToken, note);
+    const sheet = await getWeekTimesheet(attach.week, context.accessToken);
+    if (!sheet?.id) return NextResponse.json({ message: "The backend has no timesheet to attach a note to." }, { status: 400 });
+    await patchPyApi<BackendTimesheet, { note: string }>(
+      `${timesheetsEndpoint}/${encodeURIComponent(sheet.id)}`,
+      { note },
+      context.accessToken,
+    );
+    return NextResponse.json({ saved: true });
+  }
+
+  if (body.action === "createWeek") {
+    const create = body as { week?: unknown; source?: unknown; note?: unknown };
+    const sources = ["AUTO_POPULATE", "COPY_PREVIOUS", "BLANK"] as const;
+    if (!isDate(create.week) || new Date(`${create.week}T00:00:00`).getDay() !== 1) {
+      return NextResponse.json({ message: "Select a valid Monday for the timesheet week." }, { status: 400 });
+    }
+    if (!sources.includes(create.source as typeof sources[number])) {
+      return NextResponse.json({ message: "Choose a valid timesheet initialization source." }, { status: 400 });
+    }
+    const note = typeof create.note === "string" ? create.note.trim() : "";
+    const payload = {
+      week_start: create.week,
+      source: create.source,
+      ...(note ? { note } : {}),
+    };
+    await postPyApi<BackendTimesheet, typeof payload>(timesheetsEndpoint, payload, context.accessToken);
+    return NextResponse.json({ saved: true });
+  }
+
   if (body.action === "submit") {
-    const submit = body as { week?: unknown; draft?: unknown };
+    const submit = body as { week?: unknown; draft?: unknown; note?: unknown };
     if (!isDate(submit.week) || new Date(`${submit.week}T00:00:00`).getDay() !== 1) {
       return NextResponse.json({ message: "Select a valid Monday for the timesheet week." }, { status: 400 });
     }
@@ -797,17 +1111,24 @@ const postPythonActivity = withAuthApi(async (request, context) => {
       return NextResponse.json({ message: "Enter a valid timesheet draft." }, { status: 400 });
     }
     const draft = submit.draft as TimesheetDraft | undefined;
+    const note = typeof submit.note === "string" ? submit.note.trim() : "";
     if (draft) {
       const dailyEntryError = validateDailyEntries(draft);
       if (dailyEntryError) return NextResponse.json({ message: dailyEntryError }, { status: 400 });
-      await saveWeeklyDraft(draft, context.accessToken);
+      await saveWeeklyDraft(draft, context.accessToken, note);
     }
     const sheet = await getWeekTimesheet(submit.week, context.accessToken);
     if (!sheet?.id) return NextResponse.json({ message: "The backend has no timesheet to submit for this week." }, { status: 400 });
     if (["SUBMITTED", "MANAGER_APPROVED", "APPROVED"].includes(sheet.status)) {
       return NextResponse.json({ message: "This timesheet is already submitted or approved." }, { status: 409 });
     }
-    await postPyApi(`${timesheetsEndpoint}/${encodeURIComponent(sheet.id)}/submit`, {}, context.accessToken);
+    // Saving the draft above writes matrix rows/cells and daily entries first.
+    // The submit endpoint then receives the optional reviewer note.
+    await postPyApi(
+      `${timesheetsEndpoint}/${encodeURIComponent(sheet.id)}/submit`,
+      note ? { note } : {},
+      context.accessToken,
+    );
     return NextResponse.json({ saved: true });
   }
 

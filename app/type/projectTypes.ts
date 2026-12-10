@@ -256,6 +256,7 @@ export interface TimesheetGovernance {
 
 export interface Project {
   id: string;
+  code?: string;
   name: string;
   client: string;
   description: string;

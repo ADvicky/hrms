@@ -1204,6 +1204,7 @@ import {
   getTaskTotal,
   getProjectCount,
 } from "@/app/utils/dailyTaskUtils";
+import { getDisplayCode } from "@/app/utils/projectUtils";
 
 
 interface DailyTaskSheetProps {
@@ -1601,11 +1602,7 @@ export default function DailyTaskSheet({
                 }}
               />
 
-              <span className="
-                text-secondary font-semibold
-              ">
-                {project.code ?? project.id}
-              </span>
+              {getDisplayCode(project.code) && <span className="text-secondary font-semibold">{getDisplayCode(project.code)}</span>}
 
               <span className="min-w-0 wrap-anywhere">{project.name}:</span>
 
