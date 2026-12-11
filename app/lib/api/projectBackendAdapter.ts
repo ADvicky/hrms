@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { CreateProjectInput, Project, ProjectStatus } from "@/app/type/projectTypes";
+import type { CreateProjectInput, Currency, Project, ProjectStatus } from "@/app/type/projectTypes";
 import { getPyApi } from "@/app/lib/api/pythonApi";
 
 type NamedOption = { id: string; name: string; is_active: boolean };
@@ -27,6 +27,7 @@ export type BackendProjectInput = {
   project_type: "CLIENT_BILLABLE" | "INTERNAL";
   client_id: string | null;
   practice_id: string | null;
+  project_code?: string;
   scope_of_work: string;
   status: string;
   priority: string;
@@ -88,6 +89,24 @@ export type BackendProjectPage = {
   page_size: number;
   status_counts?: Record<string, number>;
 };
+
+const projectCurrencies: readonly Currency[] = ["INR", "USD", "KWD"];
+
+function toProjectCurrency(value: unknown): Currency | undefined {
+  const code = typeof value === "string" ? value.trim().toUpperCase() : "";
+  return projectCurrencies.find((currency) => currency === code);
+}
+
+export const defaultAlertThreshold = 80;
+
+/** Alert threshold as a whole percentage between 1 and 100; falls back to the default. */
+export function normalizeAlertThreshold(value: unknown): number {
+  const threshold = Number(value);
+  if (value === "" || value === null || value === undefined || !Number.isFinite(threshold)) {
+    return defaultAlertThreshold;
+  }
+  return Math.min(100, Math.max(1, Math.round(threshold)));
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -237,6 +256,7 @@ export function toBackendProjectInput(input: CreateProjectInput, lookups: Projec
 
   return {
     name: input.name,
+    ...(input.code?.trim() ? { project_code: input.code.trim() } : {}),
     project_type: billable ? "CLIENT_BILLABLE" : "INTERNAL",
     client_id: client?.id ?? null,
     practice_id: practice?.id ?? null,
@@ -248,7 +268,7 @@ export function toBackendProjectInput(input: CreateProjectInput, lookups: Projec
     billing_model_id: billingModel?.id ?? null,
     budgeted_hours: input.budgetHours,
     default_rate: input.billingRate ?? 0,
-    currency: "USD",
+    currency: input.currency ?? "USD",
     lead_id: lead.id,
     team,
     tasks: (input.workPackages ?? []).filter((task) => task.name.trim()).map((task) => ({
@@ -259,7 +279,7 @@ export function toBackendProjectInput(input: CreateProjectInput, lookups: Projec
     enforce_task_linkage: input.enforceTask ?? input.governance?.taskLinkage ?? false,
     require_pm_approval: input.requirePM ?? input.governance?.pmApproval ?? false,
     threshold_alerts_enabled: input.proactive ?? input.governance?.budgetAlert ?? false,
-    alert_threshold_percent: 80,
+    alert_threshold_percent: normalizeAlertThreshold(input.alertThreshold),
     allow_weekend_logging: input.allowWeekend ?? input.governance?.weekendLogging ?? false,
   };
 }
@@ -382,12 +402,14 @@ export function fromBackendProject(project: BackendProject): Project {
     managerId: project.lead_id ?? undefined,
     billingType: isInternal ? "Non-Billable" : "Billable",
     billingRate: project.default_rate ?? undefined,
+    currency: toProjectCurrency(project.currency),
     commercialBillingModel,
     workPackages,
     teamMembers,
     enforceTask: project.enforce_task_linkage,
     requirePM: project.require_pm_approval,
     proactive: project.threshold_alerts_enabled,
+    alertThreshold: normalizeAlertThreshold(project.alert_threshold_percent),
     allowWeekend: project.allow_weekend_logging,
     governance: {
       taskLinkage: project.enforce_task_linkage ?? false,

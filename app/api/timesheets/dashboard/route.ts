@@ -4,6 +4,9 @@ import type { TimesheetDashboard } from "@/app/type/timesheetDashboard";
 import type { TaskStatus, TimesheetRow, WorkMode } from "@/app/type/timesheetTypes";
 import { getDateKey, getOfficeDate } from "@/app/utils/timesheetUtils";
 import { withAuthApi } from "@/lib/middleware/withAuthApi";
+import { withDemoFallback } from "@/lib/auth/demoFallback";
+import { getDevelopmentTimesheetActivity } from "@/app/data/developmentTimesheets";
+import { getDevelopmentTimesheetDashboard } from "@/app/data/developmentTimesheetDashboard";
 
 const dashboardEndpoint = process.env.PYTHON_DASHBOARD_ENDPOINT?.trim() || "dashboard";
 const timeEntriesEndpoint = process.env.PYTHON_TIME_ENTRIES_ENDPOINT?.trim() || "time-entries";
@@ -165,4 +168,12 @@ const getPythonDashboard = withAuthApi(async (request, { accessToken }) => {
   return NextResponse.json(mapDashboard(dashboard, date, reviewEntries.items), privateResponse);
 });
 
-export const GET = getPythonDashboard;
+export const GET = withDemoFallback(getPythonDashboard, async request => {
+  const date = dashboardDate(request);
+  if (!date) {
+    return NextResponse.json({ message: "Use a valid date in YYYY-MM-DD format." }, { status: 400 });
+  }
+  const activity = await getDevelopmentTimesheetActivity();
+  if (activity instanceof Response) return activity;
+  return NextResponse.json(getDevelopmentTimesheetDashboard(date, activity), privateResponse);
+});

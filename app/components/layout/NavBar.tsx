@@ -32,7 +32,7 @@ export default function NavBar({ role: fallbackRole, name: fallbackName, email: 
   }, [profileOpen]);
 
   return (
-    <header className="relative z-30  flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 bg-background px-3 py-2 text-foreground shadow-[0_0_10px_var(--shadow-neutral-strong)] sm:flex-nowrap sm:px-4 dark:bg-slate-900">
+    <header className="relative z-30  flex min-w-0 flex-wrap items-center justify-between gap-x-2  gap-y-2 bg-background px-3 py-2 text-foreground shadow-[0_0_10px_var(--shadow-neutral-strong)] sm:flex-nowrap sm:px-4 dark:bg-slate-900">
       {navigation && <div className="flex shrink-0 items-center">{navigation}</div>}
       <div className="relative order-last min-w-0 basis-full sm:order-none sm:grow sm:shrink sm:basis-0">
         <Search size={19} aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-500 dark:text-gray-400" />

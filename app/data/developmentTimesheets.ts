@@ -16,7 +16,7 @@ import { isTimesheetLocked, taskStatuses, workModes, type Approval, type TimeLog
 import { authOptions } from "@/lib/auth/auth";
 import { isAuthBypassed } from "@/lib/auth/authConfig";
 import { canViewDemoProject, demoAccounts } from "@/lib/auth/demoAccounts";
-import { getTimesheetRole } from "@/lib/auth/timesheetRoles";
+import { getTimesheetRole, timesheetRoles, type TimesheetRole } from "@/lib/auth/timesheetRoles";
 
 const storage = join(process.cwd(), ".development-data", "timesheets");
 const file = join(storage, "activity.json");
@@ -24,7 +24,7 @@ const employee = "demo-employee";
 const managedProject = "PRJ-2026-08";
 let pendingWrite = Promise.resolve();
 
-type StoredDraft = TimesheetDraft & { ownerId: string };
+type StoredDraft = TimesheetDraft & { ownerId: string; note?: string };
 type StoredActivity = { logs: TimeLog[]; approvals: Approval[]; drafts: StoredDraft[] };
 
 const approvedWeek = "2026-11-23";
@@ -40,7 +40,12 @@ const approvedExample: Approval = {
   id: "demo-employee-approved-2026-11-23",
   ownerId: employee, name: "Soren Lindqvist", position: "",
   week: approvedWeek, submittedAt: "2026-11-27T11:00:00Z",
-  status: "Approved", reviewer: { name: "Divya M", role: "hr_manager" }, reviewedAt: "2026-11-27T11:40:00Z",
+  status: "Approved", stage: "APPROVED", reviewer: { name: "Divya M", role: "hr_manager" }, reviewedAt: "2026-11-27T11:40:00Z",
+  reviewHistory: [
+    { action: "SUBMITTED", actorName: "Soren Lindqvist", actorRole: "Employee", createdAt: "2026-11-27T11:00:00Z" },
+    { action: "APPROVED", actorName: "Maya Patel", actorRole: "Project Manager", createdAt: "2026-11-27T11:20:00Z" },
+    { action: "FINALIZED", actorName: "Divya M", actorRole: "HR Manager", createdAt: "2026-11-27T11:40:00Z" },
+  ],
   projects: approvedRows.map(row => ({
     id: row.projectId,
     hours: getRowTotal(row),
@@ -59,14 +64,31 @@ function seed(): StoredActivity {
       description: entry.description,
     })),
     approvals: [
-      { id: "demo-soren", ownerId: employee, name: "Soren Lindqvist", position: "Cloud Architect",
-        week: "2026-11-30", submittedAt: "2026-12-01T03:45:00Z", status: "Pending",
-        projects: [{ id: managedProject, hours: 40, billable: 36 }] },
+      { id: "demo-soren", ownerId: employee, name: "Soren Lindqvist", position: "Senior Cloud Architect",
+        week: "2026-11-30", submittedAt: "2026-12-01T03:45:00Z", status: "Pending", stage: "PM_REVIEW",
+        note: "Cutover rehearsal and runbook updates for the Apex migration.",
+        reviewHistory: [{ action: "SUBMITTED", actorName: "Soren Lindqvist", actorRole: "Employee", createdAt: "2026-12-01T03:45:00Z" }],
+        projects: [
+          { id: managedProject, hours: 26, billable: 26 },
+          { id: "PRJ-2026-40", hours: 10, billable: 10 },
+          { id: "OPS-1000", hours: 4, billable: 0 },
+        ] },
       { id: "demo-clara", ownerId: "demo-clara", name: "Clara Evans", position: "Full-Stack Engineer",
-        week: "2026-11-30", submittedAt: "2026-12-01T04:30:00Z", status: "Pending",
-        projects: [{ id: managedProject, hours: 38.5, billable: 34.5 }] },
+        week: "2026-11-30", submittedAt: "2026-12-01T04:32:00Z", status: "Pending", stage: "PM_REVIEW",
+        reviewHistory: [{ action: "SUBMITTED", actorName: "Clara Evans", actorRole: "Employee", createdAt: "2026-12-01T04:32:00Z" }],
+        projects: [
+          { id: managedProject, hours: 22.5, billable: 22.5 },
+          { id: "PRJ-2026-14", hours: 12, billable: 12 },
+          { id: "OPS-1000", hours: 4, billable: 0 },
+        ] },
       { id: "demo-david", ownerId: "demo-david", name: "David Song", position: "DevOps Specialist",
-        week: "2026-11-30", submittedAt: "2026-12-01T06:00:00Z", status: "Pending",
+        week: "2026-11-30", submittedAt: "2026-12-01T06:00:00Z", status: "Changes Requested", stage: "PM_REVIEW",
+        revisionNote: "Split the 42h across work packages and add notes for Thursday.",
+        reviewer: { name: "Maya Patel", role: "project_manager" }, reviewedAt: "2026-12-02T05:10:00Z",
+        reviewHistory: [
+          { action: "SUBMITTED", actorName: "David Song", actorRole: "Employee", createdAt: "2026-12-01T06:00:00Z" },
+          { action: "RETURNED", actorName: "Maya Patel", actorRole: "Project Manager", comment: "Split the 42h across work packages and add notes for Thursday.", createdAt: "2026-12-02T05:10:00Z" },
+        ],
         projects: [{ id: "PRJ-2026-14", hours: 42, billable: 40 }] },
       approvedExample,
     ],
@@ -120,8 +142,9 @@ async function getViewer() {
   if (!session?.demo || !session.user?.id || session.refreshError) return reject("Sign in with a development account to use timesheet activity.", 401);
   const { id, name, role } = session.user;
   const access = getTimesheetRole(role);
+  const roleLabel = timesheetRoles[access];
   return {
-    id, name: name ?? "Employee",
+    id, name: name ?? "Employee", access, roleLabel,
     reviewer: { name: name?.trim() || session.user.email || "Reviewer", role: access },
     canReview: (sheet: Approval) => sheet.ownerId !== id && (
       access === "super_admin" || access === "hr_manager" ||
@@ -165,7 +188,8 @@ function validateDraft(draft: Partial<TimesheetDraft> | undefined): draft is Tim
 function saveWeekDraft(data: StoredActivity, ownerId: string, draft: TimesheetDraft) {
   const { week, rows, entries } = draft;
   const index = data.drafts.findIndex(entry => entry.ownerId === ownerId && entry.week === week);
-  const savedDraft = { ownerId, week, rows, entries };
+  const note = index < 0 ? undefined : data.drafts[index].note;
+  const savedDraft: StoredDraft = { ownerId, week, rows, entries, ...(note ? { note } : {}) };
   if (index < 0) data.drafts.push(savedDraft);
   else data.drafts[index] = savedDraft;
 }
@@ -177,13 +201,24 @@ async function canSaveDraftProjects(ownerId: string, draft: TimesheetDraft) {
   return [...draft.rows, ...draft.entries].every(entry => !entry.projectId || assigned.has(entry.projectId));
 }
 
+/** Stage 1 is the PM review, stage 2 HR finalization; a Super Admin can act on either. */
+function actionsFor(access: TimesheetRole, sheet: Approval) {
+  if (sheet.status !== "Pending") return [];
+  const stage = sheet.stage ?? "PM_REVIEW";
+  const allowed = access === "super_admin" ||
+    (access === "project_manager" && stage === "PM_REVIEW") ||
+    (access === "hr_manager" && stage === "HR_REVIEW");
+  return allowed ? ["APPROVE", "REQUEST_REVISION"] : [];
+}
+
 export async function getDevelopmentTimesheetActivity(): Promise<TimesheetActivity | Response> {
   const viewer = await getViewer();
   if (viewer instanceof Response) return viewer;
   const data = await read();
   return {
     logs: data.logs.filter((entry) => entry.ownerId === viewer.id),
-    approvals: data.approvals.filter(viewer.canReview),
+    logTotal: data.logs.filter((entry) => entry.ownerId === viewer.id).length,
+    approvals: data.approvals.filter(viewer.canReview).map(sheet => ({ ...sheet, availableActions: actionsFor(viewer.access, sheet) })),
     ownSubmissions: data.approvals.filter((sheet) => sheet.ownerId === viewer.id),
     drafts: data.drafts.filter(draft => draft.ownerId === viewer.id).map(({ week, rows, entries }) => ({ week, rows, entries })),
   };
@@ -254,13 +289,29 @@ export async function postDevelopmentTimesheetActivity(request: Request) {
         const sheet = data.approvals.find((entry) => entry.id === body.id);
         if (!sheet || !viewer.canReview(sheet)) return reject("Review access denied.", 403);
         if (sheet.status !== "Pending") return reject("This timesheet has already been reviewed.", 409);
+        if (!actionsFor(viewer.access, sheet).length) return reject("This timesheet is not at your review stage.", 403);
         if (body.decision !== "Approved" && body.decision !== "Changes Requested") return reject("Choose a review decision.", 400);
         const note = typeof body.note === "string" ? body.note.trim() : "";
         if (body.decision === "Changes Requested" && (!note || note.length > 2000)) return reject("Enter a revision note of up to 2,000 characters.", 400);
-        sheet.status = body.decision;
-        sheet.note = note;
+        const reviewedAt = new Date().toISOString();
+        const finalStage = viewer.access === "hr_manager" || (viewer.access === "super_admin" && sheet.stage === "HR_REVIEW");
+        if (body.decision === "Changes Requested") {
+          sheet.status = "Changes Requested";
+          sheet.revisionNote = note;
+        } else if (finalStage) {
+          sheet.status = "Approved";
+          sheet.stage = "APPROVED";
+        } else {
+          // Level 1 approval keeps the sheet pending and hands it to HR finalization.
+          sheet.stage = "HR_REVIEW";
+        }
         sheet.reviewer = viewer.reviewer;
-        sheet.reviewedAt = new Date().toISOString();
+        sheet.reviewedAt = reviewedAt;
+        sheet.reviewHistory = [...(sheet.reviewHistory ?? []), {
+          action: body.decision === "Changes Requested" ? "RETURNED" : finalStage ? "FINALIZED" : "APPROVED",
+          actorName: viewer.name, actorRole: viewer.roleLabel, createdAt: reviewedAt,
+          ...(note ? { comment: note } : {}),
+        }];
         break;
       }
       case "submit": {
@@ -302,12 +353,47 @@ export async function postDevelopmentTimesheetActivity(request: Request) {
           if (project.billingType === "Non-Billable") total.billable = 0;
         }
         const sheet: Approval = {
-          id: previous?.id ?? randomUUID(), ownerId: viewer.id, name: viewer.name, position: "",
-          week: body.week, submittedAt: new Date().toISOString(), status: "Pending", projects: [...totals.values()],
+          id: previous?.id ?? randomUUID(), ownerId: viewer.id, name: viewer.name, position: previous?.position ?? "",
+          week: body.week, submittedAt: new Date().toISOString(), status: "Pending", stage: "PM_REVIEW", projects: [...totals.values()],
+          note: (typeof body.note === "string" && body.note.trim()) || data.drafts.find(entry => entry.ownerId === viewer.id && entry.week === body.week)?.note || undefined,
+          reviewHistory: [...(previous?.reviewHistory ?? []), {
+            action: previous ? "RESUBMITTED" : "SUBMITTED", actorName: viewer.name, actorRole: viewer.roleLabel,
+            createdAt: new Date().toISOString(),
+          }],
         };
-        if (previous) Object.assign(previous, sheet, { note: undefined, reviewer: undefined, reviewedBy: undefined, reviewedAt: undefined });
+        if (previous) Object.assign(previous, sheet, { revisionNote: undefined, reviewer: undefined, reviewedBy: undefined, reviewedAt: undefined });
         else data.approvals.push(sheet);
         if (draft) saveWeekDraft(data, viewer.id, draft);
+        break;
+      }
+      case "attachNote": {
+        if (!validWeek(body.week) || !validateDraft(body.draft) || body.draft.week !== body.week) return reject("Enter a valid timesheet draft before attaching a note.", 400);
+        const note = typeof body.note === "string" ? body.note.trim() : "";
+        if (!note || note.length > 2000) return reject("Enter a note before attaching it.", 400);
+        if (isTimesheetLocked(ownSheet(body.week)?.status)) return locked();
+        if (!await canSaveDraftProjects(viewer.id, body.draft)) return reject("Select projects available to your account.", 403);
+        saveWeekDraft(data, viewer.id, body.draft);
+        const saved = data.drafts.find(entry => entry.ownerId === viewer.id && entry.week === body.week);
+        if (saved) saved.note = note;
+        break;
+      }
+      case "createWeek": {
+        if (!validWeek(body.week)) return reject("Select a valid Monday for the timesheet week.", 400);
+        if (!["AUTO_POPULATE", "COPY_PREVIOUS", "BLANK"].includes(body.source)) return reject("Choose a valid timesheet initialization source.", 400);
+        if (isTimesheetLocked(ownSheet(body.week)?.status)) return locked();
+        const previousWeek = getDateKey(addDays(new Date(`${body.week}T00:00:00`), -7));
+        const previousRows = data.drafts.find(entry => entry.ownerId === viewer.id && entry.week === previousWeek)?.rows ?? [];
+        const rows: TimesheetRow[] = body.source === "BLANK" ? [] : previousRows.map(row => ({
+          ...row,
+          id: randomUUID(),
+          // Copy keeps last week's hours; auto-populate keeps the rows and starts the hours at zero.
+          hours: body.source === "COPY_PREVIOUS" ? [...row.hours] : [0, 0, 0, 0, 0, 0, 0],
+        }));
+        const existing = data.drafts.find(entry => entry.ownerId === viewer.id && entry.week === body.week);
+        saveWeekDraft(data, viewer.id, { week: body.week, rows, entries: existing?.entries ?? [] });
+        const note = typeof body.note === "string" ? body.note.trim() : "";
+        const saved = data.drafts.find(entry => entry.ownerId === viewer.id && entry.week === body.week);
+        if (saved && note) saved.note = note;
         break;
       }
       default: return reject("Unknown timesheet action.", 400);

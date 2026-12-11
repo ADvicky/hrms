@@ -374,7 +374,7 @@ export default function Login() {
                   <button
                     type="button"
                     disabled={loading}
-                    aria-label={demoAccountsOpen ? "Hide development accounts" : "Show development accounts"}
+                    aria-label={demoAccountsOpen ? "Hide development accounts" : "Show Development accounts"}
                     aria-expanded={demoAccountsOpen}
                     aria-controls="demo-account-list"
                     onClick={() => setDemoAccountsOpen((open) => !open)}
@@ -401,7 +401,7 @@ export default function Login() {
                       <button type="button" disabled={loading} aria-label={`Sign in as ${account.name}`}
                         onClick={() => void handleDemoLogin(account.username)}
                         className="min-h-10 rounded-lg border border-secondary/30 px-3 py-1.5 text-sm font-medium hover:bg-secondary/10 disabled:opacity-50">
-                        Login in
+                        Use
                       </button>
                     </li>
                   ))}

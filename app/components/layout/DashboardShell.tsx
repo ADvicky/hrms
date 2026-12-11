@@ -29,13 +29,13 @@ export default function DashboardShell({ children, role, email, name }: Dashboar
 
   return (
     <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
-      <div className="flex h-dvh min-h-0 min-w-0 w-full overflow-hidden bg-background text-slate-900 dark:bg-black dark:text-gray-300"
+      <div className="relative flex h-dvh min-h-0 min-w-0 w-full overflow-hidden bg-background text-slate-900 dark:bg-black dark:text-gray-300"
         style={{ "--dashboard-sidebar-width": sidebarHide ? "72px" : "256px" } as CSSProperties}>
         <div id="desktop-sidebar" className={`hidden min-h-0 shrink-0 overflow-hidden p-2 transition-[width] motion-reduce:transition-none lg:block ${sidebarHide ? "w-[72px]" : "w-64"}`}>
           <Sidebar role={role} email={email} sidebarHide={sidebarHide} />
         </div>
-        <main className="sidebar-scroll min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto pb-4 lg:pt-4">
-          <div className="flex w-full min-w-0 flex-col">
+        <main className="sidebar-scroll relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto pb-4 lg:pt-4">
+          <div className="flex w-full p-1 min-w-0 flex-col">
             <NavBar role={role} name={name} email={email} navigation={
               <>
                 <Dialog.Trigger asChild>

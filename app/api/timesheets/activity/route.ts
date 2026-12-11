@@ -22,6 +22,8 @@ import { calculateTaskHours } from "@/app/utils/dailyTaskUtils";
 import { addDays, getDateKey, getWeekStart } from "@/app/utils/timesheetUtils";
 import { canReviewTimesheets, getTimesheetRole, timesheetRoles } from "@/lib/auth/timesheetRoles";
 import { withAuthApi } from "@/lib/middleware/withAuthApi";
+import { withDemoFallback } from "@/lib/auth/demoFallback";
+import { getDevelopmentTimesheetActivity, postDevelopmentTimesheetActivity } from "@/app/data/developmentTimesheets";
 
 const privateResponse = { headers: { "Cache-Control": "private, no-store" } };
 const timeEntriesEndpoint = process.env.PYTHON_TIME_ENTRIES_ENDPOINT?.trim() || "time-entries";
@@ -1135,5 +1137,8 @@ const postPythonActivity = withAuthApi(async (request, context) => {
   return NextResponse.json({ message: "Unsupported timesheet action." }, { status: 400 });
 });
 
-export const GET = getPythonActivity;
-export const POST = postPythonActivity;
+export const GET = withDemoFallback(getPythonActivity, async () => {
+  const activity = await getDevelopmentTimesheetActivity();
+  return activity instanceof Response ? activity : NextResponse.json(activity, privateResponse);
+});
+export const POST = withDemoFallback(postPythonActivity, request => postDevelopmentTimesheetActivity(request));

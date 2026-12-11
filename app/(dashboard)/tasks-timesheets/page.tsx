@@ -2621,14 +2621,15 @@ import { useLoggableProjects } from "@/app/hook/useLoggableProjects";
 import { useProjects } from "@/app/hook/useProjects";
 import LogTimeDialog from "@/app/components/projectManagement/LogTimeDialog";
 import type { WeeklyInitialization } from "@/app/components/projectManagement/CreateWeeklyTimesheet";
-import { TeamApprovalsView, TimeLogsView } from "@/app/components/timesheet/TimesheetActivityViews";
+import { RevisionRequestsView, TeamApprovalsView, TimeLogsView } from "@/app/components/timesheet/TimesheetActivityViews";
 import { getTimesheetActivity, saveTimesheetActivity, type ActivityAction } from "@/app/services/timesheetActivity";
 import { formatTimesheetReviewer, isTimesheetLocked, type ActivitySaveResult, type TimesheetActivity } from "@/app/type/timesheetActivity";
 import { calculateTaskHours } from "@/app/utils/dailyTaskUtils";
-import { Clock8, Plus, ShieldCheck, StickyNotePlus, UserRoundCheck,Clock,
+import { Clock8, FilePlusCorner, ListChecks, Plus, ShieldCheck, UserRoundCheck, Clock,
   BriefcaseBusiness,
   UsersRound,
-  CircleCheck, } from "lucide-react";
+  CircleCheck,
+  CircleExclamationPoint, } from "lucide-react";
   import type { KpiCard } from "../../components/DashboardKpiCards";
 import WeekSelector from '../../components/timesheet/WeekSelector';
 import DashboardKpiCards from '../../components/DashboardKpiCards';
@@ -3051,6 +3052,7 @@ function TaskTimesheet({ requestedDate }: { requestedDate: Date | null }) {
     onSuccess: () => action.action === "saveDraft" ? toast.warning(message) : toast.success(message),
     onError: (error) => toast.error(error.message),
   });
+  const revisionRequestCount = activity.data?.ownSubmissions.filter(sheet => sheet.status === "Changes Requested").length ?? 0;
   const pendingApprovals = activity.data?.approvalTotal ??
     activity.data?.approvals.filter(approval => approval.status === "Pending").length ?? 0;
 
@@ -3065,7 +3067,7 @@ function TaskTimesheet({ requestedDate }: { requestedDate: Date | null }) {
 
 
 const [dailyEdits, setDailyEdits] = useState<Record<string, DailyTaskEntry[]>>({});
-  const [type,setType] = useState<"timesheet"|"teamapprovals"|"timelog">("timesheet")
+  const [type,setType] = useState<"timesheet"|"revisions"|"teamapprovals"|"timelog">("timesheet")
   const [taskSheet, setTaskSheet] = useState<"weeklymatrix" | "daily">(requestedDate ? "daily" : "weeklymatrix");
 
 const [weeklyEdits, setWeeklyEdits] = useState<WeeklyTimesheetData>({});
@@ -3483,11 +3485,12 @@ function handleSelectDay(dayIndex: number) {
   return (
     <div className="flex w-full min-w-0 flex-col gap-4 px-3 sm:gap-6 sm:px-4">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 pt-4">
-      <div role="group" aria-label="Timesheet views" className="flex min-w-0 flex-wrap items-center gap-1 rounded-lg border border-secondary/15 bg-white p-1 dark:border-white/10 dark:bg-slate-900">
+      <div role="group" aria-label="Timesheet views" className="flex min-w-0 flex-wrap items-center gap-1 rounded-xl border border-secondary/10 bg-white p-1.5 dark:border-white/10 dark:bg-slate-900">
         {([
           { value: "timesheet", label: "My Timesheet", icon: Clock8 },
+          { value: "revisions", label: "Revision Requests", icon: CircleExclamationPoint },
           ...(reviewAllowed ? [{ value: "teamapprovals" as const, label: "Team Approvals", icon: ShieldCheck }] : []),
-          { value: "timelog", label: "Time Logs", icon: UserRoundCheck },
+          { value: "timelog", label: "Time Logs", icon: ListChecks },
         ] as const).map(({ value, label, icon: Icon }) => (
           <button
             key={value}
@@ -3496,28 +3499,21 @@ function handleSelectDay(dayIndex: number) {
             onClick={() => {
               if (value === type) return;
               setType(value);
-              if (value === "teamapprovals") void activity.refetch();
+              if (value === "teamapprovals" || value === "revisions") void activity.refetch();
             }}
-            className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors ${type === value ? "bg-secondary/12 text-secondary dark:text-green-300" : "text-foreground hover:bg-secondary/8"}`}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${type === value ? "bg-secondary/12 text-secondary dark:text-green-300" : "text-foreground hover:bg-secondary/8"}`}
           >
             <Icon size={16} className="shrink-0" aria-hidden />
             {label}
-            {value === "teamapprovals" && pendingApprovals > 0 && <span className="rounded-full bg-secondary px-1.5 text-xs text-white">{pendingApprovals}</span>}
-            {value === "timelog" && activity.data && <span className="rounded-full bg-secondary/10 px-1.5 text-xs">{activity.data.logTotal ?? activity.data.logs.length}</span>}
+            {value === "revisions" && activity.data && <span className={`font-mono text-xs ${revisionRequestCount > 0 ? "rounded-full bg-red-600 px-1.5 text-white" : "text-gray-500 dark:text-gray-400"}`}>{revisionRequestCount}</span>}
+            {value === "teamapprovals" && pendingApprovals > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-secondary px-1.5 text-xs text-white">{pendingApprovals}</span>}
+            {value === "timelog" && activity.data && <span className="font-mono text-xs text-gray-500 dark:text-gray-400">{activity.data.logTotal ?? activity.data.logs.length}</span>}
           </button>
         ))}
       </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-3">
-        
-      <p className="text-sm">
-  Weekly Payroll Cycle
-  <span className="mx-2">·</span>
-  Due Fri, Dec 4
-</p>
       <div className="flex min-w-0 flex-wrap gap-2">
-      <button type="button" onClick={() => openDialog("weekly")} className={buttonClass}><StickyNotePlus size={18} className="shrink-0" aria-hidden />New Sheet</button>
-      <button type="button" onClick={() => openDialog("log")} className="inline-flex min-h-11 items-center gap-1 rounded-md border border-secondary bg-secondary px-3 py-2 text-sm whitespace-nowrap text-white transition-colors hover:bg-green-800"><Plus size={18} className="shrink-0" aria-hidden />Log Time Entry</button>
-      </div>
+      <button type="button" onClick={() => openDialog("weekly")} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-secondary/40 bg-white px-4 py-2 text-sm font-medium whitespace-nowrap text-secondary transition-colors hover:bg-secondary/8 dark:bg-slate-900 dark:text-green-300"><FilePlusCorner size={18} className="shrink-0" aria-hidden />Create Weekly Sheet</button>
+      <button type="button" onClick={() => openDialog("log")} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-secondary bg-secondary px-4 py-2 text-sm font-medium whitespace-nowrap text-white transition-colors hover:bg-green-800"><Plus size={18} className="shrink-0" aria-hidden />Log Time Entry</button>
       </div>
       </div>
 
@@ -3535,6 +3531,11 @@ function handleSelectDay(dayIndex: number) {
         </div>
         <TimeLogsView logs={activity.data?.logs ?? []} projects={projects} onLog={() => openDialog("log")} onAction={manageActivity} busy={mutation.isPending} lockedWeeks={lockedWeeks} />
       </>}
+      {type === "revisions" && <RevisionRequestsView submissions={activity.data?.ownSubmissions ?? []} onOpenWeek={week => {
+        setSelectedWeek(getWeekStart(new Date(`${week}T00:00:00`)));
+        setTaskSheet("weeklymatrix");
+        setType("timesheet");
+      }} />}
       {type === "teamapprovals" && reviewAllowed && <TeamApprovalsView role={role} approvals={activity.data?.approvals ?? []} approvalEntries={activity.data?.approvalEntries ?? []} approvalEntryUnavailable={activity.data?.approvalEntryUnavailable ?? []} approvalMatrices={activity.data?.approvalMatrices ?? []} projects={portfolio} onAction={manageActivity} busy={mutation.isPending} />}
       {activity.isError && <p role="alert" className="rounded-lg border border-red-200 px-4 py-3 text-sm text-red-700">{activity.error.message} <button type="button" className="underline" onClick={() => void activity.refetch()}>Retry</button></p>}
       {dialog && <LogTimeDialog key={dialog} project={projects[0] ?? null} projects={projects} initialTab={dialog} initialDate={selectedEntryDate} memberName={session?.user?.name ?? "Me"} existingWeeks={[...new Set([...Object.keys(weeklyData), ...lockedWeeks])]} open onOpenChange={open => { if (!open) setDialog(null); }} onCreateWeek={openNewWeek} onEntrySaved={handleTimeEntrySaved} />}
@@ -3989,7 +3990,7 @@ Submit for Approvel
               setTaskSheet("daily");
             }}
           >
-            View this week's entries
+            View this week&apos;s entries
           </button>
         </article>
       );
@@ -4045,7 +4046,7 @@ Submit for Approvel
 </h2>
 
 </div>
-      <div className="flex items-start gap-3"><CircleCheck size={18} className="mt-0.5 shrink-0 text-secondary dark:text-green-300" aria-hidden /> <h2 className='text-sm '>Overtime beyond 40.0 hours/week requires project lead pre-authorization.
+      <div className="flex items-start gap-3"><CircleExclamationPoint size={18} className="mt-0.5 shrink-0 text-secondary dark:text-green-300" aria-hidden /> <h2 className='text-sm '>Overtime beyond 40.0 hours/week requires project lead pre-authorization.
 </h2>
 
 </div>

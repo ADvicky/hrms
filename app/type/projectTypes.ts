@@ -96,7 +96,7 @@ export type ProjectStatus =
   | "Planning"
   | "Draft";
 
-export type Currency = "india" | "usa" | "dinar";
+export type Currency = "INR" | "USD" | "KWD";
 export type CommercialBillingModel = "time" | "fixed" | "non";
 export type ProjectPriority = "Low" | "Medium" | "High" | "Urgent";
 
@@ -219,6 +219,7 @@ export interface ProjectCreationDefaults {
 export interface ProjectFormDraft {
   editingProjectId?: string;
   projectType: "billable" | "internal";
+  projectCode?: string;
   projectName: string;
   client: string;
   description: string;
@@ -232,6 +233,7 @@ export interface ProjectFormDraft {
   managerId: number | string | null;
   enforceTask: boolean;
   requirePM: boolean;
+  alertThreshold: number | "";
   proactive: boolean;
   allowWeekend: boolean;
   teamMembers: ProjectFormTeamMember[];
@@ -273,6 +275,7 @@ export interface Project {
   enforceTask?: boolean;
   requirePM?: boolean;
   proactive?: boolean;
+  alertThreshold?: number;
   allowWeekend?: boolean;
 
   // Additional project details
@@ -280,6 +283,7 @@ export interface Project {
   startDate?: string;
   billingType?: "Billable" | "Non-Billable";
   billingRate?: number;
+  currency?: Currency;
   commercialBillingModel?: CommercialBillingModel;
   workPackages?: WorkPackage[];
   teamMembers?: TeamMember[];
