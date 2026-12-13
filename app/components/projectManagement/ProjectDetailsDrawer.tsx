@@ -19,6 +19,7 @@ import {
   getDisplayCode,
   getInitials,
   formatDate,
+  projectAllows,
 } from "@/app/utils/projectUtils";
 
 type TaskEditorState = {
@@ -77,12 +78,16 @@ export default function ProjectDetailsDrawer({
   const addTaskMutation = useAddProjectTask();
   const updateTaskMutation = useUpdateProjectTask();
   const deleteTaskMutation = useDeleteProjectTask();
-  const canManageTasks = canManageProjects(session?.user?.role);
+  const canManageRole = canManageProjects(session?.user?.role);
   const [taskEditor, setTaskEditor] = useState<TaskEditorState | null>(null);
   const [deleteTaskId, setDeleteTaskId] = useState<string | null>(null);
   const taskMutationPending =
     addTaskMutation.isPending || updateTaskMutation.isPending || deleteTaskMutation.isPending;
   const project = projectQuery.data ?? selectedProject;
+  // Tasks follow the project's `can_edit` flag: a lead may only change them while
+  // the project is in Planning or Draft; the Super Admin at any time.
+  const canEditProject = Boolean(project && projectAllows(project, "canEdit"));
+  const canManageTasks = canManageRole && canEditProject;
 
   if (!project) return null;
 
@@ -221,11 +226,11 @@ export default function ProjectDetailsDrawer({
         ">
 
           <p className="text-sm text-gray-500">
-            {onEditProject ? "Review or update project details" : "Review project details"}
+            {onEditProject && canEditProject ? "Review or update project details" : "Review project details"}
           </p>
 
           <div className="flex w-full flex-wrap justify-between items-center gap-2">
-            {onEditProject && <button
+            {onEditProject && canEditProject && <button
               type="button"
               onClick={() => onEditProject(project)}
               className="

@@ -17,8 +17,11 @@ import {
   addProjectTask,
   deleteProject,
   deleteProjectTask,
+  getNextProjectCode,
+  getProjectTasks,
   saveProjectDraft,
   updateProject,
+  updateProjectStatus,
   updateProjectTask,
 } from "@/app/services/projectApi";
 import type {
@@ -148,6 +151,38 @@ export function useUpdateProject() {
       project: CreateProjectInput;
     }) => updateProject(id, project),
     onSuccess: (updatedProject) => syncSavedProject(queryClient, updatedProject, session?.user?.id),
+  });
+}
+
+export function useUpdateProjectStatus() {
+  const queryClient = useQueryClient();
+  const { data: session } = useSession();
+
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: Project["status"] }) =>
+      updateProjectStatus(id, status),
+    onSuccess: (updatedProject) => syncSavedProject(queryClient, updatedProject, session?.user?.id),
+  });
+}
+
+/** The backend's preview of the next project code; only fetched while creating a project. */
+export function useNextProjectCode(enabled: boolean) {
+  const { data: session, status } = useSession();
+  return useQuery({
+    queryKey: ["project-next-code", session?.user?.id],
+    queryFn: getNextProjectCode,
+    enabled: status === "authenticated" && enabled,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
+export function useProjectTasks(projectId: string, enabled = true) {
+  const { data: session, status } = useSession();
+  return useQuery({
+    queryKey: [...projectKeys.detail(session?.user?.id, projectId), "tasks"],
+    queryFn: () => getProjectTasks(projectId),
+    enabled: status === "authenticated" && enabled && Boolean(projectId),
   });
 }
 

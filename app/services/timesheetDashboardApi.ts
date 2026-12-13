@@ -1,4 +1,5 @@
-import type { TimesheetDashboard } from "@/app/type/timesheetDashboard";
+import type { ClockState, TimesheetDashboard } from "@/app/type/timesheetDashboard";
+import type { WorkMode } from "@/app/type/timesheetTypes";
 
 export async function getTimesheetDashboard(date: string): Promise<TimesheetDashboard> {
   const response = await fetch(
@@ -16,3 +17,22 @@ export async function getTimesheetDashboard(date: string): Promise<TimesheetDash
 
   return response.json() as Promise<TimesheetDashboard>;
 }
+
+async function postClock(path: string, body: unknown): Promise<ClockState> {
+  const response = await fetch(path, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => null);
+    throw new Error(error?.message || "Couldn’t save your clock entry. Try again.");
+  }
+
+  return response.json() as Promise<ClockState>;
+}
+
+export const clockIn = (mode: WorkMode) => postClock("/api/attendance/clock-in", { mode });
+export const clockOut = () => postClock("/api/attendance/clock-out", {});

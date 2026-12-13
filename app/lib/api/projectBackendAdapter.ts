@@ -80,6 +80,9 @@ export type BackendProject = Omit<Partial<BackendProjectInput>, "team" | "tasks"
   require_pm_approval?: boolean;
   threshold_alerts_enabled?: boolean;
   allow_weekend_logging?: boolean;
+  can_edit?: boolean;
+  can_change_status?: boolean;
+  can_delete?: boolean;
 };
 
 export type BackendProjectPage = {
@@ -227,6 +230,15 @@ const statusToApi: Record<ProjectStatus, string> = {
   "At Risk": "AT_RISK",
   Completed: "COMPLETED",
 };
+
+export function isProjectStatus(value: unknown): value is ProjectStatus {
+  return typeof value === "string" && Object.hasOwn(statusToApi, value);
+}
+
+/** The backend ProjectStatus value, e.g. "In Progress" → "IN_PROGRESS". */
+export function toBackendProjectStatus(status: ProjectStatus): string {
+  return statusToApi[status];
+}
 
 export function toBackendProjectInput(input: CreateProjectInput, lookups: ProjectLookups): BackendProjectInput {
   const billable = input.billingType !== "Non-Billable";
@@ -417,5 +429,17 @@ export function fromBackendProject(project: BackendProject): Project {
       budgetAlert: project.threshold_alerts_enabled ?? false,
       weekendLogging: project.allow_weekend_logging ?? false,
     },
+    // The backend defaults each flag to false, so a missing flag means "not allowed".
+    ...([project.can_edit, project.can_change_status, project.can_delete].some(flag => typeof flag === "boolean")
+      ? {
+          permissions: {
+            canEdit: project.can_edit === true,
+            canChangeStatus: project.can_change_status === true,
+            canDelete: project.can_delete === true,
+          },
+        }
+      : {}),
   };
 }
+
+export type BackendProjectTask = NonNullable<BackendProject["tasks"]>[number];

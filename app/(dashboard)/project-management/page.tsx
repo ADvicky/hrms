@@ -37,7 +37,8 @@ import ProjectDetailsDrawer from "@/app/components/projectManagement/ProjectDeta
 
 import LogTimeDialog from "@/app/components/projectManagement/LogTimeDialog";
 import ProjectMasterOptionsDialog from "@/app/components/projectManagement/ProjectMasterOptionsDialog";
-import { useDeleteProject, useProjectPage, useProjectSummary, useUpdateProject } from "@/app/hook/useProjects";
+import { useDeleteProject, useProjectPage, useProjectSummary, useUpdateProjectStatus } from "@/app/hook/useProjects";
+import { projectAllows } from "@/app/utils/projectUtils";
 import { canManageProjects, getTimesheetRole } from "@/lib/auth/timesheetRoles";
 import ModalDialog from "@/app/components/common/ModalDialog";
 
@@ -396,7 +397,7 @@ function ProjectManagement() {
     order: backendOrder,
   });
   const projectSummary = useProjectSummary();
-  const updateProject = useUpdateProject();
+  const updateProject = useUpdateProjectStatus();
   const deleteProject = useDeleteProject();
   const pendingStatusSave = useRef<Promise<Project> | null>(null);
   const projects = projectPage?.items ?? [];
@@ -424,7 +425,7 @@ function ProjectManagement() {
   };
 
   const handleEditProject = async (project: Project) => {
-    if (!projectManagementAllowed) return;
+    if (!projectManagementAllowed || !projectAllows(project, "canEdit")) return;
     await pendingStatusSave.current?.catch(() => undefined);
     setDrawerOpen(false);
     router.push(
@@ -432,7 +433,7 @@ function ProjectManagement() {
     );
   };
   const handleDeleteProject = (project: Project) => {
-    if (!projectManagementAllowed || deleteProject.isPending) return;
+    if (!projectManagementAllowed || deleteProject.isPending || !projectAllows(project, "canDelete")) return;
     setProjectToDelete(project);
   };
 
@@ -464,14 +465,16 @@ function ProjectManagement() {
   const handleStatusChange = (project: Project, status: ProjectStatus) => {
     if (
       !projectManagementAllowed ||
+      !projectAllows(project, "canChangeStatus") ||
       pendingStatusSave.current ||
       project.status === status
     )
       return;
 
-    const { id, ...settings } = project;
+    // PATCH /projects/{id}/status: a lead may change the status in any state,
+    // even when the project details are locked for editing.
     const save = updateProject.mutateAsync(
-      { id, project: { ...settings, status } },
+      { id: project.id, status },
       {
         onSuccess: (updatedProject) => {
           toast.success(`Project marked as ${updatedProject.status}`, {

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, ChevronDown, CircleExclamationPoint, Download, Plus, Trash2 } from "lucide-react";
+import ConfirmDialog from "@/app/components/common/ConfirmDialog";
 import type { Project } from "@/app/type/projectTypes";
 import { formatTimesheetReviewer, taskStatuses, type Approval, type TimeLog, type TimesheetReviewEvent } from "@/app/type/timesheetActivity";
 import type { TimesheetRow } from "@/app/type/timesheetTypes";
@@ -25,18 +26,36 @@ type TimeLogProject = {
   workPackages?: { id: string | number; name: string; taskCode?: string }[];
 };
 
-export function TimeLogsView({ logs, projects, onLog, onAction, busy, lockedWeeks }: {
+export function TimeLogsView({ logs, projects, onLog, onDelete, busy, lockedWeeks }: {
   logs: TimeLog[]; projects: TimeLogProject[]; onLog: () => void;
-  onAction: (action: ActivityAction, message: string) => void; busy: boolean;
+  onDelete: (ids: string[]) => void; busy: boolean;
   lockedWeeks: ReadonlySet<string>;
 }) {
   const [projectId, setProject] = useState("");
   const [status, setStatus] = useState("");
-  const [remove, setRemove] = useState<string | null>(null);
+  const [checkedIds, setCheckedIds] = useState<ReadonlySet<string>>(new Set());
+  const [confirmIds, setConfirmIds] = useState<string[]>([]);
   const projectNames = new Map(projects.map((project) => [project.id, project.name]));
   for (const log of logs) if (!projectNames.has(log.projectId)) projectNames.set(log.projectId, "Unavailable project");
   const rows = logs.filter((log) => (!projectId || log.projectId === projectId) && (!status || status === log.taskStatus))
     .sort((a, b) => b.date.localeCompare(a.date) || (b.startTime ?? "").localeCompare(a.startTime ?? ""));
+
+  const isLocked = (log: TimeLog) => lockedWeeks.has(getDateKey(getWeekStart(new Date(`${log.date}T00:00:00`))));
+  // Only visible, unlocked logs count as selected, so a filter never hides something about to be deleted.
+  const selectable = rows.filter(row => !isLocked(row));
+  const selected = selectable.filter(row => checkedIds.has(row.id));
+  const allSelected = selectable.length > 0 && selected.length === selectable.length;
+  const toConfirm = logs.filter(log => confirmIds.includes(log.id));
+
+  function toggleRow(id: string) {
+    const next = new Set(selected.map(row => row.id));
+    if (!next.delete(id)) next.add(id);
+    setCheckedIds(next);
+  }
+
+  function toggleAll() {
+    setCheckedIds(new Set(allSelected ? [] : selectable.map(row => row.id)));
+  }
 
   function taskLabel(log: Pick<TimeLog, "projectId" | "taskId">) {
     if (!log.taskId) return "General task";
@@ -79,13 +98,33 @@ export function TimeLogsView({ logs, projects, onLog, onAction, busy, lockedWeek
           <button type="button" className={primary} onClick={onLog}><Plus size={15} /> Log Time</button>
         </div>
       </div>
+      {selected.length > 0 && (
+        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-y border-secondary/15 bg-white px-4 py-2 dark:bg-slate-900">
+          <p role="status" className="text-sm font-medium">{selected.length} selected</p>
+          <button type="button" disabled={busy} className={`${control} border-red-300 text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40`} onClick={() => setConfirmIds(selected.map(row => row.id))}><Trash2 size={15} /> Delete selected</button>
+          <button type="button" className={control} onClick={() => setCheckedIds(new Set())}>Clear selection</button>
+        </div>
+      )}
       <div role="region" aria-label="Detailed time logs table" tabIndex={0} className="relative overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-secondary">
         <table className="w-full min-w-[820px] text-left text-sm">
-          <thead className="bg-secondary/8 text-xs uppercase text-gray-600 dark:text-gray-300"><tr>{["Date & log in / out", "Task description", "Assigned by", "Project & task", "Task status", "Total hours", "Action"].map(heading => <th scope="col" className="px-4 py-3 font-semibold" key={heading}>{heading}</th>)}</tr></thead>
+          <thead className="bg-secondary/8 text-xs uppercase text-gray-600 dark:text-gray-300"><tr><th scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">
+            <label className="inline-flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                className="size-4 accent-secondary"
+                checked={allSelected}
+                ref={input => { if (input) input.indeterminate = selected.length > 0 && !allSelected; }}
+                disabled={busy || !selectable.length}
+                onChange={toggleAll}
+              />
+              Select all
+            </label>
+          </th>{["Date & log in / out", "Task description", "Assigned by", "Project & task", "Task status", "Total hours", "Action"].map(heading => <th scope="col" className="px-4 py-3 font-semibold" key={heading}>{heading}</th>)}</tr></thead>
           <tbody className="divide-y divide-secondary/10">
             {rows.map(row => {
-              const locked = lockedWeeks.has(getDateKey(getWeekStart(new Date(`${row.date}T00:00:00`))));
+              const locked = isLocked(row);
               return <tr className="hover:bg-secondary/5" key={row.id}>
+                <td className="px-4 py-3"><input type="checkbox" className="size-4 cursor-pointer accent-secondary disabled:cursor-not-allowed" aria-label={`Select time log for ${row.description}`} checked={!locked && checkedIds.has(row.id)} disabled={busy || locked} onChange={() => toggleRow(row.id)} /></td>
                 <td className="whitespace-nowrap px-4 py-3"><p className="font-medium">{formatDate(row.date)}</p><p className={muted}>{row.startTime && row.endTime ? `${row.startTime} – ${row.endTime}` : "Duration"} · {row.location}</p></td>
                 <td className="max-w-72 px-4 py-3">{row.description}</td>
                 <td className="px-4 py-3">{row.assignedBy}</td>
@@ -93,18 +132,27 @@ export function TimeLogsView({ logs, projects, onLog, onAction, busy, lockedWeek
                 <td className="px-4 py-3"><span className={`whitespace-nowrap rounded-md px-2 py-1 text-xs ${row.taskStatus === "In Review" ? "bg-amber-100 text-amber-900" : "bg-secondary/12 text-secondary"}`}>{row.taskStatus}</span></td>
                 <td className="whitespace-nowrap px-4 py-3 font-mono">{row.hours.toFixed(1)} h</td>
                 <td className="px-4 py-3">
-                  {locked ? <span className={muted}>Locked</span> : remove === row.id ? (
-                    <div className="flex gap-2"><button type="button" className={control} disabled={busy} onClick={() => { onAction({ action: "delete", id: row.id }, "Time log deleted."); setRemove(null); }}>Delete</button><button type="button" className={control} onClick={() => setRemove(null)}>Cancel</button></div>
-                  ) : (
-                    <button type="button" className={control} aria-label={`Delete time log for ${row.description}`} onClick={() => setRemove(row.id)}><Trash2 size={15} /></button>
+                  {locked ? <span className={muted}>Locked</span> : (
+                    <button type="button" className={control} disabled={busy} aria-label={`Delete time log for ${row.description}`} onClick={() => setConfirmIds([row.id])}><Trash2 size={15} /></button>
                   )}
                 </td>
               </tr>;
             })}
-            {!rows.length && <tr><td className="px-4 py-8 text-center text-gray-600 dark:text-gray-400" colSpan={7}>No time logs match these filters.</td></tr>}
+            {!rows.length && <tr><td className="px-4 py-8 text-center text-gray-600 dark:text-gray-400" colSpan={8}>No time logs match these filters.</td></tr>}
           </tbody>
         </table>
       </div>
+      <ConfirmDialog
+        open={toConfirm.length > 0}
+        onOpenChange={open => { if (!open) setConfirmIds([]); }}
+        title={toConfirm.length === 1 ? "Delete this time log?" : `Delete ${toConfirm.length} time logs?`}
+        description={toConfirm.length === 1
+          ? `${formatDate(toConfirm[0].date)} · ${toConfirm[0].hours.toFixed(1)} h · ${toConfirm[0].description}. This cannot be undone.`
+          : `${toConfirm.reduce((total, log) => total + log.hours, 0).toFixed(1)} logged hours will be removed. This cannot be undone.`}
+        confirmLabel={toConfirm.length === 1 ? "Delete" : `Delete ${toConfirm.length} logs`}
+        destructive
+        onConfirm={() => onDelete(toConfirm.map(log => log.id))}
+      />
     </section>
   );
 }
@@ -167,6 +215,8 @@ export function TeamApprovalsView({ role, approvals, approvalEntries, approvalEn
 }) {
   const [revision, setRevision] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [reopening, setReopening] = useState<string | null>(null);
+  const [reopenNote, setReopenNote] = useState("");
   const [queue, setQueue] = useState<ApprovalQueue>("all");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const pending = approvals.filter(s => s.status === "Pending").length;
@@ -189,7 +239,7 @@ export function TeamApprovalsView({ role, approvals, approvalEntries, approvalEn
   function isActionable(sheet: Approval) {
     const actions = sheet.availableActions?.map(action => action.toUpperCase());
     return actions
-      ? actions.includes("APPROVE") || actions.includes("REQUEST_REVISION") || actions.includes("RETURN")
+      ? ["APPROVE", "OVERRIDE_APPROVE", "REQUEST_REVISION", "RETURN"].some(action => actions.includes(action))
       : sheet.status === "Pending";
   }
 
@@ -284,24 +334,39 @@ export function TeamApprovalsView({ role, approvals, approvalEntries, approvalEn
         const canRequestRevision = sheet.status === "Pending" && (actions
           ? actions.some(action => action === "REQUEST_REVISION" || action === "RETURN")
           : true);
+        const canReopen = actions?.includes("REOPEN") ?? false;
         const stage = sheet.stage?.toUpperCase();
-        // The reviewer role determines the action label. A PM forwards a team
+        const approveEffect = sheet.approveEffect?.toUpperCase();
+        // A sheet that was sent back can only be finalized with the Super Admin's
+        // override (POST /timesheets/{id}/approve with override: true).
+        const override = approveEffect === "OVERRIDE" ||
+          (Boolean(actions?.includes("OVERRIDE_APPROVE")) && !actions?.includes("APPROVE")) ||
+          (role === "super_admin" && sheet.status === "Changes Requested");
+        // The backend's approve_effect says what Approve does for this viewer.
+        // Without it, the reviewer role determines the label. A PM forwards a team
         // member's submission; a Super Admin reviews the item already in their
         // queue, so it must never say it is sending it to a Super Admin again.
-        const approvalLabel = role === "project_manager"
-          ? "Approve & Send to Super Admin"
-          : role === "super_admin"
-            ? sheet.status === "Changes Requested" ? "Override & Approve" : "Approve"
-            : role === "hr_manager" && stage === "HR_REVIEW"
-              ? "Final Approve & Lock"
-              : stage === "PM_REVIEW"
-                ? "Approve & Send to Super Admin"
-                : "Approve";
-        const approvalMessage = role === "project_manager"
-          ? `Approved ${sheet.name}'s timesheet and sent it for Super Admin review.`
-          : role === "super_admin"
-            ? `Approved ${sheet.name}'s timesheet.`
-            : `Finalized ${sheet.name}'s timesheet.`;
+        const sendsToSuperAdmin = approveEffect === "SEND_TO_HR" || (!approveEffect && role === "project_manager");
+        const approvalLabel = override
+          ? "Override & Finalize"
+          : sendsToSuperAdmin
+            ? "Approve & Send to Super Admin"
+            : approveEffect === "FINALIZE"
+              ? "Approve & Finalize"
+              : role === "super_admin"
+                ? "Approve"
+                : role === "hr_manager" && stage === "HR_REVIEW"
+                  ? "Final Approve & Lock"
+                  : stage === "PM_REVIEW"
+                    ? "Approve & Send to Super Admin"
+                    : "Approve";
+        const approvalMessage = override
+          ? `Override approved and finalized ${sheet.name}'s timesheet.`
+          : sendsToSuperAdmin
+            ? `Approved ${sheet.name}'s timesheet and sent it for Super Admin review.`
+            : role === "super_admin"
+              ? `Approved ${sheet.name}'s timesheet.`
+              : `Finalized ${sheet.name}'s timesheet.`;
         const currentQueue = queueFor(sheet);
         const weekEnd = getDateKey(addDays(new Date(`${sheet.week}T00:00:00`), 6));
         const hrStepLabel = sheet.status === "Approved" ? "HR Finalized" : "HR Finalization";
@@ -339,8 +404,9 @@ export function TeamApprovalsView({ role, approvals, approvalEntries, approvalEn
             </div>
             <div className="flex flex-wrap items-center gap-3">
               {canRequestRevision && <button type="button" className={control} aria-expanded={revision === sheet.id} onClick={() => { setRevision(revision === sheet.id ? null : sheet.id); setNote(""); }}>Request Revision</button>}
-              {canApprove && <button type="button" disabled={busy} className={primary} onClick={() => onAction({ action: "review", id: sheet.id, decision: "Approved" }, approvalMessage)}>
-                <Check size={15} aria-hidden /> {finalizesPayroll && stage === "HR_REVIEW" ? "Finalize Payroll" : approvalLabel}
+              {canReopen && <button type="button" className={control} aria-expanded={reopening === sheet.id} onClick={() => { setReopening(reopening === sheet.id ? null : sheet.id); setReopenNote(""); }}>Reopen</button>}
+              {canApprove && <button type="button" disabled={busy} className={primary} onClick={() => onAction({ action: "review", id: sheet.id, decision: "Approved", ...(override ? { override: true } : {}) }, approvalMessage)}>
+                <Check size={15} aria-hidden /> {!override && !approveEffect && finalizesPayroll && stage === "HR_REVIEW" ? "Finalize Payroll" : approvalLabel}
               </button>}
               <dl className="flex divide-x divide-secondary/15 rounded-xl border border-secondary/15 bg-white px-1 py-2 dark:bg-slate-900">
                 {([["Total", total, ""], ["Billable", billable, "text-secondary dark:text-green-300"], ["Internal", total - billable, ""]] as const).map(([label, value, tone]) =>
@@ -428,6 +494,11 @@ export function TeamApprovalsView({ role, approvals, approvalEntries, approvalEn
           {revision === sheet.id && canRequestRevision && <form className="mt-3 flex flex-wrap items-start gap-2" onSubmit={event => { event.preventDefault(); onAction({ action: "review", id: sheet.id, decision: "Changes Requested", note }, `Requested a revision from ${sheet.name}.`); setRevision(null); setNote(""); }}>
             <textarea aria-label="Revision note" className={`${control} min-w-48 flex-1 bg-white dark:bg-slate-900`} value={note} onChange={e => setNote(e.target.value)} required minLength={3} maxLength={1000} placeholder="Explain what needs to change" />
             <button type="submit" className={primary} disabled={note.trim().length < 3 || busy}>Send Revision Note</button>
+          </form>}
+
+          {reopening === sheet.id && canReopen && <form className="mt-3 flex flex-wrap items-start gap-2" onSubmit={event => { event.preventDefault(); onAction({ action: "reopen", id: sheet.id, note: reopenNote.trim() }, `Reopened ${sheet.name}'s timesheet.`); setReopening(null); setReopenNote(""); }}>
+            <textarea aria-label="Reason for reopening" className={`${control} min-w-48 flex-1 bg-white dark:bg-slate-900`} value={reopenNote} onChange={e => setReopenNote(e.target.value)} required minLength={3} maxLength={1000} placeholder="Explain why this approved week is being reopened" />
+            <button type="submit" className={primary} disabled={reopenNote.trim().length < 3 || busy}>Reopen Timesheet</button>
           </form>}
 
           {reviewHistory.length > 0 && <ol aria-label={`Review history for ${sheet.name}`} className="mt-4 space-y-2 border-t border-secondary/10 pt-3 text-sm">

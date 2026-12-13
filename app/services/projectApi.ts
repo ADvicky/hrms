@@ -191,6 +191,32 @@ export function updateProject(
   });
 }
 
+/** PATCH /projects/{id}/status: allowed for the Super Admin or the project's lead in any status. */
+export function updateProjectStatus(
+  id: string,
+  status: Project["status"],
+): Promise<Project> {
+  return request<Project>(`${API_URL}/${encodeURIComponent(id)}/status`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
+}
+
+/** Preview of the code the backend will assign to the next project. */
+export function getNextProjectCode(): Promise<{ code: string }> {
+  return request<{ code: string }>(`${API_URL}/next-code`, {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
+export function getProjectTasks(projectId: string): Promise<ProjectTaskApiResponse[]> {
+  return request<ProjectTaskApiResponse[]>(
+    `${API_URL}/${encodeURIComponent(projectId)}/tasks`,
+    { method: "GET", cache: "no-store" },
+  );
+}
+
 export function addProjectTask(
   projectId: string,
   task: ProjectTaskInput,

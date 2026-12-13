@@ -1,23 +1,12 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { useSession } from "next-auth/react";
-
-import { useProjectSummary } from "@/app/hook/useProjects";
 import { useTimesheetDashboard } from "@/app/hook/useTimesheetDashboard";
-import { getTimesheetActivity } from "@/app/services/timesheetActivity";
-import { getDateKey, getOfficeDate, getWeekStart } from "@/app/utils/timesheetUtils";
+import type { DashboardKpi } from "@/app/type/timesheetDashboard";
+import { getDateKey, getOfficeDate } from "@/app/utils/timesheetUtils";
 
-type MetricCard = {
-  id: string;
-  title: string;
-  value: string;
-  denominator?: string;
-  detail: string;
-  detailClassName: string;
-  color: string;
-  sparkline: number[];
-};
+const formatValue = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+const cardColors = ["#20834b", "#e67e00", "#2864f0", "#7c3aed"];
+const alertColor = "#ef3038";
 
 function Sparkline({ values, color, id }: { values: number[]; color: string; id: string }) {
   const width = 120;
@@ -52,94 +41,38 @@ function Sparkline({ values, color, id }: { values: number[]; color: string; id:
   );
 }
 
-function Metric({ card, last }: { card: MetricCard; last: boolean }) {
+function Metric({ kpi, index }: { kpi: DashboardKpi; index: number }) {
   return (
-    <article className={`grid min-h-[142px] min-w-0 grid-cols-1 content-between gap-2 px-6 py-5 sm:grid-cols-[minmax(0,1fr)_120px] ${last ? "" : "border-b border-secondary/15 sm:border-r xl:border-b-0"}`}>
-      <h2 className="col-span-1 text-sm font-medium text-slate-700 sm:col-span-2">{card.title}</h2>
+    <article className="grid min-h-[142px] min-w-0 grid-cols-1 content-between gap-2 bg-white px-6 py-5 sm:grid-cols-[minmax(0,1fr)_120px]">
+      <h2 className="col-span-1 text-sm font-medium text-slate-700 sm:col-span-2">{kpi.label}</h2>
       <div className="flex min-w-0 items-center gap-2 self-center">
-        <span className="text-3xl font-semibold leading-none tracking-tight text-slate-950">{card.value}</span>
-        {card.denominator !== undefined && <span className="text-sm text-slate-700">/ {card.denominator}</span>}
+        <span className="text-3xl font-semibold leading-none tracking-tight text-slate-950">{formatValue.format(kpi.value)}</span>
+        {kpi.of !== null && <span className="text-sm text-slate-700">/ {formatValue.format(kpi.of)}</span>}
       </div>
-      <div className="flex items-center justify-end sm:row-span-2 sm:row-start-2">
-        <Sparkline values={card.sparkline} color={card.color} id={card.id} />
+      <div className="flex items-center justify-end sm:col-start-2 sm:row-span-2 sm:row-start-2">
+        {kpi.trend.length > 0 && (
+          <Sparkline values={kpi.trend} color={kpi.alert ? alertColor : cardColors[index % cardColors.length]} id={kpi.key} />
+        )}
       </div>
-      <p className={`text-sm ${card.detailClassName}`}>{card.detail}</p>
+      <p className={`text-sm ${kpi.alert ? "text-red-600" : "text-slate-700"}`}>{kpi.caption}</p>
     </article>
   );
 }
 
 export default function KpCard() {
-  const { data: session, status } = useSession();
-  const today = getOfficeDate();
-  const dateKey = getDateKey(today);
-  const weekStartKey = getDateKey(getWeekStart(today));
-  const workforce = useTimesheetDashboard(dateKey);
-  const projectSummary = useProjectSummary();
-  const activity = useQuery({
-    queryKey: ["timesheet-activity", session?.user?.id, weekStartKey],
-    queryFn: () => getTimesheetActivity(weekStartKey),
-    enabled: status === "authenticated",
-    retry: false,
-  });
+  const { data, isError } = useTimesheetDashboard(getDateKey(getOfficeDate()));
 
-  const departments = workforce.data?.departments ?? [];
-  const onSite = departments.reduce((total, department) => total + department.onSite, 0);
-  const remote = departments.reduce((total, department) => total + department.remote, 0);
-  const present = onSite + remote;
-  const headcount = departments.reduce((total, department) => total + department.headcount, 0);
-  const approvals = activity.data?.approvals ?? [];
-  const pendingApprovals = approvals.filter((approval) => approval.status === "Pending");
-  const approvalsTotal = activity.data?.approvalTotal ?? approvals.length;
-  const approvalHours = pendingApprovals.reduce(
-    (total, approval) => total + approval.projects.reduce((hours, project) => hours + project.hours, 0),
-    0,
-  );
-  const summary = projectSummary.data;
-
-  const cards: MetricCard[] = [
-    {
-      id: "workforce-present",
-      title: "Workforce Present",
-      value: workforce.isPending || workforce.isError ? "—" : String(present),
-      denominator: workforce.isPending || workforce.isError ? "—" : String(headcount),
-      detail: workforce.isPending || workforce.isError ? "Workforce data unavailable" : `${onSite} On-Site · ${remote} Remote`,
-      detailClassName: "text-emerald-700",
-      color: "#20834b",
-      sparkline: departments.map((department) => department.onSite + department.remote),
-    },
-    {
-      id: "timesheet-approvals",
-      title: "Timesheet Approvals",
-      value: activity.isPending || activity.isError ? "—" : String(pendingApprovals.length),
-      denominator: activity.isPending || activity.isError ? "—" : String(approvalsTotal),
-      detail: activity.isPending || activity.isError ? "Approval data unavailable" : `${approvalHours.toFixed(1)}h awaiting review`,
-      detailClassName: "text-amber-700",
-      color: "#e67e00",
-      sparkline: pendingApprovals.map((approval) => approval.projects.reduce((hours, project) => hours + project.hours, 0)),
-    },
-    {
-      id: "leave-requests",
-      title: "Leave Requests",
-      value: "3",
-      detail: "5.0 days open",
-      detailClassName: "text-slate-700",
-      color: "#2864f0",
-      sparkline: [4, 3, 2, 3],
-    },
-    {
-      id: "active-projects",
-      title: "Active Projects",
-      value: projectSummary.isPending || projectSummary.isError ? "—" : String(summary?.active_projects ?? 0),
-      detail: projectSummary.isPending || projectSummary.isError ? "Project data unavailable" : `${summary?.at_risk ?? 0} At Risk`,
-      detailClassName: projectSummary.isPending || projectSummary.isError ? "text-slate-600" : "text-red-600",
-      color: "#ef3038",
-      sparkline: summary ? [summary.planning, summary.on_track, summary.active_projects, summary.at_risk] : [],
-    },
-  ];
+  if (!data?.kpis.length) {
+    return (
+      <p role="status" className="grid min-h-[142px] place-items-center rounded-2xl border border-[#dceee1] bg-white px-6 text-sm text-slate-700">
+        {isError ? "KPI data unavailable." : data ? "No KPIs for your role." : "Loading KPIs…"}
+      </p>
+    );
+  }
 
   return (
-    <section aria-label="Workforce and project KPIs" className="grid w-full min-w-0 grid-cols-1 overflow-hidden rounded-2xl border border-[#dceee1] bg-white sm:grid-cols-2 xl:grid-cols-4">
-      {cards.map((card, index) => <Metric key={card.id} card={card} last={index === cards.length - 1} />)}
+    <section aria-label="Workforce and project KPIs" className="grid w-full min-w-0 grid-cols-1 gap-px overflow-hidden rounded-2xl border border-[#dceee1] bg-[#dceee1] sm:grid-cols-2 xl:grid-cols-4">
+      {data.kpis.map((kpi, index) => <Metric key={kpi.key} kpi={kpi} index={index} />)}
     </section>
   );
 }

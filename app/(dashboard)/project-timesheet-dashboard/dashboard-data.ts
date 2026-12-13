@@ -10,7 +10,7 @@ import { addDays, getDateKey, getOfficeDate, getWeekDays } from "@/app/utils/tim
 export const dailyGoal = defaultDailyGoal;
 export const weeklyGoal = defaultWeeklyGoal;
 
-export type { CadenceDay, CumulativeDay, WorkforceDepartment } from "@/app/type/timesheetDashboard";
+export type { CadenceDay, CumulativeDay } from "@/app/type/timesheetDashboard";
 
 export { getOfficeDate };
 
@@ -40,12 +40,19 @@ export function emptyDashboardForDate(date: Date): TimesheetDashboard {
   return {
     dailyGoal,
     weeklyGoal,
+    clock: { state: "NOT_CLOCKED_IN", workMode: null, plannedMode: null, checkIn: null, checkOut: null },
+    kpis: [],
     days,
     cadence,
     weekLabel: `${dateLabel.format(weekDays[0])} – ${dateLabel.format(addDays(weekDays[0], 6))}`,
     todayHours: 0,
     weeklyHours: 0,
+    allocation: [],
+    budgets: [],
+    reviewQueue: null,
     reviewRows: [],
+    presence: null,
+    headcounts: [],
     departments: [],
   };
 }

@@ -3,7 +3,7 @@ import { FolderKanban, Pencil, Trash2 } from "lucide-react";
 import type { Project, ProjectViewProps } from "../../type/projectTypes";
 import ProjectPagination from "./ProjectPagination";
 
-import { getBudgetPercentage, getInitials, statusConfig } from "@/app/utils/projectUtils";
+import { getBudgetPercentage, getInitials, projectAllows, statusConfig } from "@/app/utils/projectUtils";
 
 interface ProjectGridViewProps extends ProjectViewProps {
   onEditProject?: (project: Project) => void;
@@ -278,7 +278,7 @@ function ProjectGridView({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
-                  {onDeleteProject && (
+                  {onDeleteProject && projectAllows(project, "canDelete") && (
                     <button
                       type="button"
                       aria-label={`Delete project ${project.name}`}
@@ -299,7 +299,7 @@ function ProjectGridView({
                       
                     </button>
                   )}
-                  {onEditProject && <button
+                  {onEditProject && projectAllows(project, "canEdit") && <button
                     type="button"
                     aria-label={`Edit ${project.name}`}
                     className="flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary/10 dark:text-emerald-300"

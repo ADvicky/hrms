@@ -288,6 +288,15 @@ export interface Project {
   workPackages?: WorkPackage[];
   teamMembers?: TeamMember[];
   governance?: TimesheetGovernance;
+  /** What the signed-in viewer may do, as computed by the backend. Absent for demo data. */
+  permissions?: ProjectPermissions;
+}
+
+/** Backend `can_edit`, `can_change_status` and `can_delete` flags for one project. */
+export interface ProjectPermissions {
+  canEdit: boolean;
+  canChangeStatus: boolean;
+  canDelete: boolean;
 }
 
 
@@ -332,7 +341,7 @@ export interface ProjectSummary {
 
 export type CreateProjectInput = Omit<
   Project,
-  "id" | "loggedHours"
+  "id" | "loggedHours" | "permissions"
 >;
 
 export interface SaveProjectDraftInput {

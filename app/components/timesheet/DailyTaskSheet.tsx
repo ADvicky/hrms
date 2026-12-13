@@ -1200,7 +1200,7 @@ import {
 } from "@/app/utils/timesheetUtils";
 
 import {
-  calculateTaskHours,
+  getEntryHours,
   getTaskTotal,
   getProjectCount,
 } from "@/app/utils/dailyTaskUtils";
@@ -1221,6 +1221,8 @@ interface DailyTaskSheetProps {
   selectedDay: number;
 
   onDayChange: (day: number) => void;
+  /** Copies the previous day's saved entries on the server (POST /time-entries/copy-day). */
+  onCopyPreviousDay?: (date: string) => void;
   readOnly?: boolean;
 }
 
@@ -1284,6 +1286,7 @@ export default function DailyTaskSheet({
   selectedWeek,
   selectedDay,
   onDayChange,
+  onCopyPreviousDay,
   readOnly = false,
 }: DailyTaskSheetProps) {
 
@@ -1436,6 +1439,11 @@ export default function DailyTaskSheet({
 
   function handleCopyYesterday() {
 
+    if (onCopyPreviousDay) {
+      onCopyPreviousDay(selectedDate);
+      return;
+    }
+
     const yesterday = new Date(
       dates[selectedDay]
     );
@@ -1495,10 +1503,7 @@ export default function DailyTaskSheet({
         entry.status,
         entry.logout,
 
-        calculateTaskHours(
-          entry.login,
-          entry.logout
-        ).toFixed(1),
+        getEntryHours(entry).toFixed(1),
 
       ]
     );
@@ -2082,10 +2087,7 @@ export default function DailyTaskSheet({
                       );
 
                       const hours =
-                        calculateTaskHours(
-                          entry.login,
-                          entry.logout
-                        );
+                        getEntryHours(entry);
 
                       return (
 

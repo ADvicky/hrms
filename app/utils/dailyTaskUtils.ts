@@ -25,15 +25,19 @@ export function calculateTaskHours(
   return Math.max(0, (end - start) / 60);
 }
 
+/** Hours from the time range, or the saved duration when the entry has no times. */
+export function getEntryHours(
+  { login, logout, durationHours }: Pick<DailyTaskEntry, "login" | "logout" | "durationHours">
+): number {
+  return !login && !logout ? durationHours ?? 0 : calculateTaskHours(login, logout);
+}
+
 export function getTaskTotal(
   entries: DailyTaskEntry[]
 ): number {
   return entries.reduce(
     (total, entry) =>
-      total + calculateTaskHours(
-        entry.login,
-        entry.logout
-      ),
+      total + getEntryHours(entry),
     0
   );
 }

@@ -18,7 +18,7 @@ import {
   type TimeLogInput,
 } from "@/app/type/timesheetActivity";
 import type { TaskStatus, TimesheetRow, WorkMode } from "@/app/type/timesheetTypes";
-import { calculateTaskHours } from "@/app/utils/dailyTaskUtils";
+import { calculateTaskHours, getEntryHours } from "@/app/utils/dailyTaskUtils";
 import { addDays, getDateKey, getWeekStart } from "@/app/utils/timesheetUtils";
 import { canReviewTimesheets, getTimesheetRole, timesheetRoles } from "@/lib/auth/timesheetRoles";
 import { withAuthApi } from "@/lib/middleware/withAuthApi";
@@ -80,6 +80,9 @@ type BackendTimesheet = {
   revision_note?: string | null;
   reviewer_comment?: string | null;
   review_comment?: string | null;
+  available_actions?: string[];
+  approve_effect?: string | null;
+  warnings?: string[];
 };
 type BackendApproval = {
   id: string;
@@ -93,6 +96,7 @@ type BackendApproval = {
   submitted_at: string | null;
   note: string | null;
   available_actions: string[];
+  approve_effect?: string | null;
   history?: unknown[];
   review_history?: unknown[];
   revision_note?: string | null;
@@ -234,9 +238,10 @@ function mapTimeEntry(entry: BackendTimeEntry): TimeLog {
   };
 }
 
-function mapDailyEntry(entry: BackendTimeEntry): DailyTaskEntry | null {
-  // The daily task editor stores a time range. Duration-only backend logs remain in the log table.
-  if (!entry.start_time || !entry.end_time) return null;
+function mapDailyEntry(entry: BackendTimeEntry): DailyTaskEntry {
+  // An entry can be saved with hours only (start_time and end_time null), for
+  // example by copy-day. Keep its hours so the daily sheet still shows it.
+  const hasTimes = Boolean(entry.start_time && entry.end_time);
   return {
     id: entry.id,
     date: entry.work_date,
@@ -247,8 +252,9 @@ function mapDailyEntry(entry: BackendTimeEntry): DailyTaskEntry | null {
     status: frontendTaskStatus(entry.task_status),
     mode: frontendWorkMode(entry.work_mode),
     billable: entry.is_billable,
-    login: entry.start_time.slice(0, 5),
-    logout: entry.end_time.slice(0, 5),
+    login: hasTimes ? entry.start_time!.slice(0, 5) : "",
+    logout: hasTimes ? entry.end_time!.slice(0, 5) : "",
+    ...(hasTimes ? {} : { durationHours: entry.hours }),
   };
 }
 
@@ -302,6 +308,8 @@ function summarizeSheet(sheet: BackendTimesheet, ownerId: string): Approval {
     ...(reviewHistory.length ? { reviewHistory } : {}),
     ...(latestReview?.actorName ? { reviewedBy: latestReview.actorName } : {}),
     ...(latestReview?.createdAt ? { reviewedAt: latestReview.createdAt } : {}),
+    ...(sheet.available_actions ? { availableActions: sheet.available_actions } : {}),
+    ...(sheet.approve_effect ? { approveEffect: sheet.approve_effect } : {}),
     projects: [...projects.values()],
   };
 }
@@ -322,6 +330,7 @@ function mapApproval(item: BackendApproval): Approval {
     status,
     stage: item.stage,
     availableActions: item.available_actions,
+    ...(item.approve_effect ? { approveEffect: item.approve_effect } : {}),
     ...(weeklyNote ? { note: weeklyNote } : {}),
     ...(revisionNote ? { revisionNote } : {}),
     ...(reviewHistory.length ? { reviewHistory } : {}),
@@ -440,6 +449,7 @@ function mapHistoryRecord(value: unknown): Approval | null {
     status,
     ...(typeof value.stage === "string" ? { stage: value.stage } : {}),
     ...(availableActions ? { availableActions } : {}),
+    ...(typeof value.approve_effect === "string" ? { approveEffect: value.approve_effect } : {}),
     ...(weeklyNote ? { note: weeklyNote } : {}),
     ...(revisionNote ? { revisionNote } : {}),
     ...(reviewHistory.length ? { reviewHistory } : {}),
@@ -571,6 +581,9 @@ const getPythonActivity = withAuthApi(async (request, context) => {
   }
   const mappedApprovals = [...backendApprovalsById.values()].map(mapApproval);
   const isSuperAdmin = getTimesheetRole(context.role) === "super_admin";
+  // A sheet sent back for revision can only be finalized by the Super Admin's
+  // "Override & Finalize" (POST /timesheets/{id}/approve with override: true).
+  const superAdminOverride = { availableActions: ["OVERRIDE_APPROVE"], approveEffect: "OVERRIDE" };
   const revisionHistory = historySubmissions.filter(sheet => sheet.status === "Changes Requested");
   const sameTimesheet = (left: Approval, right: Approval) =>
     (left.id === right.id && left.id !== left.week && right.id !== right.week) ||
@@ -579,7 +592,7 @@ const getPythonActivity = withAuthApi(async (request, context) => {
     const history = historySubmissions.find(item => sameTimesheet(sheet, item));
     if (!history) {
       return sheet.status === "Changes Requested" && isSuperAdmin && !sheet.availableActions?.length
-        ? { ...sheet, availableActions: ["APPROVE"] }
+        ? { ...sheet, ...superAdminOverride }
         : sheet;
     }
     const status = sheet.status === "Pending" && history.status !== "Pending"
@@ -594,9 +607,11 @@ const getPythonActivity = withAuthApi(async (request, context) => {
       reviewHistory: history.reviewHistory?.length ? history.reviewHistory : sheet.reviewHistory,
       projects: sheet.projects.length ? sheet.projects : history.projects,
       stage: sheet.stage ?? history.stage ?? "PM_REVIEW",
-      availableActions: sheet.availableActions?.length
-        ? sheet.availableActions
-        : status === "Changes Requested" && isSuperAdmin ? ["APPROVE"] : history.availableActions,
+      ...(sheet.availableActions?.length
+        ? { availableActions: sheet.availableActions, approveEffect: sheet.approveEffect ?? history.approveEffect }
+        : status === "Changes Requested" && isSuperAdmin
+          ? superAdminOverride
+          : { availableActions: history.availableActions, approveEffect: sheet.approveEffect ?? history.approveEffect }),
     };
   });
   if (isSuperAdmin) {
@@ -605,7 +620,7 @@ const getPythonActivity = withAuthApi(async (request, context) => {
       approvalCards.push({
         ...sheet,
         stage: sheet.stage ?? "PM_REVIEW",
-        availableActions: sheet.availableActions?.length ? sheet.availableActions : ["APPROVE"],
+        ...(sheet.availableActions?.length ? { availableActions: sheet.availableActions } : superAdminOverride),
       });
     }
   }
@@ -683,7 +698,6 @@ const getPythonActivity = withAuthApi(async (request, context) => {
 
   for (const backendLog of backendLogs) {
     const entry = mapDailyEntry(backendLog);
-    if (!entry) continue;
     const week = weekOf(entry.date);
     const draft = drafts.get(week) ?? { week, rows: [], entries: [] };
     draft.entries.push(entry);
@@ -795,11 +809,12 @@ function isDraft(value: unknown): value is TimesheetDraft {
       entry.date >= draft.week! && entry.date <= weekEnd && typeof entry.projectId === "string" &&
       typeof entry.taskId === "string" && typeof entry.description === "string" &&
       typeof entry.assignedBy === "string" && typeof entry.billable === "boolean" &&
-      typeof entry.login === "string" && typeof entry.logout === "string");
+      typeof entry.login === "string" && typeof entry.logout === "string" &&
+      (entry.durationHours === undefined || Number.isFinite(entry.durationHours)));
 }
 
 function mapDraftEntry(entry: DailyTaskEntry): BackendTimeEntryInput {
-  const hours = calculateTaskHours(entry.login, entry.logout);
+  const hours = getEntryHours(entry);
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   return {
     work_date: entry.date,
@@ -828,9 +843,10 @@ async function resolveAssignedById(projectId: string, name: string, accessToken:
 function validateDailyEntries(draft: TimesheetDraft) {
   const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
   for (const entry of draft.entries) {
-    const hours = calculateTaskHours(entry.login, entry.logout);
-    if (entry.description.trim().length < 10 || !entry.projectId || !entry.login || !entry.logout ||
-      !timePattern.test(entry.login) || !timePattern.test(entry.logout) || hours <= 0 || hours > 24) {
+    const hours = getEntryHours(entry);
+    const durationOnly = !entry.login && !entry.logout && entry.durationHours !== undefined;
+    if (entry.description.trim().length < 10 || !entry.projectId ||
+      (!durationOnly && (!timePattern.test(entry.login) || !timePattern.test(entry.logout))) || hours <= 0 || hours > 24) {
       return "The backend only saves completed daily entries. Add a project, a 10-character description, and a valid start and end time before saving.";
     }
   }
@@ -847,8 +863,7 @@ async function saveDailyEntries(draft: TimesheetDraft, accessToken: string) {
   const retainedIds = new Set(draft.entries.map(entry => entry.id));
 
   for (const entry of existing) {
-    // Duration-only time entries are not represented in the daily editor, so leave those intact.
-    if (entry.start_time && entry.end_time && !retainedIds.has(entry.id)) {
+    if (!retainedIds.has(entry.id)) {
       await deletePyApi(`${timeEntriesEndpoint}/${encodeURIComponent(entry.id)}`, accessToken);
     }
   }
@@ -1003,23 +1018,10 @@ const postPythonActivity = withAuthApi(async (request, context) => {
       input,
       context.accessToken,
     );
-    const dailyEntry = mapDailyEntry(savedEntry) ?? {
-      id: savedEntry.id,
-      date: entry.date,
-      projectId: entry.projectId,
-      taskId: entry.taskId ?? "",
-      description: entry.description.trim(),
-      assignedBy: entry.assignedBy,
-      status: entry.taskStatus,
-      mode: entry.location,
-      billable: savedEntry.is_billable,
-      login: startTime,
-      logout: endTime,
-    };
     return NextResponse.json({
       saved: true,
       log: mapTimeEntry(savedEntry),
-      dailyEntry,
+      dailyEntry: mapDailyEntry(savedEntry),
     });
   }
 
@@ -1031,7 +1033,7 @@ const postPythonActivity = withAuthApi(async (request, context) => {
   }
 
   if (body.action === "review") {
-    const review = body as { id?: unknown; decision?: unknown; note?: unknown };
+    const review = body as { id?: unknown; decision?: unknown; note?: unknown; override?: unknown };
     if (typeof review.id !== "string" || !review.id ||
       (review.decision !== "Approved" && review.decision !== "Changes Requested")) {
       return NextResponse.json({ message: "Choose a valid timesheet review action." }, { status: 400 });
@@ -1043,13 +1045,73 @@ const postPythonActivity = withAuthApi(async (request, context) => {
       }
       await postPyApi(`${timesheetsEndpoint}/${encodeURIComponent(review.id)}/request-revision`, { comment: note }, context.accessToken);
     } else {
+      // override: true is the Super Admin "Override & Finalize" for a sheet that was
+      // sent back (REVISION_REQUESTED or RETURNED_TO_MANAGER); false is the normal approve.
+      const override = review.override === true;
       await postPyApi(
         `${timesheetsEndpoint}/${encodeURIComponent(review.id)}/approve`,
-        { comment: note },
+        { override, ...(note ? { comment: note } : {}) },
         context.accessToken,
       );
     }
     return NextResponse.json({ saved: true });
+  }
+
+  if (body.action === "reopen") {
+    const reopen = body as { id?: unknown; note?: unknown };
+    const note = typeof reopen.note === "string" ? reopen.note.trim() : "";
+    if (typeof reopen.id !== "string" || !reopen.id) {
+      return NextResponse.json({ message: "Choose a timesheet to reopen." }, { status: 400 });
+    }
+    if (note.length < 3 || note.length > 1000) {
+      return NextResponse.json({ message: "Enter a reason between 3 and 1,000 characters." }, { status: 400 });
+    }
+    await postPyApi(
+      `${timesheetsEndpoint}/${encodeURIComponent(reopen.id)}/reopen`,
+      { comment: note },
+      context.accessToken,
+    );
+    return NextResponse.json({ saved: true });
+  }
+
+  if (body.action === "copyLastWeek") {
+    const week = (body as { week?: unknown }).week;
+    if (!isDate(week) || new Date(`${week}T00:00:00`).getDay() !== 1) {
+      return NextResponse.json({ message: "Select a valid Monday for the timesheet week." }, { status: 400 });
+    }
+    const sheet = await getWeekTimesheet(week, context.accessToken);
+    // The sheet has no id until its first row exists; create it from last week instead.
+    const copied = sheet?.id
+      ? await postPyApi<BackendTimesheet>(
+        `${timesheetsEndpoint}/${encodeURIComponent(sheet.id)}/copy-last-week`,
+        undefined,
+        context.accessToken,
+      )
+      : await postPyApi<BackendTimesheet, { week_start: string; source: "COPY_PREVIOUS" }>(
+        timesheetsEndpoint,
+        { week_start: week, source: "COPY_PREVIOUS" },
+        context.accessToken,
+      );
+    return NextResponse.json({ saved: true, warnings: copied?.warnings ?? [] });
+  }
+
+  if (body.action === "copyDay") {
+    const date = (body as { date?: unknown }).date;
+    if (!isDate(date)) {
+      return NextResponse.json({ message: "Select a valid day to copy entries into." }, { status: 400 });
+    }
+    // from_date is left out: the backend copies the latest earlier day (within 7 days) that has entries.
+    const result = await postPyApi<{ from_date: string; copied: number; warnings?: string[] }, { to_date: string }>(
+      `${timeEntriesEndpoint}/copy-day`,
+      { to_date: date },
+      context.accessToken,
+    );
+    return NextResponse.json({
+      saved: true,
+      copied: result.copied,
+      copiedFrom: result.from_date,
+      warnings: result.warnings ?? [],
+    });
   }
 
   if (body.action === "saveDraft") {

@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { addDevelopmentProjectTask } from "@/app/data/developmentProjects";
-import { postPyApi } from "@/app/lib/api/pythonApi";
+import { addDevelopmentProjectTask, getDevelopmentProjectByIdForUser } from "@/app/data/developmentProjects";
+import { getPyApi, postPyApi } from "@/app/lib/api/pythonApi";
 import type { ProjectTaskApiResponse, ProjectTaskInput } from "@/app/type/projectTypes";
-import { withProjectWriteAccess } from "@/lib/auth/projectWriteAccess";
+import { withProjectReadAccess, withProjectWriteAccess } from "@/lib/auth/projectWriteAccess";
 
 const projectsEndpoint = process.env.PYTHON_PROJECTS_ENDPOINT || "projects";
 
@@ -24,6 +24,29 @@ function isValidTaskInput(value: unknown): value is ProjectTaskInput {
     input.estimated_hours >= 0 &&
     typeof input.is_billable === "boolean";
 }
+
+/** GET /projects/{id}/tasks: the project's tasks in their saved order. */
+export const GET = withProjectReadAccess(async (request, context) => {
+  const projectId = getProjectId(request);
+  if (!projectId) return NextResponse.json({ message: "Project id is required." }, { status: 400 });
+
+  const tasks = await getPyApi<ProjectTaskApiResponse[]>(
+    `${projectsEndpoint}/${encodeURIComponent(projectId)}/tasks`,
+    context.accessToken,
+  );
+  return NextResponse.json(tasks, { headers: { "Cache-Control": "private, no-store" } });
+}, async (request, user) => {
+  const project = await getDevelopmentProjectByIdForUser(getProjectId(request), user.userId);
+  if (!project) return NextResponse.json({ message: "Project not found." }, { status: 404 });
+  return NextResponse.json((project.workPackages ?? []).map((task): ProjectTaskApiResponse => ({
+    id: String(task.id),
+    code: task.taskCode,
+    title: task.name,
+    estimated_hours: task.estimatedHours ?? task.hours ?? 0,
+    is_billable: task.billable ?? task.billing === "Billable",
+    status: task.status ?? "NOT_STARTED",
+  })));
+});
 
 export const POST = withProjectWriteAccess(async (request, context) => {
   const projectId = getProjectId(request);

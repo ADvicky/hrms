@@ -25,4 +25,6 @@ export interface DailyTaskEntry {
 
   login: string;
   logout: string;
+  /** Hours of an entry saved without a time range. Ignored once login or logout is filled in. */
+  durationHours?: number;
 }

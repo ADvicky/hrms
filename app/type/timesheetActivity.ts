@@ -24,6 +24,12 @@ export type ActivitySaveResult = {
   saved: true;
   log?: TimeLog;
   dailyEntry?: DailyTaskEntry | null;
+  /** Rows or entries the backend skipped while copying (copy-last-week, copy-day). */
+  warnings?: string[];
+  /** Number of time entries created by copy-day. */
+  copied?: number;
+  /** The day copy-day copied from, YYYY-MM-DD. */
+  copiedFrom?: string;
 };
 export type TimesheetReviewEvent = {
   action: string;
@@ -42,6 +48,8 @@ export type Approval = {
   status: "Pending" | "Approved" | "Changes Requested";
   stage?: string;
   availableActions?: string[];
+  /** What APPROVE does for the viewer: SEND_TO_HR (to the Super Admin), FINALIZE or OVERRIDE. */
+  approveEffect?: string;
   note?: string;
   revisionNote?: string;
   reviewHistory?: TimesheetReviewEvent[];

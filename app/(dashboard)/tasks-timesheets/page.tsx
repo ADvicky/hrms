@@ -2624,7 +2624,8 @@ import type { WeeklyInitialization } from "@/app/components/projectManagement/Cr
 import { RevisionRequestsView, TeamApprovalsView, TimeLogsView } from "@/app/components/timesheet/TimesheetActivityViews";
 import { getTimesheetActivity, saveTimesheetActivity, type ActivityAction } from "@/app/services/timesheetActivity";
 import { formatTimesheetReviewer, isTimesheetLocked, type ActivitySaveResult, type TimesheetActivity } from "@/app/type/timesheetActivity";
-import { calculateTaskHours } from "@/app/utils/dailyTaskUtils";
+import { getEntryHours } from "@/app/utils/dailyTaskUtils";
+import ConfirmDialog from "@/app/components/common/ConfirmDialog";
 import { Clock8, FilePlusCorner, ListChecks, Plus, ShieldCheck, UserRoundCheck, Clock,
   BriefcaseBusiness,
   UsersRound,
@@ -2706,7 +2707,7 @@ function syncDailyTaskHoursToRows(
         previousEntries: [],
         currentEntries: [],
       };
-      const hours = calculateTaskHours(entry.login, entry.logout);
+      const hours = getEntryHours(entry);
       if (source === "previous") {
         group.previousHours += hours;
         group.previousEntries.push(entry);
@@ -2924,7 +2925,7 @@ function syncWeeklyRowsToDailyEntries(
       if (!hoursChanged) continue;
 
       const durations = matchingIndexes.map(index =>
-        Math.round(calculateTaskHours(nextEntries[index].login, nextEntries[index].logout) * 60),
+        Math.round(getEntryHours(nextEntries[index]) * 60),
       );
       const oldTotal = durations.reduce((total, value) => total + value, 0);
       let remainingMinutes = Math.max(matchingIndexes.length, Math.min(1439, Math.round(requestedHours * 60)));
@@ -2991,6 +2992,7 @@ function TaskTimesheet({ requestedDate }: { requestedDate: Date | null }) {
     };
   });
   const [dialog, setDialog] = useState<"log" | "weekly" | null>(null);
+  const [copyRequest, setCopyRequest] = useState<{ type: "week" } | { type: "day"; date: string } | null>(null);
   const [reviewerNote, setReviewerNote] = useState("");
   const [noteAttached, setNoteAttached] = useState(false);
   const [selectedWeek, setSelectedWeek] = useState<Date>(
@@ -3030,21 +3032,57 @@ function TaskTimesheet({ requestedDate }: { requestedDate: Date | null }) {
           return next;
         });
       }
-      if (action.action === "delete") {
-        // A deleted backend time log can still be present in the locally edited
-        // daily draft. Remove it there too so the next save/submit cannot recreate it.
-        setDailyEdits(previous => Object.fromEntries(
-          Object.entries(previous).map(([week, entries]) => [
-            week,
-            entries.filter(entry => entry.id !== action.id),
-          ]),
-        ));
-      }
       if (action.action === "submit") {
         setReviewerNote("");
         setNoteAttached(false);
       }
       if (action.action === "attachNote") setNoteAttached(true);
+      // The backend wrote the copied rows / entries; drop local edits for that
+      // week so the refetched data is shown instead of the stale copy.
+      if (action.action === "copyLastWeek") {
+        setWeeklyEdits(previous => {
+          const next = { ...previous };
+          delete next[action.week];
+          return next;
+        });
+      }
+      if (action.action === "copyDay") {
+        // Daily and weekly edits mirror each other, so drop both for that week.
+        const copiedWeek = getDateKey(getWeekStart(new Date(`${action.date}T00:00:00`)));
+        const withoutCopiedWeek = <T,>(edits: Record<string, T>) => {
+          const next = { ...edits };
+          delete next[copiedWeek];
+          return next;
+        };
+        setDailyEdits(withoutCopiedWeek);
+        setWeeklyEdits(withoutCopiedWeek);
+      }
+      return queryClient.invalidateQueries({ queryKey: ["timesheet-activity"] });
+    },
+  });
+  const deleteLogs = useMutation({
+    // The backend deletes one entry per request. Keep going after a failure so one
+    // rejected log does not block the rest.
+    mutationFn: async (ids: string[]) => {
+      const deleted = new Set<string>();
+      let error = "";
+      for (const id of ids) {
+        try {
+          await saveTimesheetActivity({ action: "delete", id });
+          deleted.add(id);
+        } catch (reason) {
+          error = reason instanceof Error ? reason.message : "Could not delete the time log.";
+        }
+      }
+      return { deleted, total: ids.length, error };
+    },
+    onSuccess: ({ deleted, total, error }) => {
+      // Also drop the logs from unsaved daily edits so the next save cannot recreate them.
+      setDailyEdits(previous => Object.fromEntries(
+        Object.entries(previous).map(([week, entries]) => [week, entries.filter(entry => !deleted.has(entry.id))]),
+      ));
+      if (error) toast.error(total === 1 ? error : `Deleted ${deleted.size} of ${total} time logs.`, total === 1 ? undefined : { description: error });
+      else toast.success(total === 1 ? "Time log deleted." : `${total} time logs deleted.`);
       return queryClient.invalidateQueries({ queryKey: ["timesheet-activity"] });
     },
   });
@@ -3083,7 +3121,7 @@ const isRevisionRequested = submission?.status === "Changes Requested";
 const reviewer = submission && formatTimesheetReviewer(submission);
 const lockedWeeks = new Set(submissions.filter(sheet => isTimesheetLocked(sheet.status)).map(sheet => sheet.week));
 const weekLocked = lockedWeeks.has(weekKey);
-const editingDisabled = weekLocked || activity.isPending || activity.isError || mutation.isPending;
+const editingDisabled = weekLocked || activity.isPending || activity.isError || mutation.isPending || deleteLogs.isPending;
 const savedRows: WeeklyTimesheetData = {};
 const savedEntries: Record<string, DailyTaskEntry[]> = {};
 for (const draft of activity.data?.drafts ?? []) {
@@ -3166,6 +3204,10 @@ function handleTimeEntrySaved(result: ActivitySaveResult) {
     setType("timesheet");
     return;
   }
+
+  // The entry is already saved and the activity query refreshes right after this.
+  // Only merge it when this week has unsaved edits, which would hide the refreshed data.
+  if (!dailyEdits[entryWeek] && !weeklyEdits[entryWeek]) return;
 
   const previousEntries = dailyByWeek[entryWeek] ?? [];
   const nextEntries = [
@@ -3250,44 +3292,57 @@ const statusCounts = [
   },
 ];
 
+const hasUnsavedEdits = Boolean(weeklyEdits[weekKey] || dailyEdits[weekKey]);
+
 function handleCopyLastWeek() {
   if (editingDisabled) return;
+  if (hasUnsavedEdits || currentRows.length > 0) setCopyRequest({ type: "week" });
+  else copyLastWeek();
+}
 
-  const previousWeek = addDays(selectedWeek, -7);
+function copyLastWeek() {
+  // POST /timesheets/{id}/copy-last-week (or create the week from COPY_PREVIOUS).
+  mutation.mutate({ action: "copyLastWeek", week: weekKey }, {
+    onSuccess: result => result.warnings?.length
+      ? toast.warning("Copied last week with some cells skipped.", { description: result.warnings.join(" ") })
+      : toast.success("Copied last week's rows and hours."),
+    onError: error => toast.error(error.message),
+  });
+}
 
-  const previousWeekKey = getDateKey(previousWeek);
+function handleCopyPreviousDay(date: string) {
+  if (!editingDisabled) setCopyRequest({ type: "day", date });
+}
 
-  const previousRows = weeklyData[previousWeekKey];
+const formatCopyDay = (date: string) => new Date(`${date}T00:00:00`)
+  .toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
-  if (!previousRows?.length) {
-    alert("No project assignments in the previous week.");
-    return;
+function describeCopyRequest() {
+  const discard = hasUnsavedEdits ? " Unsaved changes to this week will be discarded." : "";
+  if (copyRequest?.type !== "day") {
+    return `Last week's rows and hours will be added to this week.${discard || " Rows this week already has are kept."}`;
   }
+  const existing = weekDailyEntries.filter(entry => entry.date === copyRequest.date).length;
+  const duplicates = existing
+    ? ` This day already has ${existing} ${existing === 1 ? "entry" : "entries"}; the copies will be added to ${existing === 1 ? "it" : "them"}.`
+    : "";
+  return `Entries from the last logged day (up to 7 days back) will be added to ${formatCopyDay(copyRequest.date)}.${duplicates}${discard}`;
+}
 
-  if (
-    currentRows.length > 0 &&
-    !window.confirm(
-      "Replace the current week's assignments?"
-    )
-  ) {
-    return;
-  }
-
-  const copiedRows: TimesheetRow[] =
-    previousRows.map((row) => ({
-
-      ...row,
-
-      id: crypto.randomUUID(),
-
-      status: "In Progress",
-
-      hours: [0, 0, 0, 0, 0, 0, 0],
-
-    }));
-
-  updateWeeklyRows(() => copiedRows);
-
+function copyPreviousDay(date: string) {
+  // POST /time-entries/copy-day: repeats the latest earlier day (within 7 days) that has entries.
+  mutation.mutate({ action: "copyDay", date }, {
+    onSuccess: result => {
+      const copied = result.copied ?? 0;
+      const source = result.copiedFrom ? formatCopyDay(result.copiedFrom) : "the previous day";
+      const message = copied > 0
+        ? `Copied ${copied} ${copied === 1 ? "entry" : "entries"} from ${source}.`
+        : `No entries were copied from ${source}.`;
+      if (!copied || result.warnings?.length) toast.warning(message, { description: result.warnings?.join(" ") });
+      else toast.success(message);
+    },
+    onError: error => toast.error(error.message),
+  });
 }
 
 // const weeklyTarget = 40;
@@ -3326,7 +3381,7 @@ const weeklyTarget = 40;
 // Total hours for the selected week
 const matrixHours = getWeeklyTotal(currentRows);
 const activityHours = (activity.data?.logs ?? []).filter(log => log.date >= weekKey && log.date <= weekEnd);
-const entryHours = draft.entries.map(entry => ({ billable: entry.billable, hours: calculateTaskHours(entry.login, entry.logout) }));
+const entryHours = draft.entries.map(entry => ({ billable: entry.billable, hours: getEntryHours(entry) }));
 const fallbackHours = entryHours.some(entry => entry.hours > 0) ? entryHours : activityHours;
 const totalHours = weekLocked && submission
   ? submission.projects.reduce((total, project) => total + project.hours, 0)
@@ -3529,7 +3584,7 @@ function handleSelectDay(dayIndex: number) {
             {addDays(selectedWeekStart, 6).toLocaleDateString("en-IN", { dateStyle: "medium" })}
           </span>
         </div>
-        <TimeLogsView logs={activity.data?.logs ?? []} projects={projects} onLog={() => openDialog("log")} onAction={manageActivity} busy={mutation.isPending} lockedWeeks={lockedWeeks} />
+        <TimeLogsView logs={activity.data?.logs ?? []} projects={projects} onLog={() => openDialog("log")} onDelete={deleteLogs.mutate} busy={mutation.isPending || deleteLogs.isPending} lockedWeeks={lockedWeeks} />
       </>}
       {type === "revisions" && <RevisionRequestsView submissions={activity.data?.ownSubmissions ?? []} onOpenWeek={week => {
         setSelectedWeek(getWeekStart(new Date(`${week}T00:00:00`)));
@@ -3538,6 +3593,17 @@ function handleSelectDay(dayIndex: number) {
       }} />}
       {type === "teamapprovals" && reviewAllowed && <TeamApprovalsView role={role} approvals={activity.data?.approvals ?? []} approvalEntries={activity.data?.approvalEntries ?? []} approvalEntryUnavailable={activity.data?.approvalEntryUnavailable ?? []} approvalMatrices={activity.data?.approvalMatrices ?? []} projects={portfolio} onAction={manageActivity} busy={mutation.isPending} />}
       {activity.isError && <p role="alert" className="rounded-lg border border-red-200 px-4 py-3 text-sm text-red-700">{activity.error.message} <button type="button" className="underline" onClick={() => void activity.refetch()}>Retry</button></p>}
+      <ConfirmDialog
+        open={copyRequest !== null}
+        onOpenChange={open => { if (!open) setCopyRequest(null); }}
+        title={copyRequest?.type === "day" ? "Copy previous day's entries?" : "Copy last week?"}
+        description={describeCopyRequest()}
+        confirmLabel={copyRequest?.type === "day" ? "Copy entries" : "Copy last week"}
+        onConfirm={() => {
+          if (copyRequest?.type === "day") copyPreviousDay(copyRequest.date);
+          else if (copyRequest) copyLastWeek();
+        }}
+      />
       {dialog && <LogTimeDialog key={dialog} project={projects[0] ?? null} projects={projects} initialTab={dialog} initialDate={selectedEntryDate} memberName={session?.user?.name ?? "Me"} existingWeeks={[...new Set([...Object.keys(weeklyData), ...lockedWeeks])]} open onOpenChange={open => { if (!open) setDialog(null); }} onCreateWeek={openNewWeek} onEntrySaved={handleTimeEntrySaved} />}
 
       {type === "timesheet" && <>
@@ -3925,6 +3991,7 @@ Submit for Approvel
       projects={projects}
       entries={dailyTasks}
       setEntries={updateDailyTasks}
+      onCopyPreviousDay={handleCopyPreviousDay}
       readOnly={editingDisabled}
       selectedWeek={selectedWeekStart}
       selectedDay={selectedDay}

@@ -291,6 +291,29 @@ export async function addDevelopmentProject(
   return project;
 }
 
+/** Change only the status of a demo project, as PATCH /projects/{id}/status does. */
+export async function setDevelopmentProjectStatus(
+  projectId: string,
+  status: Project["status"],
+): Promise<Project | null> {
+  const existing = await getDevelopmentProject(projectId);
+  if (!existing) return null;
+  const project: Project = { ...existing.project, status };
+  await saveStoredProject(project, existing.createdAt);
+  return project;
+}
+
+/** Preview of the next PRJ-YYYY-NNN code among the demo projects, like GET /projects/next-code. */
+export async function getDevelopmentNextProjectCode(): Promise<string> {
+  const prefix = `PRJ-${new Date().getFullYear()}-`;
+  const highest = (await getDevelopmentProjects()).reduce((max, project) => {
+    const code = project.code?.trim().toUpperCase() ?? "";
+    const serial = code.startsWith(prefix) ? Number.parseInt(code.slice(prefix.length), 10) : Number.NaN;
+    return Number.isFinite(serial) ? Math.max(max, serial) : max;
+  }, 0);
+  return `${prefix}${String(highest + 1).padStart(3, "0")}`;
+}
+
 export async function updateDevelopmentProject(
   projectId: string,
   input: CreateProjectInput,

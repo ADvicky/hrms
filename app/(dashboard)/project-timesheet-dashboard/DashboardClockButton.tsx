@@ -1,23 +1,15 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { Check, ChevronDown, CircleCheck, LogIn, LogOut } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { toast } from "sonner";
-import type { WorkMode } from "@/app/type/dailyTaskTypes";
-import { dailyGoal } from "./dashboard-data";
+import { useClock } from "@/app/hook/useTimesheetDashboard";
+import type { ClockState } from "@/app/type/timesheetDashboard";
+import type { WorkMode } from "@/app/type/timesheetTypes";
 
-const clockModes = ["On-Site", "Remote"] as const satisfies readonly WorkMode[];
-type ClockMode = (typeof clockModes)[number];
-
-type ClockEntry = {
-  clockedInAt: number;
-  clockedOutAt: number | null;
-  mode?: ClockMode;
-};
-
-const clockChanged = "project-dashboard-clock-changed";
-const shiftDurationMs = dailyGoal * 60 * 60 * 1000;
+const clockModes: readonly WorkMode[] = ["On-Site", "Remote", "Client Site"];
+const toastId = "project-dashboard-clock";
 const clockTime = new Intl.DateTimeFormat("en-US", {
   timeZone: "Asia/Kolkata",
   hour: "numeric",
@@ -25,86 +17,46 @@ const clockTime = new Intl.DateTimeFormat("en-US", {
   hour12: true,
 });
 
-function subscribe(onChange: () => void) {
-  window.addEventListener("storage", onChange);
-  window.addEventListener(clockChanged, onChange);
+const formatClock = (time: string | null) => time ? clockTime.format(new Date(time)) : null;
 
-  return () => {
-    window.removeEventListener("storage", onChange);
-    window.removeEventListener(clockChanged, onChange);
-  };
-}
-
-function readClock(key: string) {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function clockEntries(snapshot: string | null): ClockEntry[] {
-  try {
-    const parsed: unknown = snapshot ? JSON.parse(snapshot) : [];
-    if (!Array.isArray(parsed)) return [];
-
-    return parsed.filter((entry): entry is ClockEntry =>
-      entry !== null &&
-      typeof entry === "object" &&
-      Number.isFinite(entry.clockedInAt) &&
-      (entry.clockedOutAt === null || Number.isFinite(entry.clockedOutAt))
-    );
-  } catch {
-    return [];
-  }
-}
-
-export default function DashboardClockButton({ scope, loading, className }: {
-  scope: string;
+export default function DashboardClockButton({ clock, dailyGoal, loading, className }: {
+  clock: ClockState;
+  dailyGoal: number;
   loading: boolean;
   className: string;
 }) {
-  const key = `iprotecs:clock:${scope}`;
-  const snapshot = useSyncExternalStore(subscribe, () => readClock(key), () => null);
-  const [modeOverride, setModeOverride] = useState<ClockMode | null>(null);
-  const lastEntry = clockEntries(snapshot).at(-1);
-  const activeEntry = lastEntry?.clockedOutAt === null ? lastEntry : null;
-  const clockOutTime = activeEntry ? clockTime.format(activeEntry.clockedInAt + shiftDurationMs) : null;
-  const lastMode = lastEntry?.mode === "Remote" ? "Remote" : "On-Site";
-  const mode = modeOverride ?? lastMode;
-  const Icon = activeEntry ? LogOut : LogIn;
+  const [modeOverride, setModeOverride] = useState<WorkMode | null>(null);
+  const mutation = useClock();
+  const active = clock.state === "ACTIVE";
+  const disabled = loading || mutation.isPending;
+  const clockOutTime = active && clock.checkIn
+    ? clockTime.format(new Date(clock.checkIn).getTime() + dailyGoal * 60 * 60 * 1000)
+    : null;
+  const mode = modeOverride ?? clock.workMode ?? clock.plannedMode ?? "On-Site";
+  const Icon = active ? LogOut : LogIn;
+  const checkIn = formatClock(clock.checkIn);
+  const checkOut = formatClock(clock.checkOut);
+  const times = [checkIn && `Clocked in ${checkIn}`, checkOut && `clocked out ${checkOut}`].filter(Boolean).join(", ");
 
   function handleClock() {
-    const entries = clockEntries(readClock(key));
-    const current = entries.at(-1);
-    const clockingOut = current?.clockedOutAt === null;
-    if (clockingOut !== Boolean(activeEntry)) return;
-
-    const now = Date.now();
-    if (clockingOut) entries[entries.length - 1] = { ...current, clockedOutAt: now };
-    else entries.push({ clockedInAt: now, clockedOutAt: null, mode });
-
-    try {
-      window.localStorage.setItem(key, JSON.stringify(entries));
-    } catch {
-      toast.error("Couldn’t save your clock entry. Try again.", { id: clockChanged });
-      return;
-    }
-
-    window.dispatchEvent(new Event(clockChanged));
-    const time = `${clockTime.format(now)} IST`;
-    toast.success(clockingOut ? `Clocked out for today at ${time}.` : `Clocked in for today (${mode}) at ${time}.`, {
-      id: clockChanged,
-      closeButton: false,
-      icon: <CircleCheck aria-hidden="true" size={18} className="text-accent" />,
-      style: {
-        background: "color-mix(in srgb, var(--color-primary) 65%, var(--color-black))",
-        borderColor: "var(--color-accent)",
-        color: "var(--color-white)",
-        fontSize: "0.9375rem",
-        fontWeight: 600,
-        width: "max-content",
-        maxWidth: "100%",
+    mutation.mutate(active ? null : mode, {
+      onError: (error) => toast.error(error.message, { id: toastId }),
+      onSuccess: (saved) => {
+        const time = `${formatClock(active ? saved.checkOut : saved.checkIn) ?? clockTime.format(new Date())} IST`;
+        toast.success(active ? `Clocked out for today at ${time}.` : `Clocked in for today (${saved.workMode ?? mode}) at ${time}.`, {
+          id: toastId,
+          closeButton: false,
+          icon: <CircleCheck aria-hidden="true" size={18} className="text-accent" />,
+          style: {
+            background: "color-mix(in srgb, var(--color-primary) 65%, var(--color-black))",
+            borderColor: "var(--color-accent)",
+            color: "var(--color-white)",
+            fontSize: "0.9375rem",
+            fontWeight: 600,
+            width: "max-content",
+            maxWidth: "100%",
+          },
+        });
       },
     });
   }
@@ -113,19 +65,20 @@ export default function DashboardClockButton({ scope, loading, className }: {
     <div className="inline-flex">
       <button
         type="button"
-        disabled={loading}
+        disabled={disabled}
         onClick={handleClock}
-        className={`${className} ${activeEntry ? "" : "rounded-r-none"} disabled:cursor-wait disabled:opacity-60`}
+        title={times || undefined}
+        className={`${className} ${active ? "" : "rounded-r-none"} disabled:cursor-wait disabled:opacity-60`}
       >
         <Icon size={16} aria-hidden="true" />
-        {clockOutTime ? `Clock Out (${clockOutTime})` : `Clock In (${mode})`}
+        {active ? `Clock Out${clockOutTime ? ` (${clockOutTime})` : ""}` : `Clock In (${mode})`}
       </button>
-      {!activeEntry && (
+      {!active && (
         <DropdownMenu.Root modal={false}>
           <DropdownMenu.Trigger asChild>
             <button
               type="button"
-              disabled={loading}
+              disabled={disabled}
               aria-label="Change clock-in work mode"
               title="Change work mode"
               className={`${className} rounded-l-none border-l-0 data-[state=open]:bg-light disabled:cursor-wait disabled:opacity-60 dark:data-[state=open]:bg-secondary/25`}

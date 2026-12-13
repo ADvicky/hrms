@@ -6,8 +6,17 @@ import {
   FileText,
 } from "lucide-react";
 
-import type { ProjectStatus } from "@/app/type/projectTypes";
+import type { Project, ProjectPermissions, ProjectStatus } from "@/app/type/projectTypes";
 import type { LucideIcon } from "lucide-react";
+
+/**
+ * Whether the backend lets the signed-in viewer take this action on the project
+ * (`can_edit`, `can_change_status`, `can_delete`). Demo data carries no flags,
+ * so the role check made by the caller is the only gate there.
+ */
+export function projectAllows(project: Pick<Project, "permissions">, action: keyof ProjectPermissions) {
+  return project.permissions?.[action] ?? true;
+}
 
 const millisecondsPerWeek = 7 * 24 * 60 * 60 * 1000;
 

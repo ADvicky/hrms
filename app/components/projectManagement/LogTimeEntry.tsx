@@ -173,7 +173,10 @@ export default function LogTimeEntry({ project, onSuccess, onEntrySaved, project
         },
       });
       onEntrySaved?.(result);
-      await queryClient.invalidateQueries({ queryKey: ["timesheet-activity"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["timesheet-activity"] }),
+        queryClient.invalidateQueries({ queryKey: ["timesheet-dashboard"] }),
+      ]);
       toast.success("Time entry saved.");
       if (submitter?.value === "another") {
         setDescription("");

@@ -10,7 +10,7 @@ import { getDevelopmentProjects } from "@/app/data/developmentProjects";
 import { initialWeeklyData } from "@/app/data/timesheetData";
 import type { DailyTaskEntry } from "@/app/type/dailyTaskTypes";
 import type { TimesheetRow } from "@/app/type/timesheetTypes";
-import { calculateTaskHours } from "@/app/utils/dailyTaskUtils";
+import { calculateTaskHours, getEntryHours } from "@/app/utils/dailyTaskUtils";
 import { addDays, getDateKey, getRowTotal, getWeekStart } from "@/app/utils/timesheetUtils";
 import { isTimesheetLocked, taskStatuses, workModes, type Approval, type TimeLog, type TimesheetActivity, type TimesheetDraft } from "@/app/type/timesheetActivity";
 import { authOptions } from "@/lib/auth/auth";
@@ -203,6 +203,8 @@ async function canSaveDraftProjects(ownerId: string, draft: TimesheetDraft) {
 
 /** Stage 1 is the PM review, stage 2 HR finalization; a Super Admin can act on either. */
 function actionsFor(access: TimesheetRole, sheet: Approval) {
+  if (access === "super_admin" && sheet.status === "Approved") return ["REOPEN"];
+  if (access === "super_admin" && sheet.status === "Changes Requested") return ["OVERRIDE_APPROVE"];
   if (sheet.status !== "Pending") return [];
   const stage = sheet.stage ?? "PM_REVIEW";
   const allowed = access === "super_admin" ||
@@ -282,19 +284,30 @@ export async function postDevelopmentTimesheetActivity(request: Request) {
         const index = data.logs.findIndex((log) => log.id === body.id && log.ownerId === viewer.id);
         if (index < 0) return reject("Time log not found.", 404);
         if (isTimesheetLocked(ownSheet(weekOf(data.logs[index].date))?.status)) return locked();
-        data.logs.splice(index, 1);
+        const [removed] = data.logs.splice(index, 1);
+        // A log can also be an entry in the daily sheet; take it and its weekly hours out too.
+        const draft = data.drafts.find(entry => entry.ownerId === viewer.id && entry.week === weekOf(removed.date));
+        if (draft?.entries.some(entry => entry.id === removed.id)) {
+          draft.entries = draft.entries.filter(entry => entry.id !== removed.id);
+          const day = (new Date(`${removed.date}T00:00:00`).getDay() + 6) % 7;
+          const row = draft.rows.find(item => item.projectId === removed.projectId && item.taskId === removed.taskId);
+          if (row) row.hours[day] = Math.max(0, row.hours[day] - removed.hours);
+        }
         break;
       }
       case "review": {
         const sheet = data.approvals.find((entry) => entry.id === body.id);
         if (!sheet || !viewer.canReview(sheet)) return reject("Review access denied.", 403);
-        if (sheet.status !== "Pending") return reject("This timesheet has already been reviewed.", 409);
-        if (!actionsFor(viewer.access, sheet).length) return reject("This timesheet is not at your review stage.", 403);
+        // Super Admin "Override & Finalize" approves a sheet that was sent back for revision.
+        const overriding = body.override === true && body.decision === "Approved" &&
+          viewer.access === "super_admin" && sheet.status === "Changes Requested";
+        if (sheet.status !== "Pending" && !overriding) return reject("This timesheet has already been reviewed.", 409);
+        if (!overriding && !actionsFor(viewer.access, sheet).length) return reject("This timesheet is not at your review stage.", 403);
         if (body.decision !== "Approved" && body.decision !== "Changes Requested") return reject("Choose a review decision.", 400);
         const note = typeof body.note === "string" ? body.note.trim() : "";
         if (body.decision === "Changes Requested" && (!note || note.length > 2000)) return reject("Enter a revision note of up to 2,000 characters.", 400);
         const reviewedAt = new Date().toISOString();
-        const finalStage = viewer.access === "hr_manager" || (viewer.access === "super_admin" && sheet.stage === "HR_REVIEW");
+        const finalStage = overriding || viewer.access === "hr_manager" || (viewer.access === "super_admin" && sheet.stage === "HR_REVIEW");
         if (body.decision === "Changes Requested") {
           sheet.status = "Changes Requested";
           sheet.revisionNote = note;
@@ -335,7 +348,7 @@ export async function postDevelopmentTimesheetActivity(request: Request) {
         for (const row of draft?.rows ?? []) addHours(row.projectId, getRowTotal(row), row.billable);
         if (!totals.size) {
           for (const entry of draft?.entries ?? []) {
-            addHours(entry.projectId, calculateTaskHours(entry.login, entry.logout), entry.billable);
+            addHours(entry.projectId, getEntryHours(entry), entry.billable);
           }
         }
         if (!totals.size) {
@@ -395,6 +408,89 @@ export async function postDevelopmentTimesheetActivity(request: Request) {
         const saved = data.drafts.find(entry => entry.ownerId === viewer.id && entry.week === body.week);
         if (saved && note) saved.note = note;
         break;
+      }
+      case "reopen": {
+        const sheet = data.approvals.find((entry) => entry.id === body.id);
+        if (!sheet || viewer.access !== "super_admin") return reject("Only the Super Admin can reopen a timesheet.", 403);
+        if (sheet.status !== "Approved") return reject("Only an approved timesheet can be reopened.", 409);
+        const note = typeof body.note === "string" ? body.note.trim() : "";
+        if (note.length < 3 || note.length > 1000) return reject("Enter a reason between 3 and 1,000 characters.", 400);
+        const reopenedAt = new Date().toISOString();
+        sheet.status = "Changes Requested";
+        sheet.stage = "PM_REVIEW";
+        sheet.revisionNote = note;
+        sheet.reviewHistory = [...(sheet.reviewHistory ?? []), {
+          action: "REOPENED", actorName: viewer.name, actorRole: viewer.roleLabel, createdAt: reopenedAt, comment: note,
+        }];
+        break;
+      }
+      case "copyLastWeek": {
+        if (!validWeek(body.week)) return reject("Select a valid Monday for the timesheet week.", 400);
+        if (isTimesheetLocked(ownSheet(body.week)?.status)) return locked();
+        const previousWeek = getDateKey(addDays(new Date(`${body.week}T00:00:00`), -7));
+        const previousRows = data.drafts.find(entry => entry.ownerId === viewer.id && entry.week === previousWeek)?.rows ?? [];
+        if (!previousRows.length) return reject("There are no rows in the previous week to copy.", 409);
+        const existing = data.drafts.find(entry => entry.ownerId === viewer.id && entry.week === body.week);
+        const currentRows = existing?.rows ?? [];
+        // Like the backend, keep last week's hours and skip rows this week already has.
+        const copiedRows: TimesheetRow[] = previousRows
+          .filter(row => !currentRows.some(current => current.projectId === row.projectId && current.taskId === row.taskId))
+          .map(row => ({ ...row, id: randomUUID(), hours: [...row.hours] }));
+        saveWeekDraft(data, viewer.id, { week: body.week, rows: [...currentRows, ...copiedRows], entries: existing?.entries ?? [] });
+        break;
+      }
+      case "copyDay": {
+        if (!validDate(body.date)) return reject("Select a valid day to copy entries into.", 400);
+        if (isTimesheetLocked(ownSheet(weekOf(body.date))?.status)) return locked();
+        const target = new Date(`${body.date}T00:00:00`);
+        const week = weekOf(body.date);
+        const available = new Set((await getDevelopmentProjects())
+          .filter(project => project.status !== "Draft" && canViewDemoProject(viewer.id, project))
+          .map(project => project.id));
+        // A demo entry can be in the daily sheet, the time logs, or both under one id.
+        const entriesOn = (date: string): DailyTaskEntry[] => [...new Map([
+          ...data.logs
+            .filter(log => log.ownerId === viewer.id && log.date === date)
+            .map((log): [string, DailyTaskEntry] => [log.id, {
+              id: log.id, date, projectId: log.projectId, taskId: log.taskId, description: log.description,
+              assignedBy: log.assignedBy, status: log.taskStatus, mode: log.location, billable: log.billable,
+              login: log.startTime ?? "", logout: log.endTime ?? "",
+              ...(log.startTime && log.endTime ? {} : { durationHours: log.hours }),
+            }]),
+          ...data.drafts
+            .filter(draft => draft.ownerId === viewer.id)
+            .flatMap(draft => draft.entries)
+            .filter(entry => entry.date === date)
+            .map((entry): [string, DailyTaskEntry] => [entry.id, entry]),
+        ]).values()].filter(entry => available.has(entry.projectId));
+        const sourceDate = Array.from({ length: 7 }, (_, index) => getDateKey(addDays(target, -(index + 1))))
+          .find(date => entriesOn(date).length > 0);
+        if (!sourceDate) return reject("No entries in the previous 7 days to copy.", 409);
+
+        const copies = entriesOn(sourceDate).map(entry => ({ ...entry, id: randomUUID(), date: body.date as string }));
+        data.logs.push(...copies.map((entry): TimeLog => ({
+          id: entry.id, ownerId: viewer.id, date: entry.date, projectId: entry.projectId, taskId: entry.taskId,
+          assignedBy: entry.assignedBy, taskStatus: entry.status, hours: getEntryHours(entry),
+          startTime: entry.login || null, endTime: entry.logout || null, location: entry.mode,
+          billable: entry.billable, description: entry.description,
+        })));
+        const existing = data.drafts.find(draft => draft.ownerId === viewer.id && draft.week === week);
+        const rows = (existing?.rows ?? []).map(row => ({ ...row, hours: [...row.hours] }));
+        const dayIndex = (target.getDay() + 6) % 7;
+        for (const entry of copies) {
+          let row = rows.find(item => item.projectId === entry.projectId && item.taskId === entry.taskId);
+          if (!row) {
+            row = {
+              id: randomUUID(), projectId: entry.projectId, taskId: entry.taskId, description: entry.description,
+              status: entry.status, mode: entry.mode, billable: entry.billable, hours: [0, 0, 0, 0, 0, 0, 0],
+            };
+            rows.push(row);
+          }
+          row.hours[dayIndex] = Math.min(24, row.hours[dayIndex] + getEntryHours(entry));
+        }
+        saveWeekDraft(data, viewer.id, { week, rows, entries: [...(existing?.entries ?? []), ...copies] });
+        await save(data);
+        return NextResponse.json({ saved: true, copied: copies.length, copiedFrom: sourceDate, warnings: [] });
       }
       default: return reject("Unknown timesheet action.", 400);
     }

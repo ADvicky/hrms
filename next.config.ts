@@ -26,6 +26,8 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // Dev only: lets Cloudflare quick tunnels load dev assets (the subdomain changes every run)
+  allowedDevOrigins: ["*.trycloudflare.com"],
   devIndicators: false, 
     experimental: {
     instantInsights: {

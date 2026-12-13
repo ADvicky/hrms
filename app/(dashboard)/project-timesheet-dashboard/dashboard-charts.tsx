@@ -7,24 +7,16 @@ import {
   Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Sector, Tooltip,
   XAxis, YAxis, useActiveTooltipLabel, useIsTooltipActive,
 } from "recharts";
-import type { Project } from "@/app/type/projectTypes";
-import { dailySheetHref, type CumulativeDay, type WorkforceDepartment } from "./dashboard-data";
-
-export type CadenceDay = {
-  label: string;
-  dateLabel: string;
-  dateKey: string;
-  billable: number;
-  internal: number;
-  isToday: boolean;
-};
+import type {
+  AllocationSlice, CadenceDay, CumulativeDay, DepartmentHeadcount, WorkforcePresence as Presence,
+} from "@/app/type/timesheetDashboard";
+import { dailySheetHref } from "./dashboard-data";
 
 const panelClass =
   "min-w-0 rounded-xl border border-secondary/20 bg-white p-5 dark:border-white/15 dark:bg-slate-900";
 const linkClass =
   "shrink-0 rounded-md text-sm font-semibold text-secondary hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-secondary dark:text-green-300";
 const hours = new Intl.NumberFormat("en", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
-const DAILY_TARGET = 8;
 
 function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -68,13 +60,15 @@ function revealInOrder(container: Element, selector: string, keyframes: Keyframe
 export function WeeklyCadence({
   days,
   weekLabel,
+  dailyTarget,
 }: {
   days: CadenceDay[];
   weekLabel: string;
+  dailyTarget: number;
 }) {
   const barsRef = useRef<HTMLUListElement>(null);
   const [previewDay, setPreviewDay] = useState<CadenceDay | null>(null);
-  const chartMax = Math.max(10, ...days.map((day) => day.billable + day.internal));
+  const chartMax = Math.max(10, dailyTarget, ...days.map((day) => day.billable + day.internal));
   const defaultDay = days.find((day) => day.isToday) ?? days[0];
 
   useEffect(() => {
@@ -115,7 +109,7 @@ export function WeeklyCadence({
       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-600 dark:text-slate-300">
         <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-secondary" />Billable</span>
         <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-accent/70" />Internal</span>
-        <span className="inline-flex items-center gap-1.5"><span className="w-3 border-t border-dashed border-slate-500" />{hours.format(DAILY_TARGET)}h target</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-3 border-t border-dashed border-slate-500" />{hours.format(dailyTarget)}h target</span>
       </div>
       <div className="mt-2 min-h-5 text-xs font-medium text-slate-600 dark:text-slate-300">
         {previewDay && (
@@ -151,7 +145,7 @@ export function WeeklyCadence({
                       <div className="absolute inset-y-0 left-1/4 right-1/4 rounded-sm bg-secondary/5" />
                       <div
                         className="absolute inset-x-0 z-10 border-t border-dashed border-slate-500/60"
-                        style={{ bottom: `${DAILY_TARGET / chartMax * 100}%` }}
+                        style={{ bottom: `${dailyTarget / chartMax * 100}%` }}
                       />
                       <div className="absolute inset-x-1/4 inset-y-0 motion-safe:transition-transform motion-safe:group-hover:scale-x-110 motion-safe:group-focus-visible:scale-x-110">
                         <div data-cadence-bar className="flex h-full origin-bottom flex-col justify-end overflow-hidden rounded-sm">
@@ -178,13 +172,15 @@ const currentDot = { fill: "var(--color-secondary)", stroke: "var(--payroll-tool
 function CumulativeReadout({ days, host }: { days: CumulativeDay[]; host: HTMLDivElement | null }) {
   const active = useIsTooltipActive();
   const label = useActiveTooltipLabel();
-  const day = (active ? days.find((entry) => entry.day === label) : undefined) ?? days.at(-1);
+  const day = (active ? days.find((entry) => entry.day === label) : undefined)
+    ?? days.findLast((entry) => entry.current !== null)
+    ?? days[0];
 
   if (!host || !day) return null;
 
   return createPortal(
     <p className="font-mono text-xs tabular-nums text-slate-600 dark:text-slate-300">
-      {day.day}: <span className="font-semibold text-primary dark:text-green-300">{hours.format(day.current)}h</span> vs {hours.format(day.prior)}h prior
+      {day.day}: <span className="font-semibold text-primary dark:text-green-300">{day.current === null ? "—" : `${hours.format(day.current)}h`}</span> vs {hours.format(day.prior)}h prior
     </p>,
     host,
   );
@@ -439,21 +435,17 @@ function DistributionChart({ slices, chartType, label, totalLabel, formatValue, 
 const formatHours = (value: number) => `${hours.format(value)}h`;
 const formatStaff = (value: number) => `${value} staff`;
 
-export function ProjectAllocation({ projects, isLoading }: { projects: Project[]; isLoading: boolean }) {
+export function ProjectAllocation({ allocation, isLoading }: { allocation: AllocationSlice[]; isLoading: boolean }) {
   const [chartType, setChartType] = useState<ChartType>("Donut");
-  const allocated = projects
-    .filter((project) => Number.isFinite(project.weeklyHours) && project.weeklyHours > 0)
-    .sort((a, b) => b.weeklyHours - a.weeklyHours);
-  const slices: DistributionSlice[] = allocated.slice(0, 5).map((project) => ({
-    id: project.id,
-    label: project.name,
-    value: project.weeklyHours,
-  }));
+  const allocated = allocation
+    .filter((slice) => slice.hours > 0)
+    .sort((a, b) => b.hours - a.hours);
+  const slices: DistributionSlice[] = allocated.slice(0, 5).map(({ id, label, hours }) => ({ id, label, value: hours }));
   if (allocated.length > 5) {
     slices.push({
       id: "other-projects",
       label: "Other projects",
-      value: allocated.slice(5).reduce((total, project) => total + project.weeklyHours, 0),
+      value: allocated.slice(5).reduce((total, slice) => total + slice.hours, 0),
     });
   }
 
@@ -480,8 +472,9 @@ export function ProjectAllocation({ projects, isLoading }: { projects: Project[]
 
 const workforceViews = ["Today Presence", "Departments"] as const;
 
-export function WorkforcePresence({ departments, isLoading }: {
-  departments: WorkforceDepartment[];
+export function WorkforcePresence({ presence, headcounts, isLoading }: {
+  presence: Presence | null;
+  headcounts: DepartmentHeadcount[];
   isLoading: boolean;
 }) {
   const [view, setView] = useState<(typeof workforceViews)[number]>("Today Presence");
@@ -492,23 +485,37 @@ export function WorkforcePresence({ departments, isLoading }: {
       id: "on-site",
       label: "On-Site Office",
       detail: "Working at the office",
-      value: departments.reduce((count, department) => count + department.onSite, 0),
+      value: presence?.onSite ?? 0,
       color: "var(--color-primary)",
     },
     {
       id: "remote",
       label: "Remote / WFH",
       detail: "Working remotely",
-      value: departments.reduce((count, department) => count + department.remote, 0),
+      value: presence?.remote ?? 0,
       color: "var(--color-secondary)",
     },
-  ];
-  const departmentSlices: DistributionSlice[] = departments.map(({ name, headcount, capacityHours }) => ({
-    id: name,
-    label: name,
-    detail: `${capacityHours}h weekly capacity`,
-    value: headcount,
-  }));
+    {
+      id: "client-site",
+      label: "Client Site",
+      detail: "Working at a client location",
+      value: presence?.clientSite ?? 0,
+      color: "var(--color-chart-blue)",
+    },
+  ].filter(({ value }) => value > 0);
+  const departmentSlices: DistributionSlice[] = headcounts
+    .filter(({ headcount }) => headcount > 0)
+    .map(({ name, headcount, capacityHours }, index) => ({
+      id: name,
+      label: name,
+      detail: capacityHours === undefined ? undefined : `${capacityHours}h weekly capacity`,
+      value: headcount,
+      color: sliceColors[index % sliceColors.length],
+    }));
+  const slices = showDepartments ? departmentSlices : presenceSlices;
+  const emptyMessage = showDepartments
+    ? "No department data available."
+    : presence ? "No one has clocked in yet today." : "Today’s presence is not available.";
 
   return (
     <section aria-labelledby="workforce-heading" className={`${panelClass} @container`}>
@@ -528,12 +535,12 @@ export function WorkforcePresence({ departments, isLoading }: {
       </div>
       {isLoading ? (
         <p role="status" className="py-12 text-center text-sm text-slate-600 dark:text-slate-300">Loading workforce data…</p>
-      ) : departments.length === 0 ? (
-        <p className="py-12 text-center text-sm text-slate-600 dark:text-slate-300">No workforce data available.</p>
+      ) : slices.length === 0 ? (
+        <p className="py-12 text-center text-sm text-slate-600 dark:text-slate-300">{emptyMessage}</p>
       ) : (
         <DistributionChart
           key={view}
-          slices={showDepartments ? departmentSlices : presenceSlices}
+          slices={slices}
           chartType={chartType}
           label={showDepartments ? "Department headcount chart" : "Workforce presence chart"}
           totalLabel={showDepartments ? "Total Headcount" : "Staff Present"}

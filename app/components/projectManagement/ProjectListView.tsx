@@ -20,6 +20,7 @@ import {
   getBudgetPercentage,
   getInitials,
   formatDate,
+  projectAllows,
   statusConfig,
 } from "@/app/utils/projectUtils";
 
@@ -92,7 +93,7 @@ function ProjectMenu({
             }
           }}
         >
-          {onDeleteProject && (
+          {onDeleteProject && projectAllows(project, "canDelete") && (
             <DropdownMenu.Item
               className={`${menuItemClass} text-red-600 dark:text-red-400`}
               onSelect={() => {
@@ -104,7 +105,7 @@ function ProjectMenu({
               Delete Project
             </DropdownMenu.Item>
           )}
-          {onEditProject && <DropdownMenu.Item
+          {onEditProject && projectAllows(project, "canEdit") && <DropdownMenu.Item
             className={menuItemClass}
             onSelect={() => {
               movesFocus.current = true;
@@ -129,7 +130,7 @@ function ProjectMenu({
             Log Time Entry
           </DropdownMenu.Item>
 
-          {onStatusChange && <>
+          {onStatusChange && projectAllows(project, "canChangeStatus") && <>
           <DropdownMenu.Separator className="my-1 border-t border-primary/15 dark:border-white/15" />
           <DropdownMenu.RadioGroup value={project.status} aria-label="Project status">
             {statusOptions.map((status) => (

@@ -12,7 +12,7 @@ import KpCard from "@/app/components/dashboard/kpcard";
 import LogTimeDialog from "@/app/components/projectManagement/LogTimeDialog";
 import { useProjects } from "@/app/hook/useProjects";
 import type { Project } from "@/app/type/projectTypes";
-import { getBudgetPercentage, getDisplayCode, getInitials } from "@/app/utils/projectUtils";
+import { getDisplayCode, getInitials } from "@/app/utils/projectUtils";
 import { getDateKey, getRowTotal } from "@/app/utils/timesheetUtils";
 import { canManageProjects } from "@/lib/auth/timesheetRoles";
 import { useTimesheetDashboard } from "@/app/hook/useTimesheetDashboard";
@@ -26,6 +26,11 @@ const quietAction = `${action} bg-white text-primary hover:bg-light/50 dark:bg-s
 const clockAction = `${action} bg-light/40 text-primary hover:bg-light dark:bg-secondary/15 dark:text-green-300 dark:hover:bg-secondary/25`;
 const primaryAction = `${action} bg-secondary text-white hover:bg-primary`;
 const labelMuted = "text-sm text-gray-600 dark:text-gray-400";
+const budgetBar = {
+  GREEN: "[&::-webkit-progress-value]:bg-secondary [&::-moz-progress-bar]:bg-secondary",
+  AMBER: "[&::-webkit-progress-value]:bg-amber-500 [&::-moz-progress-bar]:bg-amber-500",
+  RED: "[&::-webkit-progress-value]:bg-red-600 [&::-moz-progress-bar]:bg-red-600",
+};
 const formatNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 
 function Panel({ title, subtitle, children, href, linkLabel }: {
@@ -54,7 +59,7 @@ function Panel({ title, subtitle, children, href, linkLabel }: {
 }
 
 export default function ProjectTimesheetDashboard() {
-  const { data: session, status: sessionStatus } = useSession();
+  const { data: session } = useSession();
   const { data: projects = [], isPending, isError, refetch } = useProjects();
   const [today] = useState(getOfficeDate);
   const dateKey = getDateKey(today);
@@ -65,11 +70,10 @@ export default function ProjectTimesheetDashboard() {
 
   const user = session?.user;
   const projectManagementAllowed = canManageProjects(user?.role);
-  const name = user?.name?.trim() || user?.username?.trim() || "Admin";
+  const name = week.fullName?.trim() || user?.name?.trim() || user?.username?.trim() || "Admin";
   const role = user?.role?.replace(/[-_]/g, " ") || "Admin";
-  const clockScope = JSON.stringify([user?.organizationId, user?.userId || user?.id || user?.email || "workspace"]);
   const date = today.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-  const weekLoggedHours = week.cadence.at(-1)?.current ?? 0;
+  const reviewQueue = week.reviewQueue;
   const activeProjects = projects.filter(({ status }) => status !== "Completed" && status !== "Draft");
   const atRisk = activeProjects.filter(({ status }) => status === "At Risk").length;
   const staffingHours = activeProjects.reduce((sum, project) => sum + project.weeklyHours, 0);
@@ -105,7 +109,7 @@ export default function ProjectTimesheetDashboard() {
             {isPending || isError ? "Manage projects, staffing, and weekly timesheets." : `${activeProjects.length} active projects · ${atRisk} at risk · ${formatNumber.format(staffingHours)} staffed hours per week.`}
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-2.5">
-            <DashboardClockButton key={clockScope} scope={clockScope} loading={sessionStatus === "loading"} className={clockAction} />
+            <DashboardClockButton clock={week.clock} dailyGoal={week.dailyGoal || dailyGoal} loading={!dashboard.data} className={clockAction} />
             {projectManagementAllowed && <Link href="/project-management/create-project" prefetch={false} className={primaryAction}><Plus size={16} aria-hidden="true" /> New Project</Link>}
             <Link href={dailySheetHref(dateKey)} prefetch={false} className={quietAction}><Clock3 size={16} aria-hidden="true" /> My Daily Sheet</Link>
             <button type="button" className={quietAction} onClick={() => setChoosingProject(true)}>
@@ -129,7 +133,7 @@ export default function ProjectTimesheetDashboard() {
           </div>
           <div className="min-w-0 space-y-1 border-l border-secondary/15 pl-4 dark:border-white/10">
             <p className={labelMuted}>This Week</p>
-            <p className="font-mono text-lg font-semibold">{dashboard.isPending || dashboard.isError ? "—" : `${weekLoggedHours.toFixed(1)}h`} <span className="text-sm font-normal text-gray-600 dark:text-gray-400">/ {(week.weeklyGoal || 40).toFixed(1)}h</span></p>
+            <p className="font-mono text-lg font-semibold">{dashboard.isPending || dashboard.isError ? "—" : `${week.weeklyHours.toFixed(1)}h`} <span className="text-sm font-normal text-gray-600 dark:text-gray-400">/ {(week.weeklyGoal || 40).toFixed(1)}h</span></p>
             <p className="text-xs text-gray-600 dark:text-gray-400">Logged hours</p>
           </div>
         </div>
@@ -152,12 +156,12 @@ export default function ProjectTimesheetDashboard() {
       <KpCard />
 
       <div className="grid min-w-0 grid-cols-1 items-stretch gap-6 xl:grid-cols-[minmax(0,1.42fr)_minmax(0,1fr)]">
-        <WeeklyCadence days={week.days} weekLabel={week.weekLabel} />
-        <ProjectAllocation projects={activeProjects} isLoading={isPending} />
+        <WeeklyCadence days={week.days} weekLabel={week.weekLabel} dailyTarget={week.dailyGoal} />
+        <ProjectAllocation allocation={week.allocation} isLoading={dashboard.isPending} />
       </div>
 
       <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.42fr)]">
-        <WorkforcePresence departments={week.departments} isLoading={dashboard.isPending} />
+        <WorkforcePresence presence={week.presence} headcounts={week.headcounts} isLoading={dashboard.isPending} />
 
         <Panel
           title="Cumulative Hours Velocity vs Prior Week"
@@ -171,15 +175,15 @@ export default function ProjectTimesheetDashboard() {
 
       <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2">
         <Panel title="Project Budget Utilization" subtitle="Logged hours against project budgets" href="/project-management" linkLabel="Projects">
-          {activeProjects.length ? (
+          {week.budgets.length ? (
             <ul className="space-y-4 pt-4">
-              {activeProjects.slice(0, 6).map((project) => {
-                const percent = getBudgetPercentage(project.loggedHours, project.budgetHours);
+              {week.budgets.slice(0, 6).map((project) => {
+                const percent = Math.round(project.percent);
                 return (
-                  <li key={project.id}>
+                  <li key={project.projectId}>
                     <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
                       {projectManagementAllowed
-                        ? <Link href={`/project-management/create-project?edit=${encodeURIComponent(project.id)}`} prefetch={false} className="font-medium hover:text-secondary hover:underline">{project.name}</Link>
+                        ? <Link href={`/project-management/create-project?edit=${encodeURIComponent(project.projectId)}`} prefetch={false} className="font-medium hover:text-secondary hover:underline">{project.name}</Link>
                         : <span className="font-medium">{project.name}</span>}
                       <span className="font-mono text-xs text-gray-600 dark:text-gray-400">{formatNumber.format(project.loggedHours)} / {formatNumber.format(project.budgetHours)}h</span>
                     </div>
@@ -188,19 +192,20 @@ export default function ProjectTimesheetDashboard() {
                       aria-valuetext={project.budgetHours > 0 ? `${percent}% of budget used` : "Budget unavailable"}
                       value={Math.min(100, Math.max(0, percent))}
                       max={100}
-                      className={`h-2 w-full overflow-hidden rounded-full bg-light dark:bg-slate-800 [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:rounded-full [&::-moz-progress-bar]:rounded-full ${project.status === "At Risk" || percent > 90 ? "[&::-webkit-progress-value]:bg-red-600 [&::-moz-progress-bar]:bg-red-600" : "[&::-webkit-progress-value]:bg-secondary [&::-moz-progress-bar]:bg-secondary"}`}
+                      className={`h-2 w-full overflow-hidden rounded-full bg-light dark:bg-slate-800 [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:rounded-full [&::-moz-progress-bar]:rounded-full ${budgetBar[project.band]}`}
                     />
                   </li>
                 );
               })}
             </ul>
-          ) : <p className={`pt-4 ${labelMuted}`}>{isPending ? "Loading projects…" : isError ? "Project data unavailable." : "No active projects with budget data."}</p>}
+          ) : <p className={`pt-4 ${labelMuted}`}>{dashboard.isPending ? "Loading budgets…" : dashboard.isError ? "Budget data unavailable." : "No active projects with budget data."}</p>}
         </Panel>
 
-        <Panel title="Department Capacity Load" subtitle="Sample allocated hours against weekly team capacity" href="/employee-management" linkLabel="Directory">
+        <Panel title="Department Capacity Load" subtitle="Allocated hours against weekly team capacity" href="/employee-management" linkLabel="Directory">
+          {week.departments.length ? (
           <ul className="space-y-4 pt-4">
           {week.departments.map(({ name, headcount, allocatedHours, capacityHours }) => {
-              const percent = Math.round(allocatedHours / capacityHours * 100);
+              const percent = capacityHours > 0 ? Math.round(allocatedHours / capacityHours * 100) : 0;
               const overloaded = allocatedHours > capacityHours;
 
               return (
@@ -208,26 +213,39 @@ export default function ProjectTimesheetDashboard() {
                   <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
                     <span className="font-medium">{name} <span className={labelMuted}>· {headcount} staff</span></span>
                     <span className="font-mono text-xs">
-                      {allocatedHours} / {capacityHours}h <span className={overloaded ? "font-semibold text-red-700 dark:text-red-300" : "text-gray-600 dark:text-gray-400"}>{percent}%</span>
+                      {formatNumber.format(allocatedHours)} / {formatNumber.format(capacityHours)}h <span className={overloaded ? "font-semibold text-red-700 dark:text-red-300" : "text-gray-600 dark:text-gray-400"}>{percent}%</span>
                     </span>
                   </div>
                   <progress
                     aria-label={`${name} capacity load`}
                     aria-valuetext={`${allocatedHours} of ${capacityHours} hours allocated, ${percent}% of capacity`}
                     value={Math.min(allocatedHours, capacityHours)}
-                    max={capacityHours}
+                    max={capacityHours || 1}
                     className={`block h-2 w-full overflow-hidden rounded-full bg-light dark:bg-slate-800 [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:rounded-full [&::-moz-progress-bar]:rounded-full ${overloaded ? "[&::-webkit-progress-value]:bg-red-600 [&::-moz-progress-bar]:bg-red-600" : "[&::-webkit-progress-value]:bg-secondary [&::-moz-progress-bar]:bg-secondary"}`}
                   />
                 </li>
               );
             })}
           </ul>
+          ) : <p className={`pt-4 ${labelMuted}`}>{dashboard.isPending ? "Loading departments…" : dashboard.isError ? "Department data unavailable." : "No department data available."}</p>}
         </Panel>
       </div>
 
       <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
-        <Panel title="Timesheet Review Queue" subtitle="Entries marked in review this week" href="/tasks-timesheets" linkLabel="Open Timesheets">
-          {week.reviewRows.length ? (
+        <Panel title="Timesheet Review Queue" subtitle={reviewQueue ? `${reviewQueue.total} waiting for your review` : "Entries marked in review this week"} href="/tasks-timesheets" linkLabel="Open Timesheets">
+          {reviewQueue?.items.length ? (
+            <ul className="divide-y divide-secondary/15 dark:divide-white/10">
+              {reviewQueue.items.slice(0, 5).map((sheet) => (
+                <li key={sheet.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                  <div>
+                    <p className="font-medium">{sheet.employee}</p>
+                    <p className={labelMuted}>{[sheet.weekLabel, sheet.projects.map((code) => getDisplayCode(code)).join(", ")].filter(Boolean).join(" · ")}</p>
+                  </div>
+                  <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{formatNumber.format(sheet.hours)}h · {sheet.late ? "Submitted late" : "Pending"}</span>
+                </li>
+              ))}
+            </ul>
+          ) : week.reviewRows.length ? (
             <ul className="divide-y divide-secondary/15 dark:divide-white/10">
               {week.reviewRows.slice(0, 5).map((row) => {
                 const project = projects.find(item => item.id === row.projectId || item.code === row.projectId);
@@ -246,7 +264,7 @@ export default function ProjectTimesheetDashboard() {
                 );
               })}
             </ul>
-          ) : <p className={`pt-4 ${labelMuted}`}>No entries awaiting review for this week.</p>}
+          ) : <p className={`pt-4 ${labelMuted}`}>{dashboard.isPending ? "Loading review queue…" : dashboard.isError ? "Review queue unavailable." : reviewQueue ? "No timesheets are waiting for your review." : "No entries awaiting review for this week."}</p>}
         </Panel>
 
         <Panel title="Project Staffing by Domain" subtitle="Weekly hours allocated to active projects" href="/project-management" linkLabel="Portfolio">

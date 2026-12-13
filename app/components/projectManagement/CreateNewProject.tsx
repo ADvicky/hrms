@@ -7054,6 +7054,7 @@ import {
   useAddProjectTask,
   useCreateProject,
   useDeleteProjectTask,
+  useNextProjectCode,
   useProjectById,
   useSaveProjectDraft,
   useProjectStaff,
@@ -7255,9 +7256,28 @@ function ProjectForm({ project }: { project?: Project }) {
   const [projectType, setProjectType] = useState<"billable" | "internal">(
     initialDraft?.projectType ?? (project?.billingType === "Non-Billable" ? "internal" : "billable"),
   );
-  const [projectCode, setProjectCode] = useState(
+  const [projectCodeInput, setProjectCodeInput] = useState(
     () => initialDraft?.projectCode || project?.code || defaultProjectCode(),
   );
+  const [projectCodeEdited, setProjectCodeEdited] = useState(
+    () => Boolean(project || initialDraft?.projectCode),
+  );
+  // GET /projects/next-code: the backend assigns the real code on create, so a new
+  // project shows its preview until the user types a code of their own.
+  const nextCodeQuery = useNextProjectCode(!project && !projectCodeEdited);
+  const projectCode = projectCodeEdited
+    ? projectCodeInput
+    : nextCodeQuery.data?.code ?? projectCodeInput;
+  // Only a typed code goes into the saved draft; a stored preview would go stale.
+  const draftProjectCode = projectCodeEdited ? projectCodeInput : "";
+  const setProjectCode = (code: string) => {
+    setProjectCodeEdited(true);
+    setProjectCodeInput(code);
+  };
+  const refreshProjectCode = async () => {
+    const result = await nextCodeQuery.refetch();
+    setProjectCode(result.data?.code ?? generateProjectCode(projectCode));
+  };
   const [projectName, setProjectName] = useState(initialDraft?.projectName ?? project?.name ?? "");
   const [client, setClient] = useState(initialDraft?.client ?? project?.client ?? "");
   const [description, setDescription] = useState(initialDraft?.description ?? project?.description ?? "");
@@ -7434,7 +7454,7 @@ function ProjectForm({ project }: { project?: Project }) {
 
     const draft: ProjectFormDraft = {
       projectType,
-      projectCode,
+      projectCode: draftProjectCode,
       projectName,
       client,
       description,
@@ -7463,7 +7483,7 @@ function ProjectForm({ project }: { project?: Project }) {
     previousDraft.current = snapshot;
     if (changed) setProjectFormDraft(draft);
   }, [
-    project, waitingForInitialDefaults, projectType, projectCode, projectName, client,
+    project, waitingForInitialDefaults, projectType, draftProjectCode, projectName, client,
     description, domain, startDate, dueDate, status, priority,
     commercialBillingModel, managerId, enforceTask, requirePM, alertThreshold,
     proactive, allowWeekend, teamMembers, workPackages, nextTaskId, budgetHours,
@@ -8220,7 +8240,8 @@ function ProjectForm({ project }: { project?: Project }) {
       />
       <button
         type="button"
-        onClick={() => setProjectCode((current) => generateProjectCode(current))}
+        onClick={() => void refreshProjectCode()}
+        disabled={nextCodeQuery.isFetching}
         aria-label="Next project code"
         title="Next project code"
         className="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-md text-gray-500 transition-colors hover:bg-secondary/10 hover:text-primary focus-visible:outline-2 focus-visible:outline-secondary dark:text-gray-400"
