@@ -830,6 +830,49 @@ function mapDraftEntry(entry: DailyTaskEntry): BackendTimeEntryInput {
   };
 }
 
+/**
+ * POST /time-entries/copy-day copies the hours but leaves start_time and end_time
+ * empty, so fill them in from the original entry. When the source day is itself a
+ * copy without times, use the latest identical entry from the 7 days before it.
+ * Returns how many copied entries still have no times.
+ */
+async function restoreCopiedTimes(copies: BackendTimeEntry[], sourceDate: string, accessToken: string) {
+  const missing = copies.filter(entry => !entry.start_time || !entry.end_time);
+  if (!missing.length) return 0;
+  let restored = 0;
+  try {
+    const originals = (await getAllItems<BackendTimeEntry>(timeEntriesEndpoint, accessToken, {
+      date_from: getDateKey(addDays(new Date(`${sourceDate}T00:00:00`), -7)),
+      date_to: sourceDate,
+    }, 200))
+      .filter(entry => entry.start_time && entry.end_time)
+      .sort((a, b) => b.work_date.localeCompare(a.work_date));
+    const used = new Set<string>();
+    for (const copy of missing) {
+      const original = originals.find(entry => !used.has(entry.id) &&
+        entry.employee_id === copy.employee_id && entry.project_id === copy.project_id &&
+        entry.task_id === copy.task_id && entry.description === copy.description &&
+        Number(entry.hours) === Number(copy.hours));
+      if (!original) continue;
+      used.add(original.id);
+      try {
+        await patchPyApi<BackendTimeEntry, Partial<BackendTimeEntryInput>>(
+          `${timeEntriesEndpoint}/${encodeURIComponent(copy.id)}`,
+          { hours: copy.hours, start_time: original.start_time, end_time: original.end_time },
+          accessToken,
+        );
+        restored += 1;
+      } catch (error) {
+        console.error("Could not set the times on a copied entry:", error instanceof Error ? error.message : error);
+      }
+    }
+  } catch (error) {
+    // The entries are already copied, so report the missing times instead of failing the copy.
+    console.error("Could not load the original entry times:", error instanceof Error ? error.message : error);
+  }
+  return missing.length - restored;
+}
+
 async function resolveAssignedById(projectId: string, name: string, accessToken: string) {
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (uuidPattern.test(name)) return name;
@@ -1101,16 +1144,20 @@ const postPythonActivity = withAuthApi(async (request, context) => {
       return NextResponse.json({ message: "Select a valid day to copy entries into." }, { status: 400 });
     }
     // from_date is left out: the backend copies the latest earlier day (within 7 days) that has entries.
-    const result = await postPyApi<{ from_date: string; copied: number; warnings?: string[] }, { to_date: string }>(
+    const result = await postPyApi<{ from_date: string; copied: number; entries?: BackendTimeEntry[]; warnings?: string[] }, { to_date: string }>(
       `${timeEntriesEndpoint}/copy-day`,
       { to_date: date },
       context.accessToken,
     );
+    const withoutTimes = await restoreCopiedTimes(result.entries ?? [], result.from_date, context.accessToken);
     return NextResponse.json({
       saved: true,
       copied: result.copied,
       copiedFrom: result.from_date,
-      warnings: result.warnings ?? [],
+      warnings: [
+        ...(result.warnings ?? []),
+        ...(withoutTimes ? [`${withoutTimes} copied ${withoutTimes === 1 ? "entry has" : "entries have"} no login and logout time. Add them on the daily sheet.`] : []),
+      ],
     });
   }
 
